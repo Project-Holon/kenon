@@ -12,7 +12,7 @@
   import { debounced } from "morphe/cache.svelte";
   import { useParts } from "./parts.svelte";
   import CodeEditor from "./CodeEditor.svelte";
-  import { lastRun } from "./eidosRun";
+  import { lastRun, startEidos } from "./eidosRun";
   import { EFFECT_LANGUAGE, type Marker } from "./monaco";
 
   let {
@@ -164,7 +164,7 @@
     try {
       const custom = attacker !== ATTACKER || defender !== DEFENDER;
       lastRun.kind = "preview";
-      await invoke("preview_move", { id, species: custom ? [attacker, defender] : null });
+      if (!(await startEidos("preview_move", { id, species: custom ? [attacker, defender] : null }))) return;
       starting = true;
       clearTimeout(timer);
       timer = setTimeout(() => (starting = false), 30000);

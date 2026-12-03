@@ -2,9 +2,11 @@
 //! animation (`--preview-move`, eidos docs/game-tables.md).
 //!
 //! The program is found the way the eidos launcher finds "latest": the
-//! newest installed version under `<user folder>/versions`, else the
-//! launcher's local build. `KENON_EIDOS` (a program or its folder) comes
-//! first, for a development build. The save comes from the game's own
+//! newest installed version under `<user folder>/versions`, then the
+//! launcher's local build, then the program the user located. Versions
+//! before 0.2.8 are passed over: they do not know the options. `KENON_EIDOS`
+//! (a program or its folder) comes first, for a development build. The save
+//! comes from the game's own
 //! profile (`profiles/Black` or `profiles/White`), which eidos copies and
 //! never writes.
 
@@ -23,9 +25,21 @@ const EXES: [&str; 5] = [
     "eidos_boot",
 ];
 
+/// The first eidos with `--preview-move` and `--test-saves`.
+pub const FIRST: &str = "0.2.8";
+
+/// Why no eidos can be started.
+#[derive(Debug, PartialEq, Eq)]
+pub enum NoProgram {
+    /// None where the launcher keeps them, and none located.
+    Missing,
+    /// Only versions before `FIRST`: the newest one.
+    TooOld(String),
+}
+
 /// The eidos program inside a folder (or one folder below it), or the file
 /// itself.
-fn find_exe(path: &Path) -> Option<PathBuf> {
+pub fn find_exe(path: &Path) -> Option<PathBuf> {
     if path.is_file() {
         return Some(path.to_path_buf());
     }
@@ -61,15 +75,37 @@ fn compare(a: &str, b: &str) -> Ordering {
     })
 }
 
-/// The eidos program to run, and the version it is ("local" for a local
-/// or development build).
-pub fn program() -> Option<(PathBuf, String)> {
+/// The eidos program to run. `located` is the one the user chose, used when
+/// the launcher has none that can do it.
+pub fn program(located: Option<&Path>) -> Result<PathBuf, NoProgram> {
     if let Some(p) = std::env::var_os("KENON_EIDOS").map(PathBuf::from) {
         if let Some(exe) = find_exe(&p) {
-            return Some((exe, "local".into()));
+            return Ok(exe);
         }
     }
-    let user = eidos_user_folder()?;
+    program_in(eidos_user_folder().as_deref(), located)
+}
+
+fn program_in(user: Option<&Path>, located: Option<&Path>) -> Result<PathBuf, NoProgram> {
+    let mut old = None;
+    if let Some(user) = user {
+        match installed(user) {
+            Some((exe, id)) if numbers(&id) >= numbers(FIRST) => return Ok(exe),
+            Some((_, id)) => old = Some(id),
+            None => {}
+        }
+        if let Some(exe) = local_build(user) {
+            return Ok(exe);
+        }
+    }
+    if let Some(exe) = located.and_then(find_exe) {
+        return Ok(exe);
+    }
+    Err(old.map_or(NoProgram::Missing, NoProgram::TooOld))
+}
+
+/// The newest version the launcher installed.
+fn installed(user: &Path) -> Option<(PathBuf, String)> {
     let mut ids: Vec<String> = fs::read_dir(user.join("versions"))
         .into_iter()
         .flatten()
@@ -84,10 +120,15 @@ pub fn program() -> Option<(PathBuf, String)> {
             return Some((exe, id));
         }
     }
+    None
+}
+
+/// The launcher's "Local build" folder.
+fn local_build(user: &Path) -> Option<PathBuf> {
     let settings = fs::read_to_string(user.join("launcher/settings.json")).ok()?;
     let v: serde_json::Value = serde_json::from_str(&settings).ok()?;
     let local = PathBuf::from(v.get("local_build")?.as_str()?);
-    find_exe(&local).map(|exe| (exe, "local".into()))
+    find_exe(&local)
 }
 
 /// The game's own profile for a game code (White for IRA*, else Black).
@@ -158,5 +199,41 @@ mod tests {
         assert_eq!(compare("1.0.0", "1.0.0-rc1"), Ordering::Greater);
         assert_eq!(profile_dir("IRAO").unwrap().file_name().unwrap(), "White");
         assert_eq!(profile_dir("IRBJ").unwrap().file_name().unwrap(), "Black");
+    }
+
+    fn touch(p: &Path) -> PathBuf {
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, b"x").unwrap();
+        p.to_path_buf()
+    }
+
+    #[test]
+    fn which_program() {
+        let dir = tempfile::tempdir().unwrap();
+        let user = dir.path().join("eidos");
+        let run = |located: Option<&Path>| program_in(Some(&user), located);
+
+        assert_eq!(program_in(None, None), Err(NoProgram::Missing));
+        assert_eq!(run(None), Err(NoProgram::Missing));
+        let mine = touch(&dir.path().join("mine/eidos.exe"));
+        assert_eq!(run(Some(&mine)), Ok(mine.clone()));
+        assert_eq!(run(Some(mine.parent().unwrap())), Ok(mine.clone()));
+        assert_eq!(
+            run(Some(&dir.path().join("gone/eidos.exe"))),
+            Err(NoProgram::Missing)
+        );
+
+        // An old install does not hide a program that can do it.
+        touch(&user.join("versions/0.2.7/eidos.exe"));
+        assert_eq!(run(None), Err(NoProgram::TooOld("0.2.7".into())));
+        assert_eq!(run(Some(&mine)), Ok(mine.clone()));
+        let local = touch(&dir.path().join("local/eidos"));
+        let json = serde_json::json!({ "local_build": local.parent() }).to_string();
+        touch(&user.join("launcher/settings.json"));
+        fs::write(user.join("launcher/settings.json"), json).unwrap();
+        assert_eq!(run(Some(&mine)), Ok(local));
+
+        let new = touch(&user.join("versions/0.10.0-rc1/eidos.exe"));
+        assert_eq!(run(Some(&mine)), Ok(new));
     }
 }

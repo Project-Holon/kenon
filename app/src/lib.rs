@@ -1528,13 +1528,42 @@ fn test_in_game(app: tauri::AppHandle, state: State<AppState>) -> Result<(), Str
     run_eidos(app, args)
 }
 
+/// What `run_eidos` answers when there is no eidos to start. The UI then
+/// asks for it (`locate_eidos`, ui eidosRun.ts).
+const EIDOS_MISSING: &str = "eidos not found";
+
+/// Keeps the eidos program the user located.
+#[tauri::command]
+fn locate_eidos(state: State<AppState>, path: PathBuf) -> Result<(), String> {
+    let exe = kenon_core::preview::find_exe(&path).ok_or("This is not an eidos program.")?;
+    let name = exe.file_stem().unwrap_or_default().to_string_lossy();
+    if !name.to_lowercase().starts_with("eidos") || name.to_lowercase().contains("launcher") {
+        return Err("This is not an eidos program.".into());
+    }
+    let mut settings = state.settings.lock().unwrap();
+    settings.eidos_path = Some(exe);
+    state.save_settings(&settings)
+}
+
 /// Starts eidos with `args`, replacing a running preview or test. When it
 /// exits refusing (exit code not 0), the `preview-ended` event carries its
 /// message.
 fn run_eidos(app: tauri::AppHandle, args: Vec<std::ffi::OsString>) -> Result<(), String> {
+    use kenon_core::preview::{NoProgram, FIRST};
     use std::io::BufRead;
-    let (exe, _) = kenon_core::preview::program()
-        .ok_or("eidos is not installed. Install it with the eidos launcher.")?;
+    let located = app
+        .state::<AppState>()
+        .settings
+        .lock()
+        .unwrap()
+        .eidos_path
+        .clone();
+    let exe = kenon_core::preview::program(located.as_deref()).map_err(|e| match e {
+        NoProgram::Missing => EIDOS_MISSING.to_string(),
+        NoProgram::TooOld(id) => {
+            format!("This needs eidos {FIRST} or later. The newest one installed is {id}.")
+        }
+    })?;
     let mut slot = PREVIEW.lock().unwrap();
     if let Some(mut old) = slot.take() {
         let _ = old.kill();
@@ -1558,7 +1587,12 @@ fn run_eidos(app: tauri::AppHandle, args: Vec<std::ffi::OsString>) -> Result<(),
         let mut last = String::new();
         if let Some(err) = stderr {
             for line in std::io::BufReader::new(err).lines().map_while(Result::ok) {
-                if line.starts_with("eidos: --preview") || line.starts_with("eidos: --test-saves") {
+                if line.starts_with("usage: ") {
+                    // An older eidos that does not know the options.
+                    said = format!("this needs eidos {FIRST} or later");
+                } else if line.starts_with("eidos: --preview")
+                    || line.starts_with("eidos: --test-saves")
+                {
                     said = line;
                 } else if !line.trim().is_empty() {
                     last = line;
@@ -1578,6 +1612,13 @@ fn run_eidos(app: tauri::AppHandle, args: Vec<std::ffi::OsString>) -> Result<(),
             }
         };
         if status.is_some_and(|s| !s.success()) {
+            // A located program that is too old is asked for again.
+            if said.starts_with("this needs eidos") && located.as_deref() == Some(&exe) {
+                let state = app.state::<AppState>();
+                let mut settings = state.settings.lock().unwrap();
+                settings.eidos_path = None;
+                let _ = state.save_settings(&settings);
+            }
             let msg = if said.is_empty() { last } else { said };
             let msg = preview_message(&msg);
             let _ = app.emit("preview-ended", msg);
@@ -3168,6 +3209,7 @@ pub fn run() {
             check_effect_script,
             set_move_anim,
             preview_move,
+            locate_eidos,
             test_in_game,
             item_prices,
             icon_palette,

@@ -24,6 +24,8 @@ pub struct Settings {
     /// eidos's `mod/declared_set.txt`, when it is not found beside the mods
     /// folder.
     pub declared_set: Option<PathBuf>,
+    /// The eidos program the user located, when the launcher has none.
+    pub eidos_path: Option<PathBuf>,
     /// A Zig compiler the user chose for code mods, over the downloaded one.
     pub zig_path: Option<PathBuf>,
     /// Where the window was and how big, so it opens the same way.
@@ -81,6 +83,7 @@ mod tests {
             recent: vec![dir.path().join("mod")],
             mods_folder: Some(dir.path().join("mods")),
             declared_set: None,
+            eidos_path: None,
             zig_path: None,
             window: Some(WindowPlace {
                 width: 1200.0,

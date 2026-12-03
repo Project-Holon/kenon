@@ -2,7 +2,7 @@
   import { save } from "@tauri-apps/plugin-dialog";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
-  import { lastRun } from "../lib/eidosRun";
+  import { lastRun, startEidos } from "../lib/eidosRun";
   import { appStatus, closeProject, exportBw, isReady, type Status } from "../lib/backend";
   import { ALL, GROUPS, INTERFACE_SCREENS, type Category } from "../lib/categories";
   import { play, setSfx, sfxOn } from "../lib/sfx";
@@ -173,7 +173,7 @@
     play("decide");
     try {
       lastRun.kind = "test";
-      await invoke("test_in_game");
+      if (!(await startEidos("test_in_game"))) return;
       note("Starting eidos");
     } catch (e) {
       note(String(e));
