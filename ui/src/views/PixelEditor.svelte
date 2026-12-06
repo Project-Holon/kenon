@@ -82,6 +82,7 @@
     const wheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
+      manual = true;
       zoom = Math.max(1, Math.min(maxZoom, zoom + (e.deltaY < 0 ? 1 : -1)));
     };
     stage.addEventListener("wheel", wheel, { passive: false });
@@ -104,7 +105,9 @@
   let undo: Snap[] = [];
   let redo: Snap[] = [];
   let drawing = false;
-  let fitted = false;
+  // The zoom was set by hand (slider or Ctrl+wheel): a resize keeps it.
+  // Until then every resize fits the whole picture again.
+  let manual = false;
   // The state before the current stroke; kept only if the stroke changes something.
   let stash: Snap | null = null;
   let last = -1;
@@ -140,7 +143,7 @@
         tiles = next.tiles.map((t) => t.slice());
         colors = next.colors.slice();
       }
-      if (!data || data.width !== next.width || data.height !== next.height) fitted = false;
+      if (!data || data.width !== next.width || data.height !== next.height) manual = false;
       data = next;
       fit();
     } catch (e) {
@@ -213,19 +216,23 @@
   }
 
   function resetView() {
-    fitted = false;
+    manual = false;
     fit();
     pan.reset();
     play("select");
   }
 
+  // The whole picture in view: the largest zoom that fits both the
+  // stage's width and its height. The slider still goes up to the zoom
+  // that fills the width.
   function fit() {
     if (!data) return;
-    const avail = (stage?.clientWidth ?? 600) - 32;
-    maxZoom = Math.max(1, Math.min(16, Math.floor(avail / Math.max(1, data.width))));
-    // Start at three quarters of the zoom that fills the pane.
-    zoom = fitted ? Math.min(zoom, maxZoom) : Math.max(1, Math.round(maxZoom * 0.75));
-    fitted = true;
+    const w = (stage?.clientWidth ?? 600) - 32;
+    const h = (stage?.clientHeight ?? 400) - 32;
+    const across = Math.floor(w / Math.max(1, data.width));
+    const whole = Math.max(1, Math.min(16, across, Math.floor(h / Math.max(1, data.height))));
+    maxZoom = Math.max(whole, Math.min(16, across));
+    zoom = manual ? Math.min(zoom, maxZoom) : whole;
   }
 
   $effect(() => {
@@ -503,7 +510,7 @@
     {/if}
     <label>
       <span class="muted">Zoom</span>
-      <input type="range" min="1" max={maxZoom} bind:value={zoom} />
+      <input type="range" min="1" max={maxZoom} bind:value={zoom} oninput={() => (manual = true)} />
       <span class="zoomval">{zoom}x</span>
     </label>
     <button title="Fit to the window and centre" onclick={resetView}>Fit</button>
@@ -656,24 +663,26 @@
   .spacer {
     flex: 1;
   }
+  /* The stage is plain and the picture carries the checks, so the edge of
+     the area that can be drawn on shows. Auto margins centre a picture
+     smaller than the stage and keep a larger one scrollable from its
+     first pixel. */
   .stage {
     flex: 1 1 0;
     min-height: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: auto;
     padding: 1rem;
     min-width: 0;
-    background-color: var(--stage);
-    background-image: linear-gradient(45deg, var(--stage-check) 25%, transparent 25%),
-      linear-gradient(-45deg, var(--stage-check) 25%, transparent 25%),
-      linear-gradient(45deg, transparent 75%, var(--stage-check) 75%),
-      linear-gradient(-45deg, transparent 75%, var(--stage-check) 75%);
-    background-size: 16px 16px;
-    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    display: flex;
+    background: var(--stage);
   }
   .sheet {
     display: block;
+    flex: none;
+    margin: auto;
     cursor: crosshair;
+    outline: 1px solid var(--outline);
+    background: repeating-conic-gradient(var(--stage-check) 0 25%, var(--stage) 0 50%) 0 0 / 16px 16px;
   }
   .pixel-editor > :global(:not(.stage)) {
     flex: none;

@@ -46,9 +46,34 @@
     return Number.isInteger(k) && k > 1 && size[1] === have[1] * k ? "scaled" : "wrong";
   });
 
+  // Which picture pixels a sheet pixel backs (-1: none), and how many
+  // drawn PNG pixels land on none of them: the import leaves those out
+  // (core import.rs, `plan`). Sampled as the import scales (`fit`).
+  let cover = $state<number[] | null>(null);
+  let png = $state<HTMLImageElement | null>(null);
+  const outside = $derived.by(() => {
+    if (!cover || !png || !size || !have || fits === "wrong" || fits === null) return 0;
+    const k = size[0] / have[0];
+    const c = document.createElement("canvas");
+    [c.width, c.height] = size;
+    const ctx = c.getContext("2d", { willReadFrequently: true })!;
+    ctx.drawImage(png, 0, 0);
+    const px = ctx.getImageData(0, 0, size[0], size[1]).data;
+    let n = 0;
+    for (let y = 0; y < have[1]; y++) {
+      for (let x = 0; x < have[0]; x++) {
+        if (cover[y * have[0] + x] >= 0) continue;
+        const at = ((y * k + Math.floor(k / 2)) * size[0] + x * k + Math.floor(k / 2)) * 4;
+        if (px[at + 3] >= 128) n++;
+      }
+    }
+    return n;
+  });
+
   async function drawCurrent() {
     const data = await sheetData(target.chr, target.pal, target.layout);
     have = [data.width, data.height];
+    cover = data.map;
     if (!canvas) return;
     canvas.width = data.width;
     canvas.height = data.height;
@@ -116,6 +141,7 @@
           <img {src} alt="The PNG" onload={(e) => {
               const img = e.currentTarget as HTMLImageElement;
               size = [img.naturalWidth, img.naturalHeight];
+              png = img;
             }} />
         {/if}
       </div>
@@ -137,6 +163,12 @@
     <p class="bad">The PNG is {size![0]}x{size![1]} and the picture is {have![0]}x{have![1]}. The sizes must match.</p>
   {:else if fits === "scaled"}
     <p class="muted">The PNG is larger by a whole factor and is scaled down.</p>
+  {/if}
+  {#if outside > 0 && !done}
+    <p class="bad">
+      {plural(outside, "pixel")} of the PNG fall outside the sprite's parts and are left out.
+      {target.layout.kind === "rig" ? "A Pokemon the mod adds can get blank battle sprites of any size in its Pictures tab." : ""}
+    </p>
   {/if}
 
   {#if !done && target.unsaved}

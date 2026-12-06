@@ -1864,13 +1864,36 @@ fn species_forms(
 }
 
 /// Adds a form to a Pokemon the mod adds, made from slot `from`; returns
-/// its form number.
+/// its form number. `sprite` (width, height) starts its battle sprites
+/// blank.
 #[tauri::command]
-fn species_add_form(state: State<AppState>, species: usize, from: usize) -> Result<usize, String> {
+fn species_add_form(
+    state: State<AppState>,
+    species: usize,
+    from: usize,
+    sprite: Option<(u16, u16)>,
+) -> Result<usize, String> {
     let bridge = state.need_bridge()?;
-    let f = kenon_core::species_add::add_form(&bridge, species, from).map_err(|e| e.to_string())?;
+    let f = kenon_core::species_add::add_form(&bridge, species, from, sprite)
+        .map_err(|e| e.to_string())?;
     reload_project(&state)?;
     Ok(f)
+}
+
+/// Replaces the battle sprites of a Pokemon or form the mod adds with
+/// blank ones.
+#[tauri::command]
+fn species_blank_sprites(
+    state: State<AppState>,
+    slot: usize,
+    width: u16,
+    height: u16,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::species_add::blank_sprites(&bridge, slot, width, height)
+        .map_err(|e| e.to_string())?;
+    reload_project(&state)?;
+    Ok(())
 }
 
 /// Removes a form of a Pokemon the mod adds.
@@ -2027,11 +2050,18 @@ async fn import_new_cry(
     Ok(summary)
 }
 
-/// Adds a Pokemon made from `from`; returns its id.
+/// Adds a Pokemon made from `from`; returns its id. `sprite` (width,
+/// height) starts its battle sprites blank.
 #[tauri::command]
-fn species_add(state: State<AppState>, from: usize, name: String) -> Result<usize, String> {
+fn species_add(
+    state: State<AppState>,
+    from: usize,
+    name: String,
+    sprite: Option<(u16, u16)>,
+) -> Result<usize, String> {
     let bridge = state.need_bridge()?;
-    let id = kenon_core::species_add::add(&bridge, from, &name).map_err(|e| e.to_string())?;
+    let id =
+        kenon_core::species_add::add(&bridge, from, &name, sprite).map_err(|e| e.to_string())?;
     reload_project(&state)?;
     Ok(id)
 }
@@ -3196,6 +3226,7 @@ pub fn run() {
             dex_search,
             set_dex_search,
             species_add_form,
+            species_blank_sprites,
             species_remove_form,
             species_cry,
             set_species_cry,

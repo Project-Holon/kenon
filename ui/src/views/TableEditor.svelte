@@ -7,6 +7,7 @@
   import { enumIcon, itemIcon, loadIcons, moveIcon, reloadIcons, speciesIcon, trainerClassIcon, trainerIcon } from "../lib/icons.svelte";
   import { debounced, forget } from "morphe/cache.svelte";
   import ContentDialog from "../lib/ContentDialog.svelte";
+  import SpriteSize from "../lib/SpriteSize.svelte";
   import EffectSummary from "../lib/EffectSummary.svelte";
   import ExpCurve from "../lib/ExpCurve.svelte";
   import IconPicker from "../lib/IconPicker.svelte";
@@ -188,8 +189,10 @@
     await open(index, false);
     list?.reveal(entries.findIndex((e) => e.index === index));
   }
+  // The New Pokemon dialog's battle sprite choice: null copies.
+  let newSprite = $state<[number, number] | null>(null);
   async function addSpecies(from: number, name: string) {
-    const id = await invoke<number>("species_add", { from, name });
+    const id = await invoke<number>("species_add", { from, name, sprite: newSprite });
     play("save");
     reloadIcons();
     onSaved();
@@ -1136,7 +1139,12 @@
         </div>
       {/if}
       {#if speciesTabs && activeTab === PICTURES_TAB && current !== null}
-        <SpeciesPictures slot={current} {version} />
+        <SpeciesPictures
+          slot={current}
+          {version}
+          blank={!readOnly && (speciesNew.includes(current) || Object.values(speciesForms).some((v) => v.includes(current!)))}
+          onChanged={() => (onSaved(), reloadIcons())}
+        />
       {/if}
       {#if speciesTabs && activeTab === FORMS_TAB && current !== null}
         <SpeciesForms
@@ -1479,8 +1487,10 @@
     icon={rowIcon}
     onAdd={addSpecies}
     onRemove={removeSpecies}
-    onClose={() => (speciesDialog = null)}
-  />
+    onClose={() => ((speciesDialog = null), (newSprite = null))}
+  >
+    {#snippet extra()}<SpriteSize bind:value={newSprite} />{/snippet}
+  </ContentDialog>
 {/if}
 
 {#if dialog && noun}

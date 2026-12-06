@@ -168,8 +168,8 @@ fn a_pokemon_is_added_in_every_archive_and_removed_with_renumbering() {
     use kenon_core::species_add;
     let root = dir.path().join("m");
     // Pikachu (25) and Bulbasaur (1).
-    let a = species_add::add(&bridge, 25, "Voltwing").unwrap();
-    let b = species_add::add(&bridge, 1, "Sprouty").unwrap();
+    let a = species_add::add(&bridge, 25, "Voltwing", None).unwrap();
+    let b = species_add::add(&bridge, 1, "Sprouty", None).unwrap();
     assert_eq!((a, b), (715, 716));
     let bridge = reopen(bridge, &dir);
     let m = |arc: u16, i: usize| bridge.member(Member { arc, index: i }).unwrap();
@@ -628,9 +628,9 @@ fn a_new_pokemon_gets_forms_that_move_with_the_species() {
     let u16_of = |b: &[u8], at: usize| u16::from_le_bytes([b[at], b[at + 1]]) as usize;
 
     // Voltwing from Pikachu, with a form made from Raichu (26).
-    let a = species_add::add(&bridge, 25, "Voltwing").unwrap();
+    let a = species_add::add(&bridge, 25, "Voltwing", None).unwrap();
     let bridge = reopen(bridge, &dir);
-    assert_eq!(species_add::add_form(&bridge, a, 26).unwrap(), 1);
+    assert_eq!(species_add::add_form(&bridge, a, 26, None).unwrap(), 1);
     let bridge = reopen(bridge, &dir);
     let l = species_add::layout(&bridge);
     assert_eq!((l.last, l.forms[&715].clone()), (715, vec![716]));
@@ -704,7 +704,7 @@ fn a_new_pokemon_gets_forms_that_move_with_the_species() {
     );
 
     // A second species takes 716; the form moves to 717.
-    let b = species_add::add(&bridge, 1, "Sprouty").unwrap();
+    let b = species_add::add(&bridge, 1, "Sprouty", None).unwrap();
     let bridge = reopen(bridge, &dir);
     assert_eq!(b, 716);
     let l = species_add::layout(&bridge);
@@ -723,7 +723,7 @@ fn a_new_pokemon_gets_forms_that_move_with_the_species() {
     assert_eq!((&weight[728], &weight[729]), (&weight[1], &weight[26]));
 
     // Form 2 from Sprouty, then form 1 removed: form 2 becomes form 1.
-    assert_eq!(species_add::add_form(&bridge, 715, 716).unwrap(), 2);
+    assert_eq!(species_add::add_form(&bridge, 715, 716, None).unwrap(), 2);
     let bridge = reopen(bridge, &dir);
     let project = bridge.project().unwrap().clone();
     cries::set(
@@ -796,9 +796,9 @@ fn a_new_pokemon_joins_the_unova_pokedex() {
         }
     );
 
-    let a = species_add::add(&bridge, 25, "Voltwing").unwrap();
+    let a = species_add::add(&bridge, 25, "Voltwing", None).unwrap();
     let bridge = reopen(bridge, &dir);
-    let b = species_add::add(&bridge, 1, "Sprouty").unwrap();
+    let b = species_add::add(&bridge, 1, "Sprouty", None).unwrap();
     let bridge = reopen(bridge, &dir);
     let project = bridge.project().unwrap().clone();
     // Added: National only, with the source's shape and no letter.
@@ -1417,7 +1417,7 @@ fn arceus_and_genesect_get_a_form_their_pictures_moved_to_mod_slots() {
     }
 
     // A new Pokemon takes 715: the moved pictures follow one slot up.
-    let volt = species_add::add(&bridge, 25, "Voltwing").unwrap();
+    let volt = species_add::add(&bridge, 25, "Voltwing", None).unwrap();
     let bridge = reopen(bridge, &dir);
     assert_eq!(volt, 715);
     assert_eq!(sprite(&rec(&bridge, 493)).0, 716);

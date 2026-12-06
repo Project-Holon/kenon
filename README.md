@@ -33,6 +33,7 @@ time; it ships no game data. Edits are saved as a mod folder that
   - [x] Pixel editor (also per animation frame)
   - [x] Pictures named from the ROM (Pokémon, items, trainers)
   - [x] Battle sprite, trainer and back sprite animations
+  - [x] Blank battle sprites of any size for new Pokémon
   - [x] 3D textures (view only)
 - [x] **Milestone 3**: Data and text
   - [x] Tables: Pokémon, moves, items, trainers and parties, wild encounters, in-game trades, experience curves

@@ -7,6 +7,7 @@
   import { asset } from "./backend";
   import { play } from "./sfx";
   import { toast } from "morphe/menu.svelte";
+  import SpriteSize from "./SpriteSize.svelte";
 
   let {
     id,
@@ -70,9 +71,11 @@
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   });
+  // The new form's battle sprites: null copies.
+  let formSprite = $state<[number, number] | null>(null);
   function addForm() {
     run(async () => {
-      const f = await invoke<number>("species_add_form", { species, from: source });
+      const f = await invoke<number>("species_add_form", { species, from: source, sprite: formSprite });
       play("save");
       toast(`Added form ${f} to ${nameOf(species)}`);
       const slots = await invoke<Record<string, number[]>>("species_forms");
@@ -175,6 +178,7 @@
               {#each sources as s}<option value={String(s.i)}>{s.name}</option>{/each}
             </select>
           </label>
+          <SpriteSize bind:value={formSprite} />
           <button disabled={busy} onclick={addForm}>Add form</button>
         </div>
       {/if}

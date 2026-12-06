@@ -528,9 +528,59 @@ fn member(arc: u16, per: usize, base: usize, id: usize, k: usize) -> Member {
     }
 }
 
+/// Puts blank battle sprites of `sprite`'s size into a slot's members.
+fn blank_into(
+    bridge: &Bridge,
+    data: &mut SlotData,
+    sprite: Option<(u16, u16)>,
+) -> Result<(), Error> {
+    let Some((w, h)) = sprite else {
+        return Ok(());
+    };
+    for (k, bytes) in crate::blank_sprite::members(bridge, w, h)?
+        .into_iter()
+        .enumerate()
+    {
+        if let Some(bytes) = bytes {
+            data[pos(SPRITE_ARC) + k] = bytes;
+        }
+    }
+    Ok(())
+}
+
+/// Replaces the battle sprites of a slot the mod adds (a species or a
+/// form) with blank ones of `width` x `height`. Its palettes stay.
+pub fn blank_sprites(bridge: &Bridge, slot: usize, width: u16, height: u16) -> Result<(), Error> {
+    let project = project_of(bridge)?;
+    let l = layout(bridge);
+    if !((FIRST_NEW..=l.last).contains(&slot) || l.form_at(slot).is_some()) {
+        return Err(Error::BadPath(format!(
+            "{slot} is not a Pokemon or form the mod adds"
+        )));
+    }
+    for (k, bytes) in crate::blank_sprite::members(bridge, width, height)?
+        .into_iter()
+        .enumerate()
+    {
+        if let Some(bytes) = bytes {
+            project
+                .write_member(SPRITE_ARC, 20 * slot + k, &bytes)
+                .map_err(|e| Error::Missing(e.to_string()))?;
+        }
+    }
+    bridge.invalidate();
+    Ok(())
+}
+
 /// Adds a species made from `from` (stats, moves, sprites, icon, cry,
-/// Pokedex text) under `name`. Returns its id.
-pub fn add(bridge: &Bridge, from: usize, name: &str) -> Result<usize, Error> {
+/// Pokedex text) under `name`. Returns its id. With `sprite`, its battle
+/// sprites start blank at that width and height instead of copied.
+pub fn add(
+    bridge: &Bridge,
+    from: usize,
+    name: &str,
+    sprite: Option<(u16, u16)>,
+) -> Result<usize, Error> {
     let project = project_of(bridge)?;
     let name = name.trim();
     if name.is_empty() {
@@ -556,6 +606,7 @@ pub fn add(bridge: &Bridge, from: usize, name: &str) -> Result<usize, Error> {
     let mut plan = plan_of(bridge, project, &l);
     let mut data = read_slot(bridge, from);
     data[pos(EVOLUTION_ARC)] = vec![0u8; 42];
+    blank_into(bridge, &mut data, sprite)?;
     plan.push((
         Planned {
             kind: SlotKind::Full,
@@ -650,8 +701,14 @@ const FORM_TABLES: [&str; 4] = [
 /// Adds a form to a species the mod adds, made from `from`: a game
 /// species (its base form) or any slot the mod uses (a species or a
 /// form). Returns the new form's number (1 and up). The form slots after
-/// it move up one.
-pub fn add_form(bridge: &Bridge, species: usize, from: usize) -> Result<usize, Error> {
+/// it move up one. With `sprite`, its battle sprites start blank at that
+/// width and height instead of copied.
+pub fn add_form(
+    bridge: &Bridge,
+    species: usize,
+    from: usize,
+    sprite: Option<(u16, u16)>,
+) -> Result<usize, Error> {
     let project = project_of(bridge)?;
     let l = layout(bridge);
     if !(FIRST_NEW..=l.last).contains(&species) {
@@ -672,6 +729,7 @@ pub fn add_form(bridge: &Bridge, species: usize, from: usize) -> Result<usize, E
     let mut plan = plan_of(bridge, project, &l);
     let mut data = read_slot(bridge, from);
     data[pos(EVOLUTION_ARC)] = vec![0u8; 42];
+    blank_into(bridge, &mut data, sprite)?;
     let forms = &mut plan[species - FIRST_NEW].1;
     if forms.len() + 1 >= MAX_FORMS {
         return Err(Error::BadPath(format!(

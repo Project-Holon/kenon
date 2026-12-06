@@ -2,7 +2,7 @@
   // Adds a move or an item made from an existing one, or removes one the
   // mod added (core/src/content.rs). Removing moves the later added ones
   // down one number; everything in the mod that uses them follows.
-  import { onMount, untrack } from "svelte";
+  import { onMount, untrack, type Snippet } from "svelte";
   import SearchSelect from "morphe/SearchSelect.svelte";
   import { play } from "./sfx";
 
@@ -18,6 +18,7 @@
     onClose,
     usesNote,
     fromLabel = "Copy of",
+    extra,
   }: {
     mode: "add" | "remove";
     /// "move" or "item".
@@ -35,6 +36,8 @@
     usesNote?: string;
     /// The add form's source label, when not the default.
     fromLabel?: string;
+    /// More fields for the add form, after the name.
+    extra?: Snippet;
   } = $props();
 
   let dialog = $state<HTMLDialogElement | null>(null);
@@ -113,6 +116,7 @@
         onkeydown={(e) => e.key === "Enter" && add()}
       />
     </label>
+    {@render extra?.()}
     {#if error}<p class="bad">{error}</p>{/if}
     <footer>
       <button class="quiet" onclick={() => dialog?.close()}>Cancel</button>

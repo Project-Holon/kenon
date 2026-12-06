@@ -88,8 +88,91 @@ struct Piece {
     map: Vec<Source>,
 }
 
-/// The pieces at time `t` (60ths of a second), back to front.
-fn pose(sheet: &Ncgr, cells: &Ncer, anims: &Nanr, nodes: &[Node], t: u32) -> Vec<Piece> {
+/// The rectangle the game draws for a cell: a Pokemon battle sprite's cell
+/// header ("NCEC", a/0/0/4 member +8 and +17; aletheia arm9/mcss.c
+/// McssCellHeader). The game draws these, not the cell's OBJs, and they
+/// can be any size, so they are what a pose shows when there is one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rect {
+    /// From the cell's origin, in pixels (y down).
+    pub left: i32,
+    pub top: i32,
+    pub width: usize,
+    pub height: usize,
+    /// Its corner on the sheet.
+    pub s: usize,
+    pub t: usize,
+}
+
+/// Reads a cell header: u32 cell count, u16 width, u16 height, s16 x
+/// offset, s16 y offset, then per cell a body and an eye rectangle, six
+/// fx32 each: x, y (from the cell's origin in 1/16 pixels, y up), width,
+/// height, s, t (pixels). Per cell, the rectangles the game draws, front
+/// first: the eye (drawn open when not blinking, mcss.c draws it before
+/// the body), then the body. A zero-size rectangle draws nothing (an
+/// eye-only cell parks its body far off at 256, -256).
+pub fn parse_rects(bytes: &[u8]) -> Result<Vec<Vec<Rect>>, Error> {
+    let count = read_u32(bytes, 0)? as usize;
+    let word = |o: usize| read_u32(bytes, o).map(|v| v as i32);
+    let rect = |at: usize| -> Result<Rect, Error> {
+        let px = |v: i32| (v as f64 / 256.0).round() as i32;
+        Ok(Rect {
+            left: px(word(at)?),
+            top: -px(word(at + 4)?),
+            width: (word(at + 8)? >> 12).max(0) as usize,
+            height: (word(at + 12)? >> 12).max(0) as usize,
+            s: (word(at + 16)? >> 12).max(0) as usize,
+            t: (word(at + 20)? >> 12).max(0) as usize,
+        })
+    };
+    (0..count)
+        .map(|c| {
+            let at = 12 + c * 48;
+            let (body, eye) = (rect(at)?, rect(at + 24)?);
+            Ok([eye, body]
+                .into_iter()
+                .filter(|r| r.width > 0 && r.height > 0)
+                .collect())
+        })
+        .collect()
+}
+
+/// The pixel map of a cell drawn as its rectangle, with the palette bank
+/// of the cell's first OBJ.
+fn rect_map(sheet: &Ncgr, cell: &crate::ncer::Cell, r: &Rect) -> CellMap {
+    let bank = cell.objs.first().map_or(0, |o| o.palette);
+    let (wide, high) = (sheet.tiles_wide as usize * 8, sheet.tiles_high as usize * 8);
+    let pixels = (0..r.width * r.height)
+        .map(|i| {
+            let (x, y) = (r.s + i % r.width, r.t + i / r.width);
+            (x < wide && y < high).then(|| {
+                (
+                    ((y / 8) * (wide / 8) + x / 8) * 64 + (y % 8) * 8 + x % 8,
+                    bank,
+                )
+            })
+        })
+        .collect();
+    CellMap {
+        width: r.width,
+        height: r.height,
+        origin: (-r.left, -r.top),
+        pixels,
+    }
+}
+
+/// A cell bank, and the rectangles the game draws for its cells when the
+/// sprite has a cell header.
+#[derive(Clone, Copy)]
+pub struct Cells<'a> {
+    pub bank: &'a Ncer,
+    pub rects: Option<&'a [Vec<Rect>]>,
+}
+
+/// The pieces at time `t` (60ths of a second), back to front. With
+/// rectangles, each cell is drawn as its rectangles.
+fn pose(sheet: &Ncgr, cells: Cells, anims: &Nanr, nodes: &[Node], t: u32) -> Vec<Piece> {
+    let Cells { bank: cells, rects } = cells;
     let mut pieces = Vec::new();
     for node in nodes {
         let Some(seq) = anims.sequences.get(node.sequence as usize) else {
@@ -101,31 +184,36 @@ fn pose(sheet: &Ncgr, cells: &Ncer, anims: &Nanr, nodes: &[Node], t: u32) -> Vec
         let Some(cell) = cells.cells.get(frame.cell as usize) else {
             continue;
         };
-        let m = cell_map(cells, cell, sheet);
+        let maps = match rects.and_then(|r| r.get(frame.cell as usize)) {
+            Some(list) => list.iter().map(|r| rect_map(sheet, cell, r)).collect(),
+            None => vec![cell_map(cells, cell, sheet)],
+        };
         let (ax, ay) = (
             node.x as i32 + frame.offset.0 as i32,
             node.y as i32 + frame.offset.1 as i32,
         );
         let identity = frame.rotation == 0 && frame.scale == (4096, 4096);
         let priority = cell.objs.iter().map(|o| o.priority).min().unwrap_or(0);
-        let order = pieces.len();
-        pieces.push(if identity {
-            Piece {
-                priority,
-                order,
-                x: ax - m.origin.0,
-                y: ay - m.origin.1,
-                w: m.width,
-                h: m.height,
-                map: m.pixels,
-            }
-        } else {
-            Piece {
-                priority,
-                order,
-                ..transform(&m, frame.rotation, frame.scale, ax, ay)
-            }
-        });
+        for m in maps {
+            let order = pieces.len();
+            pieces.push(if identity {
+                Piece {
+                    priority,
+                    order,
+                    x: ax - m.origin.0,
+                    y: ay - m.origin.1,
+                    w: m.width,
+                    h: m.height,
+                    map: m.pixels,
+                }
+            } else {
+                Piece {
+                    priority,
+                    order,
+                    ..transform(&m, frame.rotation, frame.scale, ax, ay)
+                }
+            });
+        }
     }
     // Painted back to front: priority outranks order, and an earlier node
     // draws in front (rig.py's composer, func_020643CC's emission order).
@@ -191,7 +279,7 @@ pub struct Animation {
 pub fn animate(
     sheet: &Ncgr,
     palette: &Palette,
-    cells: &Ncer,
+    cells: Cells,
     anims: &Nanr,
     rig: &Nmcr,
 ) -> Option<Animation> {
@@ -264,7 +352,7 @@ pub fn animate(
 pub fn animate_multi(
     sheet: &Ncgr,
     palette: &Palette,
-    cells: &Ncer,
+    cells: Cells,
     anims: &Nanr,
     rig: &Nmcr,
     multi: &Nanr,

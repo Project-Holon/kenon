@@ -9,6 +9,7 @@ pub mod arm;
 pub mod audio_import;
 pub mod balls;
 pub mod battle;
+pub mod blank_sprite;
 pub mod bridge;
 pub mod catalog;
 pub mod changes;

@@ -395,7 +395,7 @@ Selected by the zone header's `areaId`. A flat file (not a NARC), 282 records of
 | 5 | front cell animation | NANR | LZ11 |
 | 6 | front multi-cell resource | NMCR | no |
 | 7 | front multi-cell animation | NMAR | no |
-| 8 | front cell header | 64 bytes, no NITRO magic | no |
+| 8 | front cell header (below) | 12 + 48 per cell bytes, no NITRO magic | no |
 | 9, 10 | back small tile sheet (male, female) | NCGR | LZ11 |
 | 11, 12 | back battle bitmap (male, female) | NCGR | LZ11 |
 | 13 to 17 | back cell bank, cell animation, multi-cell resource, multi-cell animation, cell header | as 4 to 8 | as 4 to 8 |
@@ -404,7 +404,11 @@ Selected by the zone header's `areaId`. A flat file (not a NARC), 282 records of
 
 The battle renderer builds its member list in `MCSS_TOOL_MakeAddWorkFromParam` (`mcss.c:3207`): texture = the offset-2 style member (`POKEGRA_GetCbrArcIndex`), palette, cell, cell animation, multi-cell, multi-cell animation and cell header. The offset-0 style member is the small tile sheet used by 2D screens (`POKEGRA_LoadCharData`). The sex argument is 0 male, 1 female (the +1 member is used only if non-empty), 2 genderless (`pokegra.c:498-512`). Palette-only forms (`formSpriteShared` = 1) use palette members 14253 + (`formSpriteIndex` + form - 1) * 2 + shiny. [V for the member arithmetic; role names from the function names; I for what the small sheet is used for]
 
-For a pixel editor: the editable image is the offset-2 (or 11) NCGR together with the cell/multi-cell structure that arranges its tiles. The sprite is a poseable multi-part rig (cell bank plus multi-cell resource plus animation), not one flat bitmap, so editing means editing tiles and keeping the cell references valid. aletheia records that its own compositor still does not reproduce the full pose, so a faithful preview needs the NCER/NMCR/NANR path in kenon.
+For a pixel editor: the editable image is the offset-2 (or 11) NCGR together with the cell/multi-cell structure that arranges its tiles. The sprite is a poseable multi-part rig (cell bank plus multi-cell resource plus animation), not one flat bitmap, so editing means editing tiles and keeping the cell references valid.
+
+**Cell header (+8, +17).** The game draws each cell as a textured rectangle taken from this file, not from the cell's OBJs (`McssCellHeader`, aletheia `arm9/mcss.c`). Layout: u32 cell count, u16 width and u16 height of the rest pose, s16 x and s16 y offset (the pose box's middle and how far its bottom sits below the origin, used by the trade and evolution screens), then per cell two rectangles of six fx32 each: body, then eye. Each rectangle is x, y (from the cell's origin in 1/16 pixels, y up), width, height, s, t (its corner on the 256x128 sheet). The eye rectangle is the blink: drawn open at t, closed at t + height. Width 0 means none. An eye-only cell parks its empty body at 256, -256. After the cells, at `(48 * count + 12) & ~3`, comes the stop cell table. A rectangle can be any size. The cell's OBJs come in 8-pixel steps and in 585 cells differ from the rectangle by a few pixels, so kenon draws battle sprites from the rectangles (`core/src/rig.rs`). [V]
+
+**Blank sprites.** `core/src/blank_sprite.rs` builds a still sprite of any size up to 256x128 for a new Pokemon: one cell, slot 0's animation files, a header with one body rectangle at the sheet's corner, the picture's bottom 4 pixels below the origin (the most common value in the game's rest poses), clear sheets and empty female members.
 
 ### Trainer speech (`a/0/9/0`, `a/0/9/1`, bank 189 of `a/0/0/2`; `core/src/trainer_text.rs`)
 

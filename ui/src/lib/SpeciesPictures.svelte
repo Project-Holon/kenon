@@ -3,11 +3,57 @@
   // sprites (a/0/0/4, 20 members per slot), party icons (a/0/0/7, 7 + 2n
   // and the female one after it) and the Pokedex icon (a/1/6/7, n + 5).
   // Each opens in its picture screen, where it is edited or replaced.
+  import { invoke } from "@tauri-apps/api/core";
+  import { toast } from "morphe/menu.svelte";
   import { asset, namedSheets, type NamedSheet } from "./backend";
   import { picturePath } from "./graphicsMenu";
   import { play } from "./sfx";
+  import SpriteSize from "./SpriteSize.svelte";
 
-  let { slot, version }: { slot: number; version: number } = $props();
+  let {
+    slot,
+    version,
+    blank = false,
+    onChanged,
+  }: {
+    slot: number;
+    version: number;
+    /// Offer blank battle sprites (a Pokemon or form the mod adds).
+    blank?: boolean;
+    onChanged?: () => void;
+  } = $props();
+
+  // Blank battle sprites: the size, and a second click to confirm.
+  let size = $state<[number, number] | null>([96, 96]);
+  let confirm = $state(false);
+  let busy = $state(false);
+  let error = $state<string | null>(null);
+  $effect(() => {
+    void slot;
+    confirm = false;
+    error = null;
+  });
+  async function replace() {
+    if (!size) return;
+    if (!confirm) {
+      confirm = true;
+      return;
+    }
+    busy = true;
+    error = null;
+    try {
+      await invoke("species_blank_sprites", { slot, width: size[0], height: size[1] });
+      play("save");
+      toast(`Battle sprites are now blank, ${size[0]} x ${size[1]}`);
+      confirm = false;
+      onChanged?.();
+    } catch (e) {
+      error = String(e);
+      play("cancel");
+    } finally {
+      busy = false;
+    }
+  }
 
   interface Shown {
     label: string;
@@ -21,10 +67,13 @@
     [167, "dex-icons", (chr, n) => chr === n + 5],
   ];
 
-  let shown = $state<Shown[]>([]);
+  // null while the lists load (the battle sprite list takes a few seconds
+  // the first time).
+  let shown = $state<Shown[] | null>(null);
   $effect(() => {
     const n = slot;
     void version;
+    shown = null;
     Promise.all(ARCHIVES.map(([arc]) => namedSheets(arc))).then((lists) => {
       if (n !== slot) return;
       const out: Shown[] = [];
@@ -49,7 +98,9 @@
 </script>
 
 <div class="window block">
-  {#if !shown.length}
+  {#if shown === null}
+    <p class="muted">Loading...</p>
+  {:else if !shown.length}
     <p class="muted">No pictures found.</p>
   {:else}
     <div class="grid">
@@ -61,9 +112,27 @@
       {/each}
     </div>
   {/if}
+  {#if blank}
+    <div class="blank">
+      <SpriteSize bind:value={size} copy={false} label="Blank battle sprites" />
+      <button disabled={busy || !size} aria-busy={busy} onclick={replace}>
+        {confirm ? "Confirm: erase front and back" : "Replace"}
+      </button>
+    </div>
+    {#if error}<p class="bad">{error}</p>{/if}
+  {/if}
 </div>
 
 <style>
+  .blank {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 0.6rem 0.75rem;
+    margin-top: 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--rim);
+  }
   .block {
     padding: 0.9rem 1rem;
   }

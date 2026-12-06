@@ -296,6 +296,23 @@ impl Bridge {
             let cells = Ncer::parse(&self.member(m[2])?).map_err(fmt)?;
             let anims = Nanr::parse(&self.member(m[3])?).map_err(fmt)?;
             let rig = crate::rig::Nmcr::parse(&self.member(m[4])?).map_err(fmt)?;
+            // A Pokemon battle sprite (a/0/0/4) has a cell header 4 members
+            // after its cell bank (pokegra.c: cells +4 and +13, headers +8
+            // and +17): the rectangles the game draws.
+            let rects = (m[2].arc == 4)
+                .then(|| {
+                    self.member(Member {
+                        arc: 4,
+                        index: m[2].index + 4,
+                    })
+                })
+                .and_then(Result::ok)
+                .and_then(|b| crate::rig::parse_rects(&b).ok())
+                .filter(|r| r.len() == cells.cells.len());
+            let cells = crate::rig::Cells {
+                bank: &cells,
+                rects: rects.as_deref(),
+            };
             // A sixth part names a multi-cell animation: play its longest
             // sequence (the others are single still poses).
             if let Some(&multi) = m.get(5) {
@@ -307,11 +324,11 @@ impl Bridge {
                     })
                     .unwrap_or(0);
                 return crate::rig::animate_multi(
-                    &sheet, &palette, &cells, &anims, &rig, &multi, seq,
+                    &sheet, &palette, cells, &anims, &rig, &multi, seq,
                 )
                 .ok_or_else(|| Error::Format("the rig draws nothing".into()));
             }
-            crate::rig::animate(&sheet, &palette, &cells, &anims, &rig)
+            crate::rig::animate(&sheet, &palette, cells, &anims, &rig)
                 .ok_or_else(|| Error::Format("the rig draws nothing".into()))
         })
     }

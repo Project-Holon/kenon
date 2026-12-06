@@ -29,6 +29,8 @@
   let frame = $state(0);
   let playing = $state(true);
   let scale = $state(1);
+  // The picture box's height at each Size step.
+  const BOX = [96, 160, 224];
   let error = $state<string | null>(null);
 
   onMount(() => {
@@ -78,9 +80,12 @@
   <p class="muted pad">Loading...</p>
 {:else}
   <div class="player">
-    <div class="frame" style="width: {info.width * scale}px; height: {info.height * scale}px">
+    <!-- The box keeps one size per Size step, whatever the sprite, so the
+         bar does not jump between pictures. A sprite larger than the box
+         shrinks to fit. -->
+    <div class="frame" style="width: {BOX[scale - 1] * 4 / 3}px; height: {BOX[scale - 1]}px">
       {#if urls[Math.min(frame, urls.length - 1)]}
-        <img class="px" src={urls[Math.min(frame, urls.length - 1)]} alt={label} style="width: {info.width * scale}px; max-width: 100%; max-height: 14rem; object-fit: contain" />
+        <img class="px" src={urls[Math.min(frame, urls.length - 1)]} alt={label} style="width: {info.width * scale}px; height: {info.height * scale}px" />
       {/if}
     </div>
     {#if info.frames > 1}
@@ -110,7 +115,7 @@
   .frame {
     display: grid;
     place-items: center;
-    max-height: 14rem;
+    flex: none;
     max-width: 100%;
     overflow: hidden;
     background: var(--bg);
@@ -118,6 +123,9 @@
   }
   .frame img {
     display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
   }
   .buttons {
     display: flex;
