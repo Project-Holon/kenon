@@ -1759,6 +1759,45 @@ fn set_shops(state: State<AppState>, shops: kenon_core::shops::Shops) -> Result<
     kenon_core::shops::set(&bridge, &shops).map_err(|e| e.to_string())
 }
 
+/// The starters (the mod's) and the game's own.
+#[tauri::command]
+async fn starters(
+    state: State<'_, AppState>,
+) -> Result<
+    (
+        kenon_core::starters::Starters,
+        kenon_core::starters::Starters,
+    ),
+    String,
+> {
+    let bridge = state.need_bridge()?;
+    let now = kenon_core::starters::current(&bridge).map_err(|e| e.to_string())?;
+    let game = kenon_core::starters::game(&bridge).map_err(|e| e.to_string())?;
+    Ok((now, game))
+}
+
+/// For a trainer: its Pokemon of the game's starter lines that do not match
+/// the mod's starters.
+#[tauri::command]
+async fn starter_mismatch(
+    state: State<'_, AppState>,
+    trainer: usize,
+) -> Result<Vec<String>, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::starters::trainer_mismatch(&bridge, trainer).map_err(|e| e.to_string())
+}
+
+/// Writes the starters (the starter scene's script and the starter.choices
+/// rule).
+#[tauri::command]
+fn set_starters(
+    state: State<AppState>,
+    starters: kenon_core::starters::Starters,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::starters::set(&bridge, &starters).map_err(|e| e.to_string())
+}
+
 /// The 101 TMs and HMs: label, item, move (the mod's over the game's).
 #[tauri::command]
 async fn machines(
@@ -3220,6 +3259,9 @@ pub fn run() {
             remove_last_machine,
             shops,
             set_shops,
+            starters,
+            set_starters,
+            starter_mismatch,
             species_forms,
             regional_dex,
             set_regional_dex,

@@ -615,6 +615,21 @@
       .catch(() => (locations = []));
   });
 
+  // Rivals: their Pokemon of the game's starter lines when the mod's
+  // starters differ (core starters.rs trainer_mismatch).
+  let starterMismatch = $state<string[]>([]);
+  $effect(() => {
+    const index = current;
+    void version;
+    starterMismatch = [];
+    if (tables[0] !== "trainers" || index === null) return;
+    invoke<string[]>("starter_mismatch", { trainer: index })
+      .then((w) => {
+        if (current === index) starterMismatch = w;
+      })
+      .catch(() => {});
+  });
+
   // A small map around the trainer's first spot, from the in-game render.
   const MINI_PX = 8;
   let mini = $state<{ zone: number; x: number; z: number; w: number; h: number } | null>(null);
@@ -1061,6 +1076,7 @@
       {/if}
     </div>
     {#if error}<p class="bad pad">{error}</p>{/if}
+    {#each starterMismatch as w}<p class="mismatch">{w}</p>{/each}
 
     {#if panelTabs}
       <!-- Moves and items: the data, what it runs in battle, and where it is
@@ -2183,5 +2199,12 @@
   }
   .pad {
     padding: 1rem;
+  }
+  .mismatch {
+    margin: 0.5rem 1rem 0;
+    padding: 0.45rem 0.7rem;
+    border-left: 3px solid var(--gold);
+    background: color-mix(in srgb, var(--gold) 12%, transparent);
+    border-radius: var(--radius-s);
   }
 </style>

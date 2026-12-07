@@ -38,6 +38,7 @@ time; it ships no game data. Edits are saved as a mod folder that
 - [x] **Milestone 3**: Data and text
   - [x] Tables: Pokémon, moves, items, trainers and parties, wild encounters, in-game trades, experience curves
   - [x] Wild encounters by Pokémon
+  - [x] Starters: the three Pokémon and their level
   - [x] Text banks
   - [x] Trainer speech
 - [x] **Milestone 4**: Map editor

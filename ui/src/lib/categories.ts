@@ -15,6 +15,7 @@ export type Category =
   | { id: string; label: string; kind: "types" }
   | { id: string; label: string; kind: "machines" }
   | { id: string; label: string; kind: "shops" }
+  | { id: string; label: string; kind: "starters" }
   | { id: string; label: string; kind: "mod"; view: "settings" | "hooks" | "rules" | "tables" | "code" | "translations" | "conflicts" }
   | { id: string; label: string; kind: "textures"; archive: number; noun: string };
 
@@ -76,6 +77,7 @@ export const GROUPS: Group[] = [
       { id: "trainer-sprites-back", label: "Trainer back sprites", kind: "graphics", archive: 73 },
       { id: "encounters", label: "Wild encounters", kind: "table", tables: ["encounters"] },
       { id: "trades", label: "In-game trades", kind: "table", tables: ["trades"] },
+      { id: "starters", label: "Starters", kind: "starters" },
       { id: "shops", label: "Shops", kind: "shops" },
     ],
   },

@@ -220,8 +220,14 @@ pub fn uses(project: &Project) -> Vec<String> {
         if let Some((k, v)) = body.split_once('=') {
             match k.trim() {
                 "settings" => settings.push(project.root.join(v.trim())),
-                // `rule = <event> <file>`
-                "rule" => rules.extend(v.split_whitespace().nth(1).map(|f| project.root.join(f))),
+                // `rule = <event> <file>`: the event is a feature too.
+                "rule" => {
+                    let mut words = v.split_whitespace();
+                    if let Some(event) = words.next() {
+                        out.push(format!("event {event}"));
+                    }
+                    rules.extend(words.next().map(|f| project.root.join(f)));
+                }
                 "code" => code.push(project.root.join(v.trim())),
                 _ => {}
             }
@@ -232,6 +238,12 @@ pub fn uses(project: &Project) -> Vec<String> {
     }
     if rules.iter().any(|p| has_key_word(p)) {
         out.push("rules @key".into());
+    }
+    // kenon's starter rule naming a species the mod adds.
+    if crate::starters::rule_species(project)
+        .is_some_and(|s| s.iter().any(|&n| n as usize >= FIRST_MOD_SLOT))
+    {
+        out.push(format!("event {} new_species", crate::starters::EVENT));
     }
     // A wasm module names its imports; a native mod's C sources name the
     // services it calls.
