@@ -2,7 +2,7 @@
 
 The modding suite for the native port of Pokémon Black and White.
 
-[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/Fpyemx4qp)
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/5s46T9XbZm)
 
 ## Download
 
@@ -79,7 +79,7 @@ and `app/tauri.conf.json`), commit, then tag. The builds are not signed.
 
 ## Community
 
-Join the [Project Holon Discord](https://discord.gg/Fpyemx4qp) to share custom mods, report editor bugs, request features, or get help with modding.
+Join the [Project Holon Discord](https://discord.gg/5s46T9XbZm) to share custom mods, report editor bugs, request features, or get help with modding.
 
 ## Relationship to the other repositories
 
