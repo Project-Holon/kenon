@@ -26,6 +26,7 @@
   import MachinesView from "../views/MachinesView.svelte";
   import ShopsView from "../views/ShopsView.svelte";
   import StartersView from "../views/StartersView.svelte";
+  import GimmicksView from "../views/GimmicksView.svelte";
   import ModSettings from "../views/ModSettings.svelte";
   import ModHooks from "../views/ModHooks.svelte";
   import ModRules from "../views/ModRules.svelte";
@@ -290,6 +291,8 @@
         <ShopsView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "starters"}
         <StartersView {version} {readOnly} onSaved={saved} />
+      {:else if current.kind === "gimmicks"}
+        <GimmicksView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "worldmap"}
         <WorldMap {readOnly} onOpen={openAt} onSaved={saved} />
       {:else if current.kind === "cries"}

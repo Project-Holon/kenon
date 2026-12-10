@@ -30,7 +30,22 @@ pub struct Extras {
     pub friendship: Option<u8>,
     /// "1", "2" or "hidden".
     pub ability: Option<String>,
+    /// The Tera type (a type id).
+    #[serde(default)]
+    pub tera: Option<u8>,
+    /// The Dynamax level, 0 to 10.
+    #[serde(default)]
+    pub dynamax: Option<u8>,
+    #[serde(default)]
+    pub gigantamax: Option<bool>,
+    /// The battle gimmicks this member may use: "mega", "z", "dynamax",
+    /// "tera" (eidos docs/battle-gimmicks.md). None or empty: none.
+    #[serde(default)]
+    pub gimmicks: Option<Vec<String>>,
 }
+
+/// The gimmick kinds, in the order the file and the app list them.
+pub const GIMMICKS: [&str; 4] = ["mega", "z", "dynamax", "tera"];
 
 impl Extras {
     pub fn is_empty(&self) -> bool {
@@ -78,6 +93,17 @@ fn parse(rest: &str) -> Extras {
             "shiny" => e.shiny = Some(v == "1"),
             "friendship" => e.friendship = v.parse().ok(),
             "ability" if matches!(v, "1" | "2" | "hidden") => e.ability = Some(v.to_string()),
+            "tera" => e.tera = v.parse().ok(),
+            "dynamax" => e.dynamax = v.parse().ok().filter(|&d: &u8| d <= 10),
+            "gigantamax" => e.gigantamax = Some(v == "1"),
+            "gimmicks" => {
+                let list: Vec<String> = GIMMICKS
+                    .iter()
+                    .filter(|g| v.split(',').any(|w| w == **g))
+                    .map(|g| g.to_string())
+                    .collect();
+                e.gimmicks = (!list.is_empty()).then_some(list);
+            }
             _ => {}
         }
     }
@@ -104,6 +130,25 @@ fn format(e: &Extras) -> String {
     }
     if let Some(a) = &e.ability {
         out.push(format!("ability={a}"));
+    }
+    if let Some(t) = e.tera {
+        out.push(format!("tera={t}"));
+    }
+    if let Some(d) = e.dynamax {
+        out.push(format!("dynamax={d}"));
+    }
+    if let Some(g) = e.gigantamax {
+        out.push(format!("gigantamax={}", u8::from(g)));
+    }
+    if let Some(list) = e.gimmicks.as_ref().filter(|l| !l.is_empty()) {
+        let ordered: Vec<&str> = GIMMICKS
+            .iter()
+            .copied()
+            .filter(|g| list.iter().any(|x| x == g))
+            .collect();
+        if !ordered.is_empty() {
+            out.push(format!("gimmicks={}", ordered.join(",")));
+        }
     }
     out.join(" ")
 }
@@ -147,8 +192,12 @@ pub fn set(project: &Project, trainer: usize, members: &[Extras]) -> io::Result<
     let mut rows = all(project);
     rows.retain(|&(t, _), _| t != trainer);
     for (slot, e) in members.iter().enumerate().take(6) {
+        let mut e = e.clone();
+        if e.gimmicks.as_ref().is_some_and(|l| l.is_empty()) {
+            e.gimmicks = None;
+        }
         if !e.is_empty() {
-            rows.insert((trainer, slot), e.clone());
+            rows.insert((trainer, slot), e);
         }
     }
     let path = project.root.join(FILE);
@@ -161,7 +210,7 @@ pub fn set(project: &Project, trainer: usize, members: &[Extras]) -> io::Result<
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
-    let mut text = String::from("# Written by kenon: <trainer>.<slot> = ivs evs nature shiny friendship ability (eidos docs/trainer-mons.md).\n");
+    let mut text = String::from("# Written by kenon: <trainer>.<slot> = ivs evs nature shiny friendship ability tera dynamax gigantamax gimmicks (eidos docs/trainer-mons.md).\n");
     for ((t, s), e) in &rows {
         text.push_str(&format!("{t}.{s} = {}\n", format(e)));
     }
@@ -180,6 +229,20 @@ mod tests {
         assert_eq!(e.shiny, Some(true));
         assert_eq!(e.ability.as_deref(), Some("hidden"));
         assert_eq!(parse(&format(&e)), e);
+        let g = parse("tera=10 dynamax=7 gigantamax=1 gimmicks=tera,mega,wings");
+        assert_eq!(
+            (g.tera, g.dynamax, g.gigantamax),
+            (Some(10), Some(7), Some(true))
+        );
+        assert_eq!(
+            g.gimmicks,
+            Some(vec!["mega".to_string(), "tera".to_string()])
+        );
+        assert_eq!(
+            format(&g),
+            "tera=10 dynamax=7 gigantamax=1 gimmicks=mega,tera"
+        );
+        assert_eq!(parse("dynamax=11").dynamax, None);
         // Out of range or malformed values are left out, as eidos does.
         assert_eq!(
             parse("ivs=32,0,0,0,0,0 nature=25 ability=3"),

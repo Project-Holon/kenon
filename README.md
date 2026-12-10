@@ -39,6 +39,7 @@ time; it ships no game data. Edits are saved as a mod folder that
   - [x] Tables: Pokémon, moves, items, trainers and parties, wild encounters, in-game trades, experience curves
   - [x] Wild encounters by Pokémon
   - [x] Starters: the three Pokémon and their level
+  - [x] Battle gimmicks: Mega Evolution, Z-Moves, Dynamax and Terastallization tables, trainer Pokémon's Tera type, Dynamax level and Gigantamax, and items that change them
   - [x] Text banks
   - [x] Trainer speech
 - [x] **Milestone 4**: Map editor

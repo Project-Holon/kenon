@@ -1720,6 +1720,60 @@ fn set_trainer_mons(
     kenon_core::trainer_mons::set(project, trainer, &members).map_err(|e| e.to_string())
 }
 
+/// The four battle gimmick tables (mega, z, max, tera), as the mod has them.
+#[tauri::command]
+fn gimmicks(
+    state: State<AppState>,
+) -> Result<std::collections::BTreeMap<String, kenon_core::gimmicks::Table>, String> {
+    let bridge = state.need_bridge()?;
+    let mut out = std::collections::BTreeMap::new();
+    for kind in kenon_core::gimmicks::KINDS {
+        let t = match bridge.project() {
+            Some(p) => kenon_core::gimmicks::read(p, kind)?,
+            None => Default::default(),
+        };
+        out.insert(kind.to_string(), t);
+    }
+    Ok(out)
+}
+
+/// Writes one battle gimmick table.
+#[tauri::command]
+fn set_gimmicks(
+    state: State<AppState>,
+    kind: String,
+    table: kenon_core::gimmicks::Table,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    let project = bridge.project().ok_or("no project is open")?;
+    kenon_core::gimmicks::write(project, &kind, &table)
+}
+
+/// What an item does to a Pokemon's Tera type, Dynamax level and
+/// Gigantamax when used on it.
+#[tauri::command]
+fn item_gimmick(
+    state: State<AppState>,
+    item: usize,
+) -> Result<kenon_core::gimmicks::ItemEffect, String> {
+    let bridge = state.need_bridge()?;
+    Ok(bridge
+        .project()
+        .map(|p| kenon_core::gimmicks::item_effect(p, item))
+        .unwrap_or_default())
+}
+
+#[tauri::command]
+fn set_item_gimmick(
+    state: State<AppState>,
+    item: usize,
+    effect: kenon_core::gimmicks::ItemEffect,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    let project = bridge.project().ok_or("no project is open")?;
+    kenon_core::gimmicks::set_item_effect(project, item, &effect)
+}
+
 /// The shop lists (the mod's over the game's) and the game's own.
 #[tauri::command]
 async fn shops(
@@ -3289,6 +3343,10 @@ pub fn run() {
             set_icon_palette,
             trainer_mons,
             set_trainer_mons,
+            gimmicks,
+            set_gimmicks,
+            item_gimmick,
+            set_item_gimmick,
             texture_set_names,
             music_places,
             handler_rows,

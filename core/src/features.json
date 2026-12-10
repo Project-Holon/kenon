@@ -142,6 +142,15 @@
   "a/0/6/6 ParticleColor": "0.2.8",
   "tables/particles.txt": "0.2.8",
   "tables/types.txt color": "0.2.8",
-  "a/0/6/7 PlaySoundByName": "0.2.8"
+  "a/0/6/7 PlaySoundByName": "0.2.8",
+  "tables/mega.txt": "0.3.0",
+  "tables/z_moves.txt": "0.3.0",
+  "tables/max_moves.txt": "0.3.0",
+  "tables/tera.txt": "0.3.0",
+  "tables/gimmick_items.txt": "0.3.0",
+  "tables/trainer_mons.txt tera": "0.3.0",
+  "tables/trainer_mons.txt dynamax": "0.3.0",
+  "tables/trainer_mons.txt gigantamax": "0.3.0",
+  "tables/trainer_mons.txt gimmicks": "0.3.0"
  }
 }

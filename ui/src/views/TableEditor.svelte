@@ -18,6 +18,7 @@
   import MoveAnim from "../lib/MoveAnim.svelte";
   import MoveKinds from "../lib/MoveKinds.svelte";
   import BallCard from "../lib/BallCard.svelte";
+  import GimmickItem from "../lib/GimmickItem.svelte";
   import SpeciesForms from "../lib/SpeciesForms.svelte";
   import SpeciesPictures from "../lib/SpeciesPictures.svelte";
   import GridView from "./GridView.svelte";
@@ -377,8 +378,9 @@
   let extrasOrig = $state("[]");
   let openExtras = $state(new Set<number>());
   let natureNames = $state<string[]>([]);
+  let typeNames = $state<string[]>([]);
   const extrasEmpty = (e: Extras) => Object.values(e).every((v) => v === null || v === undefined);
-  const blankExtras = (): Extras => ({ ivs: null, evs: null, nature: null, shiny: null, friendship: null, ability: null });
+  const blankExtras = (): Extras => ({ ivs: null, evs: null, nature: null, shiny: null, friendship: null, ability: null, tera: null, dynamax: null, gigantamax: null, gimmicks: null });
   $effect(() => {
     const at = current;
     void version;
@@ -395,6 +397,9 @@
       enumValues("nature")
         .then((n) => (natureNames = n))
         .catch(() => {});
+    enumValues("type")
+      .then((t) => (typeNames = t))
+      .catch(() => {});
   });
   $effect(() => {
     if (tables[0] !== "trainers" || readOnly) return;
@@ -1147,6 +1152,7 @@
           <BattleHandler table={tables[0] as "moves" | "items"} id={current} last={added.last} {version} {readOnly} {onSaved} />
           {#if tables[0] === "items"}
             <BallCard id={current} {readOnly} />
+            <GimmickItem id={current} {readOnly} />
           {/if}
           {#if tables[0] === "moves"}
             <MoveKinds id={current} {readOnly} />
@@ -1370,7 +1376,7 @@
                           class:set={memberExtras[rn] && !extrasEmpty(memberExtras[rn])}
                           aria-expanded={openExtras.has(rn)}
                           onclick={() => toggleExtras(rn)}
-                          title="IVs, EVs, nature, shiny, friendship, ability"
+                          title="IVs, EVs, nature, shiny, friendship, ability, battle gimmicks"
                         >Extras</button>
                         {#if !s.fixed && !readOnly}
                           <button class="quiet x" onclick={() => removeMember(s, rn)} aria-label="Remove member {rn + 1}" title="Remove">×</button>
@@ -1391,6 +1397,7 @@
                             bind:extras={memberExtras[rn]}
                             gameIv={Math.floor(((diff >= 0 ? Number(row[diff]) : 0) * 31) / 255)}
                             natures={natureNames}
+                            types={typeNames}
                             {readOnly}
                           />
                         </div>

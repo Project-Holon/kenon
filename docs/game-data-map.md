@@ -674,6 +674,20 @@ Two places hold the starters, the same in Black and White (English):
 - **The screen's species.** Overlay 223 reads one table, `sPselIds` (0x021BC710), for the sprites, the name in the text (`WORDSET_SetSlotSpeciesName`, `psel.c:1285`) and the cry (`PM_VOICE_Play`, `psel_graphic.c:939`). eidos runs that code compiled, so kenon sets it through a rule on eidos's `starter.choices` event: `rules/starters.rule`, bound by `rule = starter.choices rules/starters.rule`, fields `species0` to `species2` left to right. Base species work from eidos 0.2.6. Added species (715 and up) need 0.3.0 (features key `event starter.choices new_species`). [V by a run: the rule's species shows on the screen]
 - **Rivals.** Cheren's and Bianca's parties follow the pick slot (one party per starter), not the species, so they stay as the game has them unless edited in Trainers.
 
+### Battle gimmicks (`core/src/gimmicks.rs`)
+
+Black and White have none. eidos 0.3.0 runs Mega Evolution, Z-Moves, Dynamax and Terastallization from mod tables and ships no lines (eidos `docs/battle-gimmicks.md`, Layer B). Every value is a number (species, form, item, move, type id):
+
+- `eidos/tables/mega.txt`: `<species>[.<form>] = form=<form> item=<item>` or `move=<move>`.
+- `eidos/tables/z_moves.txt`: `type <type> = item=<item> zmove=<move> [power=<n>]`, `<species>[.<form>] = item=<item> move=<move> zmove=<move> [power=<n>]`.
+- `eidos/tables/max_moves.txt`: `type <type> = move=<move>`, `guard = move=<move>`, `<species>[.<form>] = gmax=<form> type=<type> move=<move>`. A type line turns Dynamax on.
+- `eidos/tables/tera.txt`: `<species>[.<form>] = type=<type>`. The file, even empty, turns Terastallization on.
+
+kenon keeps a line it cannot read as it is. A Pokemon's own values live in its record's spare word (value id 0x72): bits 8-12 Tera type + 1, bits 13-16 Dynamax level, bit 17 Gigantamax. kenon sets them in two places, both read by eidos (formats proposed by kenon, 2026-12-10, not final):
+
+- **Trainer Pokemon.** `eidos/tables/trainer_mons.txt` keys `tera=<type> dynamax=<0..10> gigantamax=1 gimmicks=mega,z,dynamax,tera`. `gimmicks` lists the kinds the member may use; with no key it uses none.
+- **Items used on a Pokemon.** `eidos/tables/gimmick_items.txt`: `<item> = [tera=<type>] [dynamax=<1..10>] [gigantamax=on|off|switch]`. `dynamax` raises the level by that much, up to 10.
+
 ## Gaps
 
 1. **Move tutors, TM shop and shop stock, static/gift/trade/hidden grotto contents (starters: see Starters above)** (item balls and hidden items are read and written: scripts 7000+ in file 864 and 8000+ in file 865 of `a/0/5/7`): stored in scripts or overlay data; not located as tables. The type chart is also in code/overlay data (no archive).

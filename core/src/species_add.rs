@@ -1023,6 +1023,9 @@ fn remap_form_refs(
             }
         }
     }
+    if crate::gimmicks::form_removed(project, species, form).map_err(Error::Missing)? {
+        report.updated.push("Battle gimmicks".into());
+    }
     Ok(report)
 }
 
@@ -1172,6 +1175,9 @@ pub fn remove(bridge: &Bridge, id: usize) -> Result<Removed, Error> {
     crate::cries::remove_species(project, id).map_err(Error::Missing)?;
     crate::regional_dex::remove_species(project, id).map_err(Error::Missing)?;
     crate::dex_search::remove_species(project, id).map_err(Error::Missing)?;
+    if crate::gimmicks::removed(project, "species", id).map_err(Error::Missing)? {
+        report.updated.push("Battle gimmicks".into());
+    }
     for &(bank, _) in &TEXTS {
         let lines: BTreeMap<usize, String> = project
             .msg_lines(TEXT_ARC, bank)

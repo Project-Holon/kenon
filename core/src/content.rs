@@ -371,6 +371,11 @@ pub fn remove(bridge: &Bridge, table: &str, id: usize) -> Result<Removed, Error>
     if crate::text_from::removed(project, k.table, id)? {
         report.updated.push("Sentence line sources".into());
     }
+    if matches!(k.table, "species" | "items" | "moves")
+        && crate::gimmicks::removed(project, k.table, id).map_err(Error::Missing)?
+    {
+        report.updated.push("Battle gimmicks".into());
+    }
     if k.table == "items" && crate::item_heal::item_removed(project, id)? {
         report.updated.push("Heal amounts".into());
     }

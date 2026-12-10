@@ -6,26 +6,45 @@
     shiny: boolean | null;
     friendship: number | null;
     ability: string | null;
+    tera: number | null;
+    dynamax: number | null;
+    gigantamax: boolean | null;
+    gimmicks: string[] | null;
   }
 </script>
 
 <script lang="ts">
   // A trainer Pokemon's numbers beyond the game's party data (eidos
-  // eidos/tables/trainer_mons.txt): IVs, EVs, nature, shiny, friendship and
-  // ability. An empty box is the game's own value.
+  // eidos/tables/trainer_mons.txt): IVs, EVs, nature, shiny, friendship,
+  // ability, and its battle gimmick values (docs/battle-gimmicks.md). An
+  // empty box is the game's own value.
 
   let {
     extras = $bindable(),
     gameIv,
     natures,
+    types,
     readOnly,
   }: {
     extras: Extras;
     /// The IV the game gives every stat (strength x 31 / 255).
     gameIv: number;
     natures: string[];
+    types: string[];
     readOnly: boolean;
   } = $props();
+
+  const GIMMICKS: [string, string][] = [
+    ["mega", "Mega"],
+    ["z", "Z-Move"],
+    ["dynamax", "Dynamax"],
+    ["tera", "Tera"],
+  ];
+  function toggleGimmick(g: string) {
+    const now = extras.gimmicks ?? [];
+    const next = now.includes(g) ? now.filter((x) => x !== g) : [...now, g];
+    extras = { ...extras, gimmicks: next.length ? next : null };
+  }
 
   const STATS = ["HP", "Atk", "Def", "Sp. Atk", "Sp. Def", "Speed"];
   const ABILITY: [string | null, string][] = [
@@ -92,6 +111,31 @@
     <label class="flag">
       <input type="checkbox" checked={!!extras.shiny} disabled={readOnly} onchange={(e) => (extras = { ...extras, shiny: e.currentTarget.checked ? true : null })} />
       Shiny
+    </label>
+  </div>
+  <div class="row">
+    <div class="field">
+      <span>Can use</span>
+      <div class="seg" role="group" aria-label="Battle gimmicks it can use">
+        {#each GIMMICKS as [g, label]}
+          <button type="button" aria-pressed={!!extras.gimmicks?.includes(g)} class:on={!!extras.gimmicks?.includes(g)} disabled={readOnly} onclick={() => toggleGimmick(g)}>{label}</button>
+        {/each}
+      </div>
+    </div>
+    <label class="field">
+      <span>Tera type</span>
+      <select value={extras.tera ?? ""} disabled={readOnly} onchange={(e) => (extras = { ...extras, tera: e.currentTarget.value === "" ? null : Number(e.currentTarget.value) })}>
+        <option value="">Species' first type</option>
+        {#each types as t, i}<option value={i}>{t}</option>{/each}
+      </select>
+    </label>
+    <label class="field small">
+      <span>Dynamax level</span>
+      <input type="number" min="0" max="10" placeholder="0" value={extras.dynamax ?? ""} readonly={readOnly} onchange={(e) => (extras = { ...extras, dynamax: e.currentTarget.value === "" ? null : Math.min(10, Math.max(0, Math.round(Number(e.currentTarget.value)))) })} />
+    </label>
+    <label class="flag">
+      <input type="checkbox" checked={!!extras.gigantamax} disabled={readOnly} onchange={(e) => (extras = { ...extras, gigantamax: e.currentTarget.checked ? true : null })} />
+      Gigantamax
     </label>
   </div>
 </div>
