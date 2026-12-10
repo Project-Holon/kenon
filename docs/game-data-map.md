@@ -671,12 +671,12 @@ Sources are aletheia `src/game` paths; checked by walking all 899 members of the
 Two places hold the starters, the same in Black and White (English):
 
 - **The Pokemon given.** File 782 of `a/0/5/7`, script 9 (the starter scene in the player's room). Opcode 339 opens the starter screen (overlay 223) with work 0x8020 for the pick. Per pick, opcode 40 sets work 0x8021 to the species: 495, 498, 501 in pick order. Opcode 268 gives work 0x8021 at level 5 (`[0x8010, 0x8021, 0, 5]`). kenon writes those four literals. aletheia's handler names around here are one opcode off from the data (its 339 is `CallOv219Event`, its 268 `SetMonMove`). The operands settle it: 268 takes result, species, form, level. [V on Black and White]
-- **The screen's species.** Overlay 223 reads one table, `sPselIds` (0x021BC710), for the sprites, the name in the text (`WORDSET_SetSlotSpeciesName`, `psel.c:1285`) and the cry (`PM_VOICE_Play`, `psel_graphic.c:939`). eidos runs that code compiled, so kenon sets it through a rule on eidos's `starter.choices` event: `rules/starters.rule`, bound by `rule = starter.choices rules/starters.rule`, fields `species0` to `species2` left to right. Base species work from eidos 0.2.6. Added species (715 and up) need 0.3.0 (features key `event starter.choices new_species`). [V by a run: the rule's species shows on the screen]
+- **The screen's species.** Overlay 223 reads one table, `sPselIds` (0x021BC710), for the sprites, the name in the text (`WORDSET_SetSlotSpeciesName`, `psel.c:1285`) and the cry (`PM_VOICE_Play`, `psel_graphic.c:939`). eidos runs that code compiled, so kenon sets it through a rule on eidos's `starter.choices` event: `rules/starters.rule`, bound by `rule = starter.choices rules/starters.rule`, fields `species0` to `species2` left to right. Base species work from eidos 0.2.6. Added species (715 and up) need 0.2.10 (features key `event starter.choices new_species`). [V by a run: the rule's species shows on the screen]
 - **Rivals.** Cheren's and Bianca's parties follow the pick slot (one party per starter), not the species, so they stay as the game has them unless edited in Trainers.
 
 ### Battle gimmicks (`core/src/gimmicks.rs`)
 
-Black and White have none. eidos 0.3.0 runs Mega Evolution, Z-Moves, Dynamax and Terastallization from mod tables and ships no lines (eidos `docs/battle-gimmicks.md`, Layer B). Every value is a number (species, form, item, move, type id):
+Black and White have none. eidos 0.2.10 runs Mega Evolution, Z-Moves, Dynamax and Terastallization from mod tables and ships no lines (eidos `docs/battle-gimmicks.md`, Layer B). Every value is a number (species, form, item, move, type id):
 
 - `eidos/tables/mega.txt`: `<species>[.<form>] = form=<form> item=<item>` or `move=<move>`.
 - `eidos/tables/z_moves.txt`: `type <type> = item=<item> zmove=<move> [power=<n>]`, `<species>[.<form>] = item=<item> move=<move> zmove=<move> [power=<n>]`.

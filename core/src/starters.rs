@@ -23,7 +23,7 @@
 //! The script's three sets come in pick order. The rivals keep the game's
 //! choice logic: their parties follow the pick slot, not the species
 //! (trainers with one party per starter). A rule on base species works
-//! from eidos 0.2.6; added species (715 and up) from 0.3.0.
+//! from eidos 0.2.6; added species (715 and up) from 0.2.10.
 
 use serde::{Deserialize, Serialize};
 
