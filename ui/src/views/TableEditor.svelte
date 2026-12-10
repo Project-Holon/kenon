@@ -600,6 +600,14 @@
       }
     return null;
   }
+  // Sets a field of the entry's first record, as the editor holds it.
+  function setFieldValue(key: string, value: number) {
+    for (const s of records[0]?.sections ?? [])
+      if (s.kind === "fields") {
+        const v = s.values.find((v) => v.key === key);
+        if (v) v.value = value;
+      }
+  }
 
   // Where a trainer stands, from the maps' event data.
   interface Location {
@@ -1152,7 +1160,7 @@
           <BattleHandler table={tables[0] as "moves" | "items"} id={current} last={added.last} {version} {readOnly} {onSaved} />
           {#if tables[0] === "items"}
             <BallCard id={current} {readOnly} />
-            <GimmickItem id={current} {readOnly} />
+            <GimmickItem id={current} {readOnly} onEffect={() => fieldValue("fieldUse") !== 1 && setFieldValue("fieldUse", 1)} />
           {/if}
           {#if tables[0] === "moves"}
             <MoveKinds id={current} {readOnly} />

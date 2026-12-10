@@ -1770,8 +1770,7 @@ fn set_item_gimmick(
     effect: kenon_core::gimmicks::ItemEffect,
 ) -> Result<(), String> {
     let bridge = state.need_bridge()?;
-    let project = bridge.project().ok_or("no project is open")?;
-    kenon_core::gimmicks::set_item_effect(project, item, &effect)
+    kenon_core::gimmicks::set_item(&bridge, item, &effect)
 }
 
 /// The shop lists (the mod's over the game's) and the game's own.

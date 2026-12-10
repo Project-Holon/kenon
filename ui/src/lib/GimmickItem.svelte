@@ -6,7 +6,9 @@
   import { useParts } from "./parts.svelte";
   import { enumValues } from "./tables";
 
-  let { id, readOnly }: { id: number; readOnly: boolean } = $props();
+  // `onEffect` runs when an effect is set: the item must be usable on a
+  // Pokemon (its record's field use), which the entry's record shows.
+  let { id, readOnly, onEffect }: { id: number; readOnly: boolean; onEffect?: () => void } = $props();
   type Gmax = "on" | "off" | "switch";
   interface Effect {
     tera: number | null;
@@ -39,6 +41,9 @@
       },
       discard: () => (fx = orig ? JSON.parse(orig) : null),
     });
+  });
+  $effect(() => {
+    if (fx && JSON.stringify(fx) !== orig && (fx.tera !== null || fx.dynamax !== null || fx.gigantamax !== null)) onEffect?.();
   });
   const GMAX: [Gmax | null, string][] = [
     [null, "No change"],

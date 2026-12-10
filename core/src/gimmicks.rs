@@ -397,6 +397,36 @@ pub fn set_item_effect(project: &Project, item: usize, effect: &ItemEffect) -> R
         .map_err(|e| e.to_string())
 }
 
+/// The item record's field use byte, and its value "use on a Pokemon" (the
+/// Bag's Use opens the party list, where eidos applies the effect).
+const FIELD_USE_BYTE: usize = 10;
+const FIELD_USE_ON_MON: u8 = 1;
+
+/// Sets an item's gimmick effect. An item with an effect is made usable on
+/// a party Pokemon in its record; clearing the effect leaves the record.
+pub fn set_item(
+    bridge: &crate::bridge::Bridge,
+    item: usize,
+    effect: &ItemEffect,
+) -> Result<(), String> {
+    let project = bridge.project().ok_or("no project is open")?;
+    set_item_effect(project, item, effect)?;
+    if effect.is_empty() {
+        return Ok(());
+    }
+    let arc = crate::tables::table("items")
+        .map_err(|e| e.to_string())?
+        .archive;
+    let at = crate::bridge::Member { arc, index: item };
+    let mut rec = bridge.member(at).map_err(|e| e.to_string())?;
+    if rec.len() > FIELD_USE_BYTE && rec[FIELD_USE_BYTE] != FIELD_USE_ON_MON {
+        rec[FIELD_USE_BYTE] = FIELD_USE_ON_MON;
+        crate::catalog::write_member(bridge, at, &rec).map_err(|e| e.to_string())?;
+        bridge.invalidate();
+    }
+    Ok(())
+}
+
 /// After an added species, item or move is removed: lines that named it go,
 /// later ids move down one. Answers whether a file changed.
 pub fn removed(project: &Project, table: &str, id: usize) -> Result<bool, String> {
