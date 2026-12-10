@@ -490,8 +490,8 @@
     for (const t of list) t[1] = t[1].replace(/^Level-up learnsets/, "Learnset").replace(/^Experience curves/, "Experience");
     list.splice(at < 0 ? list.length : at + 1, 0, [MACHINE_TAB, "TMs and tutors"]);
     list.splice(1, 0, [TEXT_TAB, "Name and Pokedex"]);
-    // Forms are for the mod's own Pokemon (and their form entries).
-    const own = current !== null && (speciesNew.includes(current) || Object.values(speciesForms).some((v) => v.includes(current!)));
+    // Forms: the game's Pokemon, the mod's own and their form entries.
+    const own = current !== null && (current <= 649 || speciesNew.includes(current) || Object.values(speciesForms).some((v) => v.includes(current!)));
     list.push([FORMS_TAB, own ? "Forms and cry" : "Cry"]);
     list.push([PICTURES_TAB, "Pictures"]);
     return list;

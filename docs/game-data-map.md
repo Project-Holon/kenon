@@ -683,6 +683,8 @@ Black and White have none. eidos 0.2.10 runs Mega Evolution, Z-Moves, Dynamax an
 - `eidos/tables/max_moves.txt`: `type <type> = move=<move>`, `guard = move=<move>`, `<species>[.<form>] = gmax=<form> type=<type> move=<move>`. A type line turns Dynamax on.
 - `eidos/tables/tera.txt`: `<species>[.<form>] = type=<type>`. The file, even empty, turns Terastallization on.
 
+A Mega or Gigantamax form of a game Pokemon is a form the mod adds to it (Forms and cry: `species_add::add_game_form`). The species' forms move to the mod's slots from 715 (`formStatsIndex` and `formSpriteIndex` both at the first), each with a stats record of its own, so the form's stats, types and ability can differ. A game Pokemon whose forms already have stats of their own (Basculin, Rotom) cannot take a new form this way: its form records (learnsets included) stay where the game keeps them.
+
 kenon keeps a line it cannot read as it is. A Pokemon's own values live in its record's spare word (value id 0x72): bits 8-12 Tera type + 1, bits 13-16 Dynamax level, bit 17 Gigantamax. kenon sets them in two places, both read by eidos (formats proposed by kenon, 2026-12-10, not final):
 
 - **Trainer Pokemon.** `eidos/tables/trainer_mons.txt` keys `tera=<type> dynamax=<0..10> gigantamax=1 gimmicks=mega,z,dynamax,tera`. `gimmicks` lists the kinds the member may use; with no key it uses none.

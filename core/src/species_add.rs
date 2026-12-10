@@ -124,10 +124,12 @@ impl Layout {
             .max(FIRST_NEW)
     }
 
-    /// The species and form (1 and up) a form slot holds.
+    /// The species and form (1 and up) a form slot holds: a form of a
+    /// Pokemon the mod adds, or a game Pokemon's moved form.
     pub fn form_at(&self, slot: usize) -> Option<(usize, usize)> {
         self.forms
             .iter()
+            .chain(&self.game)
             .find_map(|(&s, v)| v.iter().position(|&x| x == slot).map(|i| (s, i + 1)))
     }
 }
@@ -209,11 +211,13 @@ pub fn layout(bridge: &Bridge) -> Layout {
     Layout { last, forms, game }
 }
 
-/// The species ids the mod adds (715 and up), then its form slots.
+/// The species ids the mod adds (715 and up), then its form slots, then
+/// the slots of game Pokemon's moved forms.
 pub fn added(bridge: &Bridge) -> Vec<usize> {
     let l = layout(bridge);
     let mut out: Vec<usize> = (FIRST_NEW..=l.last).collect();
     out.extend(l.forms.values().flatten());
+    out.extend(l.game.values().flatten());
     out
 }
 
@@ -787,16 +791,13 @@ fn game_forms(bridge: &Bridge, g: usize) -> Result<(Vec<u8>, Vec<Planned>), Erro
     })?;
     if u16::from_le_bytes([rec[28], rec[29]]) != 0 {
         return Err(Error::BadPath(format!(
-            "Pokemon {g}'s forms have stats of their own"
+            "Pokemon {g}'s forms have stats of their own, so kenon cannot add a form to it"
         )));
     }
     let (sprite, n) = (
         u16::from_le_bytes([rec[30], rec[31]]) as usize,
         rec[32] as usize,
     );
-    if n < 2 {
-        return Err(Error::BadPath(format!("Pokemon {g} has no forms")));
-    }
     let shared = rec[33] & SHARED != 0;
     let mut out = Vec::new();
     for f in 1..n {
@@ -838,6 +839,12 @@ fn game_forms(bridge: &Bridge, g: usize) -> Result<(Vec<u8>, Vec<Planned>), Erro
 /// weight, and the form's name: Arceus's form f is type f, Genesect's is
 /// its drive (the game's four, then those types.txt gives).
 fn game_form_dex(bridge: &Bridge, g: usize, f: usize) -> Vec<String> {
+    // Another Pokemon's form of the game: its own record's lines.
+    if g != ARCEUS && g != 649 {
+        if let Some(r) = game_form_record(bridge, g, f) {
+            return dex_lines(bridge, r);
+        }
+    }
     let mut d = dex_lines(bridge, g);
     let name = match g {
         493 => crate::tables::enum_values(bridge, "type")
@@ -867,10 +874,28 @@ fn game_form_dex(bridge: &Bridge, g: usize, f: usize) -> Vec<String> {
     d
 }
 
-/// Adds a form to a game Pokemon whose forms share its stats (Arceus for an
-/// added type's plate, Genesect for its drive), with the pictures of form
-/// `from` (0: the species). The first time, its form pictures move to the
-/// mod's slots after the mod's own forms. Returns the new form's number.
+/// The game's Pokedex record of form `f` (1 and up) of game Pokemon `g`:
+/// the form chain (a/0/9/8 member 0, one u16 a record: the next form's
+/// record, 0 after the last) followed `f` steps from the species. None for
+/// a form the game does not have.
+fn game_form_record(bridge: &Bridge, g: usize, f: usize) -> Option<usize> {
+    let chain = bridge.game_member(Member { arc: 98, index: 0 }).ok()?;
+    let mut r = g;
+    for _ in 0..f {
+        let next = u16::from_le_bytes([*chain.get(2 * r)?, *chain.get(2 * r + 1)?]) as usize;
+        if next == 0 {
+            return None;
+        }
+        r = next;
+    }
+    Some(r)
+}
+
+/// Adds a form to a game Pokemon with none (a Mega Evolution's form) or
+/// whose forms share its stats (Arceus for an added type's plate, Genesect
+/// for its drive), made from form `from` (0: the species): its stats and
+/// pictures. The first time, its form pictures move to the mod's slots
+/// after the mod's own forms. Returns the new form's number.
 pub fn add_game_form(bridge: &Bridge, g: usize, from: usize) -> Result<usize, Error> {
     let project = project_of(bridge)?;
     if g == 0 || g > LAST_GAME {
@@ -896,7 +921,24 @@ pub fn add_game_form(bridge: &Bridge, g: usize, from: usize) -> Result<usize, Er
             "a Pokemon has at most {MAX_FORMS} forms"
         )));
     }
-    let kind = forms[0].kind;
+    // A Pokemon with no forms yet: whole pictures of its own, unless its
+    // record says its forms share its sprite.
+    let kind = forms.first().map_or_else(
+        || {
+            let shared = bridge
+                .member(Member {
+                    arc: STATS_ARC,
+                    index: g,
+                })
+                .is_ok_and(|r| r[33] & SHARED != 0);
+            if shared {
+                SlotKind::Palettes
+            } else {
+                SlotKind::Pictures
+            }
+        },
+        |f| f.kind,
+    );
     let new_form = forms.len() + 1;
     let copy = if from == 0 {
         let data = read_slot(bridge, g);
@@ -947,7 +989,8 @@ pub fn remove_game_form(bridge: &Bridge, g: usize, form: usize) -> Result<(), Er
         arc: STATS_ARC,
         index: g,
     })?;
-    let game_n = game_rec[32] as usize;
+    // A Pokemon with no forms may count 0.
+    let game_n = (game_rec[32] as usize).max(1);
     if form < game_n {
         return Err(Error::BadPath(format!("form {form} is the game's own")));
     }

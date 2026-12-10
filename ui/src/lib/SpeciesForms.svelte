@@ -1,7 +1,9 @@
 <script lang="ts">
-  // A Pokemon's forms and cry (core species_add.rs, cries.rs). Forms are
-  // only for the Pokemon the mod adds; any Pokemon or form can change its
-  // cry: another Pokemon's, or a brand-new one from a WAV.
+  // A Pokemon's forms and cry (core species_add.rs, cries.rs). A Pokemon
+  // the mod adds gets forms copied from any slot; a game Pokemon gets
+  // forms copied from its own (a Mega Evolution's form). Any Pokemon or
+  // form can change its cry: another Pokemon's, or a brand-new one from a
+  // WAV.
   import { invoke } from "@tauri-apps/api/core";
   import { open } from "@tauri-apps/plugin-dialog";
   import { asset } from "./backend";
@@ -43,7 +45,34 @@
   const species = $derived(owner[0]);
   const form = $derived(owner[1]);
   const isNew = $derived(speciesNew.includes(species));
+  const isGame = $derived(species >= 1 && species <= 649);
   const formSlots = $derived(forms[String(species)] ?? []);
+  // A game Pokemon's form counts (base form included): the game's own and
+  // this mod's. Its forms are at the mod's slots once it has an added one.
+  let counts = $state<[number, number]>([1, 1]);
+  $effect(() => {
+    void version;
+    void forms;
+    if (!isGame) return;
+    const at = species;
+    invoke<[number, number]>("species_game_form_counts", { species: at })
+      .then((c) => at === species && (counts = c))
+      .catch(() => (counts = [1, 1]));
+  });
+  let gameFrom = $state(0);
+  $effect(() => {
+    void species;
+    gameFrom = 0;
+  });
+  function addGameForm() {
+    run(async () => {
+      const f = await invoke<number>("species_add_game_form", { species, from: gameFrom });
+      play("save");
+      toast(`Added form ${f} to ${nameOf(species)}`);
+      const slots = await invoke<Record<string, number[]>>("species_forms");
+      await onChanged(slots[String(species)]?.[f - 1] ?? species);
+    });
+  }
 
   let busy = $state(false);
   async function run(what: () => Promise<void>) {
@@ -93,6 +122,13 @@
       return;
     }
     run(async () => {
+      if (isGame) {
+        await invoke("species_remove_game_form", { species, form });
+        play("save");
+        toast(`Removed form ${form} from ${nameOf(species)}`);
+        await onChanged(species);
+        return;
+      }
       const r = await invoke<{ updated: string[] }>("species_remove_form", { species, form });
       play("save");
       const n = r.updated.length;
@@ -180,6 +216,39 @@
           </label>
           <SpriteSize bind:value={formSprite} />
           <button disabled={busy} onclick={addForm}>Add form</button>
+        </div>
+      {/if}
+    </div>
+  {:else if isGame}
+    <div class="window block">
+      <h3>Forms</h3>
+      <ul class="forms">
+        <li class:here={form === 0}>
+          <span>Base form</span>
+          {#if form !== 0}<button class="quiet" onclick={() => onOpen(species)}>Open</button>{/if}
+        </li>
+        {#each Array.from({ length: counts[1] - 1 }, (_, i) => i + 1) as f}
+          {@const slot = formSlots[f - 1]}
+          <li class:here={form === f}>
+            <span>Form {f}</span>
+            {#if slot !== undefined && form !== f}
+              <button class="quiet" onclick={() => onOpen(slot)}>Open</button>
+            {:else if form === f && f >= counts[0] && !readOnly}
+              <button class="quiet" disabled={busy} onclick={removeForm}>{confirmRemove ? "Confirm removal" : "Remove"}</button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      {#if !readOnly}
+        <div class="row">
+          <label class="field">
+            <span class="name">Copy from</span>
+            <select value={String(gameFrom)} onchange={(e) => (gameFrom = Number(e.currentTarget.value))}>
+              <option value="0">Base form</option>
+              {#each Array.from({ length: counts[1] - 1 }, (_, i) => i + 1) as f}<option value={String(f)}>Form {f}</option>{/each}
+            </select>
+          </label>
+          <button disabled={busy} onclick={addGameForm}>Add form</button>
         </div>
       {/if}
     </div>

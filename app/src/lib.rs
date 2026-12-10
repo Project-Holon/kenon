@@ -1945,14 +1945,59 @@ fn species_added(state: State<AppState>) -> Result<Vec<usize>, String> {
     Ok((kenon_core::species_add::FIRST_NEW..=l.last).collect())
 }
 
-/// The forms of the Pokemon the mod adds: species to its form slots
-/// (form 1 first).
+/// The forms at the mod's slots: species to its form slots (form 1
+/// first), the Pokemon the mod adds and game Pokemon whose forms it moved.
 #[tauri::command]
 fn species_forms(
     state: State<AppState>,
 ) -> Result<std::collections::BTreeMap<usize, Vec<usize>>, String> {
     let bridge = state.need_bridge()?;
-    Ok(kenon_core::species_add::layout(&bridge).forms)
+    let l = kenon_core::species_add::layout(&bridge);
+    let mut forms = l.forms;
+    forms.extend(l.game);
+    Ok(forms)
+}
+
+/// Adds a form to a game Pokemon, made from its form `from` (0: the
+/// species); returns its form number.
+#[tauri::command]
+fn species_add_game_form(
+    state: State<AppState>,
+    species: usize,
+    from: usize,
+) -> Result<usize, String> {
+    let bridge = state.need_bridge()?;
+    let f = kenon_core::species_add::add_game_form(&bridge, species, from)
+        .map_err(|e| e.to_string())?;
+    reload_project(&state)?;
+    Ok(f)
+}
+
+/// A game Pokemon's form counts, its base form included: the game's own
+/// and this mod's.
+#[tauri::command]
+fn species_game_form_counts(state: State<AppState>, species: usize) -> Result<[usize; 2], String> {
+    let bridge = state.need_bridge()?;
+    let count = |rec: Vec<u8>| (rec.get(32).copied().unwrap_or(1) as usize).max(1);
+    let at = kenon_core::bridge::Member {
+        arc: 16,
+        index: species,
+    };
+    let game = bridge.game_member(at).map_err(|e| e.to_string())?;
+    let now = bridge.member(at).map_err(|e| e.to_string())?;
+    Ok([count(game), count(now)])
+}
+
+/// Removes a form the mod added to a game Pokemon.
+#[tauri::command]
+fn species_remove_game_form(
+    state: State<AppState>,
+    species: usize,
+    form: usize,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::species_add::remove_game_form(&bridge, species, form).map_err(|e| e.to_string())?;
+    reload_project(&state)
 }
 
 /// Adds a form to a Pokemon the mod adds, made from slot `from`; returns
@@ -3323,6 +3368,9 @@ pub fn run() {
             species_add_form,
             species_blank_sprites,
             species_remove_form,
+            species_add_game_form,
+            species_game_form_counts,
+            species_remove_game_form,
             species_cry,
             set_species_cry,
             import_new_cry,
