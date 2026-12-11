@@ -12,9 +12,9 @@
   let { version, readOnly, onSaved }: { version: number; readOnly: boolean; onSaved: () => void } = $props();
 
   type Kind = "mega" | "z" | "max" | "tera";
-  type Key = "species" | "form" | "type" | "target" | "item" | "move" | "zmove" | "power" | "gmax";
+  type Key = "species" | "form" | "type" | "target" | "item" | "move" | "zmove" | "power" | "gmax" | "effect" | "stat" | "stages";
   interface Row {
-    by: "species" | "type" | "guard";
+    by: "species" | "type" | "guard" | "status";
     species: number;
     form: number | null;
     type: number | null;
@@ -24,6 +24,9 @@
     zmove: number | null;
     power: number | null;
     gmax: number | null;
+    effect: number | null;
+    stat: number | null;
+    stages: number | null;
   }
   interface Table {
     rows: Row[];
@@ -36,6 +39,20 @@
     ["max", "Dynamax"],
     ["tera", "Terastallization"],
   ];
+  // Z-Power effects of a status move (eidos z_moves.txt `status` lines).
+  // 6 and 7 are listed only for a line that already has one.
+  const EFFECTS: [number, string][] = [
+    [0, "None"],
+    [1, "Raises one stat"],
+    [2, "Raises all stats"],
+    [3, "Raises critical-hit ratio"],
+    [4, "Resets lowered stats"],
+    [5, "Restores HP"],
+    [6, "Restores the replacement's HP"],
+    [7, "Center of attention"],
+    [8, "Curse (Ghost: restores HP, else Attack +1)"],
+  ];
+  const STATS = ["Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed", "Accuracy", "Evasiveness"];
 
   let tables = $state<Record<Kind, Table> | null>(null);
   let original = $state("");
@@ -74,6 +91,9 @@
     zmove: null,
     power: null,
     gmax: null,
+    effect: null,
+    stat: null,
+    stages: null,
     ...more,
   });
   function add(kind: Kind, row: Row) {
@@ -194,6 +214,34 @@
                 {:else}
                   {@render pick(row, "item", items, itemIcon, "Mega Stone")}
                 {/if}
+              {:else if kind === "z" && row.by === "status"}
+                {@render pick(row, "move", moves, moveIcon, "Status move")}
+                <label class="cell">
+                  <span class="name">Z-Power effect</span>
+                  <select class="long" value={row.effect ?? 0} disabled={readOnly} onchange={(e) => {
+                    row.effect = Number(e.currentTarget.value);
+                    if (row.effect === 1) {
+                      row.stat = row.stat ?? 1;
+                      row.stages = row.stages ?? 1;
+                    }
+                  }}>
+                    {#each EFFECTS.filter(([e]) => (e !== 6 && e !== 7) || e === row.effect) as [e, name]}<option value={e}>{name}</option>{/each}
+                  </select>
+                </label>
+                {#if row.effect === 1}
+                  <label class="cell">
+                    <span class="name">Stat</span>
+                    <select value={row.stat ?? 1} disabled={readOnly} onchange={(e) => (row.stat = Number(e.currentTarget.value))}>
+                      {#each STATS as s, i}<option value={i + 1}>{s}</option>{/each}
+                    </select>
+                  </label>
+                  <label class="cell">
+                    <span class="name">Stages</span>
+                    <select value={row.stages ?? 1} disabled={readOnly} onchange={(e) => (row.stages = Number(e.currentTarget.value))}>
+                      {#each [1, 2, 3] as n}<option value={n}>+{n}</option>{/each}
+                    </select>
+                  </label>
+                {/if}
               {:else if kind === "z"}
                 {#if row.by === "type"}
                   {@render typePick(row, "Type", null)}
@@ -233,6 +281,7 @@
               {:else if kind === "z"}
                 <button onclick={() => add("z", blank("type", { type: 0, item: 0, zmove: 0 }))}>Add type Z-Move</button>
                 <button onclick={() => add("z", blank("species", { item: 0, move: 0, zmove: 0 }))}>Add signature Z-Move</button>
+                <button onclick={() => add("z", blank("status", { move: 0, effect: 1, stat: 1, stages: 1 }))}>Add Z-Power effect</button>
               {:else if kind === "max"}
                 <button onclick={() => add("max", blank("type", { type: 0, move: 0 }))}>Add Max Move</button>
                 {#if !hasGuard}<button onclick={() => add("max", blank("guard", { move: 0 }))}>Add Max Guard</button>{/if}
@@ -317,6 +366,9 @@
   }
   .cell select {
     width: 9rem;
+  }
+  .cell select.long {
+    width: 17rem;
   }
   .name {
     font-size: 0.8rem;

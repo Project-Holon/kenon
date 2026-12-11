@@ -6,6 +6,7 @@
 //! eidos/tables/mega.txt        <species>[.<form>] = form=<form> item=<item> | move=<move>
 //! eidos/tables/z_moves.txt     type <type> = item=<item> zmove=<move> [power=<n>]
 //!                              <species>[.<form>] = item=<item> move=<move> zmove=<move> [power=<n>]
+//!                              status <move> = [effect=<0..8>] [stat=<1..7>] [stages=<1..3>]
 //! eidos/tables/max_moves.txt   type <type> = move=<move>
 //!                              guard = move=<move>
 //!                              <species>[.<form>] = gmax=<form> type=<type> move=<move>
@@ -13,6 +14,14 @@
 //! ```
 //!
 //! Every value is a number. A line kenon cannot read is kept as it is.
+//!
+//! A `status` line sets the Z-Power effect of a status move run as a
+//! Z-Move (eidos has the later games' effects for the game's own moves):
+//! 0 none, 1 `stat` rises `stages` (1 by default), 2 every battle stat
+//! rises one stage, 3 critical-hit ratio +2, 4 lowered stats reset, 5 full
+//! HP, 6 the replacement's HP restored, 7 centre of attention, 8 Curse
+//! (full HP for a Ghost type, else Attack +1). Stat 1 Attack, 2 Defense,
+//! 3 Sp. Atk, 4 Sp. Def, 5 Speed, 6 accuracy, 7 evasiveness.
 //!
 //! Items that change a Pokemon's gimmick values when used on it:
 //!
@@ -52,7 +61,13 @@ pub enum By {
     Type,
     /// `guard = ...` (max_moves: Max Guard).
     Guard,
+    /// `status <move> = ...` (z_moves: a status move's Z-Power effect).
+    Status,
 }
+
+/// The Z-Power effect that raises one stat, and the highest effect.
+const Z_BOOST: u8 = 1;
+const Z_LAST: u8 = 8;
 
 /// One line of a gimmick table. None is a key the line does not give.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -74,6 +89,10 @@ pub struct Row {
     pub power: Option<u16>,
     /// max: the Gigantamax form.
     pub gmax: Option<u8>,
+    /// z status line: the Z-Power effect, the stat and its stages.
+    pub effect: Option<u8>,
+    pub stat: Option<u8>,
+    pub stages: Option<u8>,
 }
 
 /// A table as the mod has it.
@@ -105,6 +124,9 @@ fn parse(kind: &str, line: &str) -> Option<Row> {
     let types = matches!(kind, "z" | "max");
     if kind == "max" && head == "guard" {
         r.by = By::Guard;
+    } else if let Some(m) = head.strip_prefix("status ").filter(|_| kind == "z") {
+        r.by = By::Status;
+        r.mv = Some(number(m, 0xFFFF)? as u16);
     } else if let Some(t) = head.strip_prefix("type ").filter(|_| types) {
         r.by = By::Type;
         r.ty = Some(number(t, 255)? as u8);
@@ -121,6 +143,15 @@ fn parse(kind: &str, line: &str) -> Option<Row> {
     }
     for word in rest.split_whitespace() {
         let (k, v) = word.split_once('=')?;
+        if r.by == By::Status {
+            match k {
+                "effect" => r.effect = Some(number(v, Z_LAST.into())? as u8),
+                "stat" => r.stat = Some(number(v, 7)? as u8),
+                "stages" => r.stages = Some(number(v, 3)? as u8),
+                _ => return None,
+            }
+            continue;
+        }
         match (kind, k) {
             ("mega", "form") => r.target = Some(number(v, 255)? as u8),
             ("mega" | "z", "item") => r.item = Some(number(v, 0xFFFF)? as u16),
@@ -141,6 +172,24 @@ pub fn check(kind: &str, r: &Row) -> Result<(), String> {
     let species_line = r.by == By::Species;
     if species_line && r.species == 0 {
         return Err("pick a Pokémon".into());
+    }
+    if r.by == By::Status {
+        if kind != "z" {
+            return Err("a Z-Power effect line belongs to the Z-Moves".into());
+        }
+        if r.mv.unwrap_or(0) == 0 {
+            return Err("pick the status move".into());
+        }
+        if r.effect.is_some_and(|e| e > Z_LAST) {
+            return Err(format!("the Z-Power effect is 0 to {Z_LAST}"));
+        }
+        if r.effect == Some(Z_BOOST)
+            && (!r.stat.is_some_and(|s| (1..=7).contains(&s))
+                || r.stages.is_some_and(|s| !(1..=3).contains(&s)))
+        {
+            return Err("pick the stat that rises, by 1 to 3 stages".into());
+        }
+        return Ok(());
     }
     match kind {
         "mega" => {
@@ -206,6 +255,19 @@ pub fn check(kind: &str, r: &Row) -> Result<(), String> {
 fn format(kind: &str, r: &Row) -> String {
     let head = match r.by {
         By::Guard => "guard".to_string(),
+        By::Status => {
+            // stat and stages mean something only when a stat rises.
+            let e = r.effect.unwrap_or(0);
+            let mut s = format!("status {} = effect={e}", r.mv.unwrap_or(0));
+            if e == Z_BOOST {
+                s += &format!(
+                    " stat={} stages={}",
+                    r.stat.unwrap_or(0),
+                    r.stages.unwrap_or(1)
+                );
+            }
+            return s;
+        }
         By::Type => format!("type {}", r.ty.unwrap_or(0)),
         By::Species => match r.form {
             Some(f) => format!("{}.{f}", r.species),
@@ -243,7 +305,7 @@ fn format(kind: &str, r: &Row) -> String {
 fn header(kind: &str) -> &'static str {
     match kind {
         "mega" => "<species>[.<form>] = form=<form> item=<item> | move=<move>",
-        "z" => "type <type> = item=<item> zmove=<move> [power=<n>], <species>[.<form>] = item=<item> move=<move> zmove=<move> [power=<n>]",
+        "z" => "type <type> = item=<item> zmove=<move> [power=<n>], <species>[.<form>] = item=<item> move=<move> zmove=<move> [power=<n>], status <move> = effect=<0..8> [stat=<1..7>] [stages=<1..3>]",
         "max" => "type <type> = move=<move>, guard = move=<move>, <species>[.<form>] = gmax=<form> type=<type> move=<move>",
         _ => "<species>[.<form>] = type=<type>",
     }
@@ -555,6 +617,26 @@ mod tests {
         let zs = parse("z", "25.0 = item=800 move=85 zmove=658").unwrap();
         assert_eq!(zs.form, Some(0));
         assert_eq!(format("z", &zs), "25.0 = item=800 move=85 zmove=658");
+
+        let st = parse("z", "status 14 = effect=4").unwrap();
+        assert_eq!((st.by, st.mv, st.effect), (By::Status, Some(14), Some(4)));
+        assert_eq!(format("z", &st), "status 14 = effect=4");
+        let up = parse("z", "status 150 = effect=1 stat=1 stages=3").unwrap();
+        assert_eq!((up.stat, up.stages), (Some(1), Some(3)));
+        assert_eq!(format("z", &up), "status 150 = effect=1 stat=1 stages=3");
+        // stages default to 1, as eidos reads them.
+        let one = parse("z", "status 150 = effect=1 stat=5").unwrap();
+        assert_eq!(format("z", &one), "status 150 = effect=1 stat=5 stages=1");
+        // No effect key is effect 0.
+        assert_eq!(
+            format("z", &parse("z", "status 150 =").unwrap()),
+            "status 150 = effect=0"
+        );
+        assert!(parse("z", "status 150 = effect=1").is_none());
+        assert!(parse("z", "status 150 = effect=9").is_none());
+        assert!(parse("z", "status 0 = effect=2").is_none());
+        assert!(parse("z", "status 150 = effect=2 item=1").is_none());
+        assert!(parse("max", "status 150 = effect=2").is_none());
 
         let g = parse("max", "guard = move=743").unwrap();
         assert_eq!(g.by, By::Guard);

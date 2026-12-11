@@ -679,7 +679,7 @@ Two places hold the starters, the same in Black and White (English):
 Black and White have none. eidos 0.2.10 runs Mega Evolution, Z-Moves, Dynamax and Terastallization from mod tables and ships no lines (eidos `docs/battle-gimmicks.md`, Layer B). Every value is a number (species, form, item, move, type id):
 
 - `eidos/tables/mega.txt`: `<species>[.<form>] = form=<form> item=<item>` or `move=<move>`.
-- `eidos/tables/z_moves.txt`: `type <type> = item=<item> zmove=<move> [power=<n>]`, `<species>[.<form>] = item=<item> move=<move> zmove=<move> [power=<n>]`.
+- `eidos/tables/z_moves.txt`: `type <type> = item=<item> zmove=<move> [power=<n>]`, `<species>[.<form>] = item=<item> move=<move> zmove=<move> [power=<n>]`, `status <move> = [effect=<0..8>] [stat=<1..7>] [stages=<1..3>]`. A status move of a type line's type runs as a Z-Move with that line's item, with the later games' Z-Power effect built into eidos for 190 game moves. A `status` line sets the effect of a mod's own move or changes a game move's (the last line read for a move wins): 0 none, 1 `stat` rises `stages` (1 by default, `stat` needed), 2 all battle stats +1, 3 critical-hit ratio +2, 4 lowered stats reset, 5 full HP, 6 the replacement's HP restored and 7 centre of attention (both read, no effect yet), 8 Curse (full HP for a Ghost type, else Attack +1).
 - `eidos/tables/max_moves.txt`: `type <type> = move=<move>`, `guard = move=<move>`, `<species>[.<form>] = gmax=<form> type=<type> move=<move>`. A type line turns Dynamax on.
 - `eidos/tables/tera.txt`: `<species>[.<form>] = type=<type>`. The file, even empty, turns Terastallization on.
 
