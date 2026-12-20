@@ -252,12 +252,18 @@ pub fn uses(project: &Project) -> Vec<String> {
         .filter(|p| p.extension().is_some_and(|e| e == "wasm"))
         .collect();
     sources.extend(c_sources(&project.root));
-    for name in ["string_get", "string_language"] {
+    for name in ["string_get", "string_language", "script_command"] {
         if sources.iter().any(|p| {
             std::fs::read(p).is_ok_and(|b| b.windows(name.len()).any(|w| w == name.as_bytes()))
         }) {
             out.push(format!("api {name}"));
         }
+    }
+    // A script that runs a command of a mod, or asks for one.
+    let scripts = project.members(crate::fieldscript::ARCHIVE).into_iter();
+    let mut scripts = scripts.filter_map(|n| project.member(crate::fieldscript::ARCHIVE, n));
+    if scripts.any(|b| crate::fieldscript::uses_mod_commands(&b)) {
+        out.push("script command 1000".into());
     }
     // Text in a language of its own (`<bank>.<lang>.msg`).
     for arc in [2u16, 3] {

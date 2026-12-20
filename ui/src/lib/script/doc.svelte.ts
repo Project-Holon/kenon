@@ -192,6 +192,8 @@ export interface OwnCommand {
   /// Label and kind of each value.
   values: [string, string][];
   result: boolean;
+  /// Runs over several frames: the script waits until it is done.
+  waits: boolean;
 }
 /// Their numbers in a script start here.
 export const OWN_COMMAND = 0x8000;

@@ -1,32 +1,35 @@
 //! Script commands that the mod adds, each a C function of the mod's code.
 //!
-//! The game has no room for new command numbers, so a call goes through its
-//! command 1, which does nothing and which no script of the game uses. The
-//! variables `temp53` to `temp62`, which no script of the game uses either,
-//! say what to run:
+//! A call is eidos's command 1000 (API v7): `u16 1000 | u16 L | u32 key |
+//! u16 arg[]`. The key is FNV-1a 32 of `<namespace>:<name>`, the namespace
+//! being the manifest's `state`, so the commands of two mods never clash. An
+//! argument is read as the game reads a value: 16384 and up is a variable.
+//! A result goes into a variable that the call names as its last argument.
+//! Without the mod's code eidos steps over the call.
 //!
-//! | Variable | Holds |
-//! |---|---|
-//! | temp53 | The mod: a number that all its commands share |
-//! | temp54 | The command |
-//! | temp55 to temp62 | Its values, then the variable that takes its result |
+//! Before eidos had command 1000, a call went through the game's command 1,
+//! which does nothing, after `temp53` (a number of the mod), `temp54` (the
+//! command) and `temp55` on (its values) were set. Those calls still read,
+//! and are written as command 1000.
 //!
-//! Without the mod's code a call does nothing. In the text and the blocks it
-//! reads like a command of the game. In the tree it has a number from
-//! [`OWN`], which no file ever holds: [`Commands::fold`] puts it there after
-//! reading, [`Commands::unfold`] takes it out before writing.
+//! In the text and the blocks a call reads like a command of the game. In the
+//! tree it has a number from [`OWN`], which no file ever holds:
+//! [`Commands::fold`] puts it there after reading, [`Commands::unfold`] takes
+//! it out before writing.
 //!
 //! The commands are lines of the mod's `names.script.txt`:
-//! `command | 41234:1 | GivePrize place kind:item result | What it does`.
+//! `command | 1 | GivePrize place kind:item result | What it does`
+//! (`41234:1` for a mod with calls of the old kind).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
 use serde::{Deserialize, Serialize};
 
 use crate::bridge::{Bridge, Error};
 use crate::codemod;
-use crate::fieldscript::Kind;
+use crate::fieldscript::{Kind, OP_HAS_COMMAND, OP_MOD_COMMAND};
+use crate::modcode;
 use crate::scriptfiles;
 use crate::scripthelp::{self, ArgHelp, Help};
 use crate::scriptnames::names;
@@ -42,8 +45,13 @@ const OP_SET: u16 = 42;
 const MOD: u16 = 0x8055;
 /// How many values a command has, with its result.
 pub const MOST: usize = 8;
+/// How many commands a mod has at most (eidos binds 64 for each mod).
+pub const MOST_COMMANDS: usize = 64;
 const GROUP: &str = "This mod";
 const RESULT: &str = "result";
+const WAITS: &str = "waits";
+/// A line of the names file with another mod's command.
+const OTHER: &str = "other";
 /// What a value can stand for.
 pub const MEANINGS: [&str; 13] = [
     "",
@@ -69,9 +77,15 @@ const START: &str = "script_commands_start";
 /// The commands of a mod, by number from 1.
 #[derive(Debug, Clone, Default)]
 pub struct Commands {
-    /// The number in temp53.
+    /// The mod's namespace, the first part of each key.
+    state: String,
+    /// The number in temp53 of the calls of the old kind, 0 for none.
     owner: u16,
     list: Vec<Help>,
+    /// The commands that can take more than one frame.
+    waits: BTreeSet<u16>,
+    /// Other mods' commands that the scripts run, `namespace:Name` by key.
+    others: BTreeMap<u32, String>,
 }
 
 /// A command as the page edits it.
@@ -85,6 +99,9 @@ pub struct Own {
     /// Label and meaning of each value.
     pub values: Vec<(String, String)>,
     pub result: bool,
+    /// Can take more than one frame: the script waits until it is done.
+    #[serde(default)]
+    pub waits: bool,
 }
 
 /// A script that runs a command.
@@ -92,14 +109,6 @@ pub struct Own {
 pub struct Use {
     pub file: u16,
     pub part: String,
-}
-
-fn set(op: u16, var: u16, value: Value) -> Stmt {
-    What::Command {
-        op,
-        args: vec![Value::Num(var.into()), value],
-    }
-    .into()
 }
 
 /// The variable of a value.
@@ -113,15 +122,21 @@ impl Commands {
         let mut all = Self::default();
         for line in text.lines() {
             let mut cells = line.splitn(4, '|').map(str::trim);
-            if cells.next() != Some("command") {
-                continue;
+            match cells.next() {
+                Some("command") => {}
+                Some(OTHER) => {
+                    if let Some((space, name)) = cells.next().and_then(|c| c.split_once(':')) {
+                        all.others
+                            .insert(key(space, name), format!("{space}:{name}"));
+                    }
+                    continue;
+                }
+                _ => continue,
             }
             let Some((key, usage)) = cells.next().zip(cells.next()) else {
                 continue;
             };
-            let Some((owner, number)) = key.split_once(':') else {
-                continue;
-            };
+            let (owner, number) = key.split_once(':').unwrap_or(("0", key));
             let (Ok(owner), Ok(number)) = (owner.parse(), number.parse::<u16>()) else {
                 continue;
             };
@@ -135,15 +150,20 @@ impl Commands {
                 help: cells.next().unwrap_or_default().into(),
                 values: Vec::new(),
                 result: false,
+                waits: false,
             };
             for word in words {
                 match word.split_once(':') {
                     None if word == RESULT => own.result = true,
+                    None if word == WAITS => own.waits = true,
                     None => own.values.push((word.into(), String::new())),
                     Some((label, meaning)) => own.values.push((label.into(), meaning.into())),
                 }
             }
-            all.owner = owner;
+            all.owner = all.owner.max(owner);
+            if own.waits {
+                all.waits.insert(OWN + own.number);
+            }
             all.list.push(help_of(&own));
         }
         all.list.sort_by_key(|h| h.op);
@@ -160,6 +180,33 @@ impl Commands {
 
     pub fn by_name(&self, name: &str) -> Option<&Help> {
         self.list.iter().find(|h| h.name == name)
+    }
+
+    /// The key of a command of this mod.
+    pub fn key(&self, name: &str) -> u32 {
+        key(&self.state, name)
+    }
+
+    /// The command of this mod that has a key.
+    pub fn by_key(&self, key: u32) -> Option<&Help> {
+        self.list.iter().find(|h| self.key(&h.name) == key)
+    }
+
+    /// What the text calls the command of a key: `Name` of this mod,
+    /// `namespace:Name` of another that a script named.
+    pub fn key_name(&self, key: u32) -> Option<&str> {
+        let own = self.by_key(key).map(|h| h.name.as_str());
+        own.or_else(|| self.others.get(&key).map(String::as_str))
+    }
+
+    pub fn waits(&self, op: u16) -> bool {
+        self.waits.contains(&op)
+    }
+
+    /// The commands as the page edits them.
+    pub fn owns(&self) -> Vec<Own> {
+        let all = self.list.iter();
+        all.map(|h| own_of(h, self.waits(h.op))).collect()
     }
 
     /// Reads the statements of a call as one command.
@@ -180,6 +227,17 @@ impl Commands {
                 self.fold_in(inner);
             }
         }
+        for s in stmts.iter_mut() {
+            if let What::Command {
+                op: OP_MOD_COMMAND,
+                args,
+            } = &s.what
+            {
+                if let Some((op, args)) = self.keyed(args) {
+                    s.what = What::Command { op, args };
+                }
+            }
+        }
         let mut at = 0;
         while at < stmts.len() {
             if let Some((first, op, args)) = self.call(stmts, at) {
@@ -192,8 +250,18 @@ impl Commands {
         }
     }
 
-    /// The call that ends at a statement: its first statement and the
-    /// command.
+    /// A call of this mod's command by its key: the command and its values.
+    /// One with another number of values stays as it is.
+    fn keyed(&self, args: &[Value]) -> Option<(u16, Vec<Value>)> {
+        let (Value::Num(key), values) = args.split_first()? else {
+            return None;
+        };
+        let help = self.by_key(*key)?;
+        (values.len() == help.args.len()).then(|| (help.op, values.to_vec()))
+    }
+
+    /// The call of the old kind that ends at a statement: its first
+    /// statement and the command.
     fn call(&self, stmts: &[Stmt], at: usize) -> Option<(usize, u16, Vec<Value>)> {
         match &stmts[at].what {
             What::Command { op: OP_NOTHING, .. } => {}
@@ -246,19 +314,22 @@ impl Commands {
                     continue;
                 }
             };
-            out.push(set(OP_SET_NUMBER, MOD, Value::Num(self.owner.into())));
-            out.push(set(OP_SET_NUMBER, MOD + 1, Value::Num((op - OWN).into())));
-            let known = self.help(op).map_or(&[][..], |h| &h.args);
-            for (i, (arg, value)) in known.iter().zip(args).enumerate() {
-                out.push(set(setter(arg), place(i), value.clone()));
-            }
-            let mut run: Stmt = What::Command {
-                op: OP_NOTHING,
-                args: Vec::new(),
-            }
-            .into();
-            run.note = s.note;
-            out.push(run);
+            let what = match self.help(op) {
+                Some(help) => What::Command {
+                    op: OP_MOD_COMMAND,
+                    args: std::iter::once(Value::Num(self.key(&help.name)))
+                        .chain(args.iter().cloned())
+                        .collect(),
+                },
+                // A command that is gone does nothing.
+                None => What::Command {
+                    op: OP_NOTHING,
+                    args: Vec::new(),
+                },
+            };
+            let mut call: Stmt = what.into();
+            call.note = s.note;
+            out.push(call);
         }
         *stmts = out;
     }
@@ -299,9 +370,10 @@ fn help_of(own: &Own) -> Help {
     }
 }
 
-fn own_of(help: &Help) -> Own {
+fn own_of(help: &Help, waits: bool) -> Own {
     let values = help.args.iter().filter(|a| a.kind != Kind::Var);
     Own {
+        waits,
         number: help.op - OWN,
         name: help.name.clone(),
         help: help.help.clone(),
@@ -326,7 +398,15 @@ fn line_of(owner: u16, own: &Own) -> String {
         usage += " ";
         usage += RESULT;
     }
-    let line = format!("command | {owner}:{} | {usage} | {}", own.number, own.help);
+    if own.waits {
+        usage += " ";
+        usage += WAITS;
+    }
+    let number = match owner {
+        0 => own.number.to_string(),
+        owner => format!("{owner}:{}", own.number),
+    };
+    let line = format!("command | {number} | {usage} | {}", own.help);
     line.trim_end_matches([' ', '|']).to_string()
 }
 
@@ -334,13 +414,90 @@ fn line_of(owner: u16, own: &Own) -> String {
 
 /// The commands of the open project.
 pub fn commands(bridge: &Bridge) -> Commands {
-    let text = bridge.project().and_then(|p| p.script_names());
-    Commands::read(&text.unwrap_or_default())
+    let Some(project) = bridge.project() else {
+        return Commands::default();
+    };
+    let mut all = Commands::read(&project.script_names().unwrap_or_default());
+    all.state = modcode::read_settings(&project.root)
+        .map(|s| namespace(&s))
+        .unwrap_or_default();
+    all
 }
 
 /// The commands of the open project as the page edits them.
 pub fn list(bridge: &Bridge) -> Vec<Own> {
-    commands(bridge).all().iter().map(own_of).collect()
+    commands(bridge).owns()
+}
+
+/// The key of a command: FNV-1a 32 of `<namespace>:<name>`.
+pub fn key(namespace: &str, name: &str) -> u32 {
+    let text = format!("{namespace}:{name}");
+    text.bytes().fold(2_166_136_261, |key: u32, byte| {
+        (key ^ u32::from(byte)).wrapping_mul(16_777_619)
+    })
+}
+
+/// The namespace eidos gives a mod: its `state` when that is one, else the
+/// one from its name (eidos sdk/mod_manifest.c).
+pub fn namespace(settings: &modcode::ModSettings) -> String {
+    match settings.state.as_deref().map(str::trim) {
+        Some(state) if is_namespace(state) => state.into(),
+        _ => namespace_of(&settings.name),
+    }
+}
+
+/// Whether a namespace is one folder name: letters, digits, `-`, `_` and
+/// `.`, 64 at most, no `.` or `..`, no name of a device.
+fn is_namespace(ns: &str) -> bool {
+    const DEVICES: [&str; 22] = [
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+        "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    ];
+    let stem = ns.split('.').next().unwrap_or_default();
+    let stem = &stem[..stem.len().min(7)];
+    (1..=64).contains(&ns.len())
+        && ns != "."
+        && ns != ".."
+        && ns
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+        && !DEVICES.iter().any(|d| d.eq_ignore_ascii_case(stem))
+}
+
+/// The namespace from a mod's name: lower case, the first word, a dash,
+/// and the rest joined. "Nuzlocke Soul Link" gives "nuzlocke-soullink".
+fn namespace_of(name: &str) -> String {
+    let mut out = String::new();
+    let space = |c: &u8| matches!(c, b' ' | b'\t' | b'\r' | b'\n' | 0x0B | 0x0C);
+    let mut words = 0;
+    for word in name.as_bytes().split(space) {
+        let mut w = String::new();
+        for &c in word {
+            let c = c.to_ascii_lowercase();
+            let c = if c.is_ascii_alphanumeric() || c == b'_' {
+                c
+            } else {
+                b'-'
+            };
+            if !(c == b'-' && w.ends_with('-')) {
+                w.push(c as char);
+            }
+        }
+        let w = w.trim_end_matches('-');
+        if w.is_empty() {
+            continue;
+        }
+        if words == 1 && out.len() < 64 {
+            out.push('-');
+        }
+        let room = 64 - out.len();
+        out.push_str(&w[..w.len().min(room)]);
+        words += 1;
+    }
+    if out.is_empty() {
+        out = "mod".into();
+    }
+    out
 }
 
 /// Whether the mod's code was not built after its last change, so that the
@@ -403,6 +560,9 @@ fn checked(known: &Commands, own: &Own) -> Result<(), Error> {
     let other = known.by_name(&own.name);
     if game || other.is_some_and(|h| h.op != OWN + own.number) {
         return wrong(format!("There is a command {} already", own.name));
+    }
+    if own.number == 0 && known.list.len() >= MOST_COMMANDS {
+        return wrong(format!("A mod has {MOST_COMMANDS} commands at most"));
     }
     if own.values.len() + usize::from(own.result) > MOST {
         return wrong(format!(
@@ -484,9 +644,6 @@ pub fn put(bridge: &Bridge, own: Own, texts: Vec<(u16, String)>) -> Result<Put, 
     let mut own = own;
     own.help = own.help.trim().into();
     let old = known.help(OWN + own.number).cloned();
-    if known.owner == 0 {
-        known.owner = owner(&project.root.to_string_lossy());
-    }
     if old.is_none() {
         let last = known.list.last().map_or(0, |h| h.op - OWN);
         own.number = last + 1;
@@ -497,13 +654,20 @@ pub fn put(bridge: &Bridge, own: Own, texts: Vec<(u16, String)>) -> Result<Put, 
     known.list.retain(|h| h.op != new.op);
     known.list.push(new.clone());
     known.list.sort_by_key(|h| h.op);
+    if own.waits {
+        known.waits.insert(new.op);
+    } else {
+        known.waits.remove(&new.op);
+    }
     codemod::new_code_mod(project).map_err(failed)?;
-    let code = write_code(&project.root, &known, old.as_ref(), &new).map_err(failed)?;
+    known.state = pin_state(&project.root).map_err(failed)?;
+    let was = old.as_ref().map(|old| (old, before.waits(old.op)));
+    let code = write_code(&project.root, &known, was, &new).map_err(failed)?;
 
     let mut trees = Vec::new();
     if let Some(old) = old
         .as_ref()
-        .filter(|old| own_of(old).values != own.values || old.result() != new.result())
+        .filter(|old| own_of(old, false).values != own.values || old.result() != new.result())
     {
         for file in files(bridge)? {
             let mut tree = scriptfiles::tree_of(bridge, file)?;
@@ -548,6 +712,105 @@ pub fn put(bridge: &Bridge, own: Own, texts: Vec<(u16, String)>) -> Result<Put, 
     })
 }
 
+/// The keys of the commands of mods that statements run or ask for.
+fn keys(stmts: &[Stmt], out: &mut BTreeSet<u32>) {
+    for s in stmts {
+        if let What::Command {
+            op: OP_MOD_COMMAND | OP_HAS_COMMAND,
+            args,
+        } = &s.what
+        {
+            if let Some(Value::Num(key)) = args.first() {
+                out.insert(*key);
+            }
+        }
+        for b in s.what.blocks() {
+            keys(b, out);
+        }
+    }
+}
+
+/// Keeps the names of other mods' commands that a saved text has in
+/// quotes, `"namespace:Name"`, so that the text shows them again. Only a
+/// name whose key a call of the script has.
+pub fn remember(bridge: &Bridge, text: &str, tree: &Tree) -> Result<(), Error> {
+    let mut used = BTreeSet::new();
+    for part in &tree.parts {
+        if let Part::Code { body, .. } = part {
+            keys(body, &mut used);
+        }
+    }
+    let known = commands(bridge);
+    let quoted = text.split('"').skip(1).step_by(2);
+    let mut new = BTreeMap::new();
+    for (space, name) in quoted.filter_map(|q| q.split_once(':')) {
+        let k = key(space, name);
+        if used.contains(&k) && known.key_name(k).is_none() {
+            new.insert(k, format!("{OTHER} | {space}:{name}"));
+        }
+    }
+    let Some(project) = bridge.project().filter(|_| !new.is_empty()) else {
+        return Ok(());
+    };
+    let mut lines = project.script_names().unwrap_or_default();
+    if !lines.is_empty() && !lines.ends_with('\n') {
+        lines.push('\n');
+    }
+    lines.extend(new.into_values().map(|l| l + "\n"));
+    project
+        .write_script_names(Some(&lines))
+        .map_err(|e| Error::Missing(e.to_string()))?;
+    bridge.invalidate();
+    Ok(())
+}
+
+/// Writes the namespace in the manifest when it has none, so that the keys
+/// of the calls stay as they are when the mod's name changes.
+fn pin_state(root: &std::path::Path) -> std::io::Result<String> {
+    let mut settings = modcode::read_settings(root)?;
+    let state = namespace(&settings);
+    if settings.state.as_deref() != Some(state.as_str()) {
+        settings.state = Some(state.clone());
+        modcode::write_settings(root, &settings)?;
+    }
+    Ok(state)
+}
+
+/// Writes the calls of the old kind as command 1000, and the mod's code that
+/// binds each command by its key. Once: the names file then has no number
+/// of the old kind.
+pub fn upgrade(bridge: &Bridge) -> Result<(), Error> {
+    let mut known = commands(bridge);
+    let Some(project) = bridge.project().filter(|_| known.owner != 0) else {
+        return Ok(());
+    };
+    let failed = |e: std::io::Error| Error::Refused(e.to_string());
+    known.state = pin_state(&project.root).map_err(failed)?;
+    for file in files(bridge)? {
+        let mut tree = scriptfiles::tree_of(bridge, file)?;
+        let before = tree.clone();
+        known.fold(&mut tree);
+        if tree != before {
+            scriptfiles::save_tree(bridge, file, &tree)?;
+        }
+    }
+    known.owner = 0;
+    glue(&project.root, &known).map_err(failed)?;
+    write_lines(bridge, &known)
+}
+
+/// Writes the mod's code that binds the commands again when kenon writes it
+/// another way now.
+pub fn refresh(bridge: &Bridge) -> Result<(), Error> {
+    let known = commands(bridge);
+    match bridge.project() {
+        Some(project) if !known.list.is_empty() => {
+            glue(&project.root, &known).map_err(|e| Error::Refused(e.to_string()))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Takes a command away that no saved script runs. Its function stays.
 pub fn remove(bridge: &Bridge, number: u16) -> Result<(), Error> {
     if let Some(used) = uses(bridge, number)?.first() {
@@ -574,7 +837,7 @@ fn write_lines(bridge: &Bridge, known: &Commands) -> Result<(), Error> {
         first.trim() != "command"
     });
     let mut lines: Vec<String> = others.map(String::from).collect();
-    let own = known.list.iter().map(own_of);
+    let own = known.owns().into_iter();
     lines.extend(own.map(|own| line_of(known.owner, &own)));
     let text = lines.join("\n") + "\n";
     project
@@ -584,31 +847,23 @@ fn write_lines(bridge: &Bridge, known: &Commands) -> Result<(), Error> {
     Ok(())
 }
 
-/// A number from 1 that tells this mod's calls from another's.
-fn owner(root: &str) -> u16 {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |t| t.as_nanos());
-    let bytes = now.to_le_bytes();
-    let mut key: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in root.bytes().chain(bytes) {
-        key = (key ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
-    }
-    // Below the numbers that stand for variables.
-    (key >> 32) as u16 % 0x3fff + 1
-}
-
 // The C side.
 
-/// `uint16_t GivePrize(uint16_t place, uint16_t kind)`.
-fn signature(h: &Help) -> String {
+/// `uint16_t GivePrize(uint16_t place, uint16_t kind)`. One that waits:
+/// `int GivePrize(const EidosScriptCmd *cmd, uint16_t place, uint16_t kind,
+/// uint16_t *result)`, giving 1 when it is done.
+fn signature(h: &Help, waits: bool) -> String {
     let values = h.args.iter().filter(|a| a.kind != Kind::Var);
-    let values: Vec<_> = values.map(|a| format!("uint16_t {}", a.label)).collect();
-    let gives = if h.result().is_some() {
-        "uint16_t"
-    } else {
-        "void"
-    };
+    let mut values: Vec<_> = values.map(|a| format!("uint16_t {}", a.label)).collect();
+    let gives = h.result().is_some();
+    if waits {
+        values.insert(0, "const EidosScriptCmd *cmd".into());
+        if gives {
+            values.push(format!("uint16_t *{RESULT}"));
+        }
+        return format!("int {}({})", h.name, values.join(", "));
+    }
+    let gives = if gives { "uint16_t" } else { "void" };
     let values = if values.is_empty() {
         "void".into()
     } else {
@@ -626,64 +881,82 @@ fn header(known: &Commands) -> String {
         if !h.help.is_empty() {
             out += &format!("/* {} */\n", h.help);
         }
-        out += &format!("{};\n", signature(h));
+        if known.waits(h.op) {
+            out += "/* Gives 1 when it is done, 0 to run again the next frame (cmd->call counts them). */\n";
+        }
+        out += &format!("{};\n", signature(h, known.waits(h.op)));
     }
     out += &format!("\n/* Call it in eidos_mod_start. */\nint32_t {START}(void);\n\n#endif\n");
     out
 }
 
 fn dispatch(known: &Commands) -> String {
-    let mut out = format!(
+    let mut out = String::from(
         "/*\n * Runs the C function of each script command of this mod.\n * kenon writes this file. Change the commands in the script editor.\n */\n\n\
-         #include \"script_commands.h\"\n\n\
-         /* The game's command {OP_NOTHING} does nothing. A script sets these variables before it. */\n\
-         enum {{ COMMAND = {OP_NOTHING}, OWNER = 0x{MOD:04x}, NUMBER, VALUES, THIS_MOD = {} }};\n\n\
-         static uint16_t value(uint32_t variable)\n{{\n    uint16_t out = 0;\n    eidos_work_get(variable, &out);\n    return out;\n}}\n\n",
-        known.owner
+         #include \"script_commands.h\"\n\n",
     );
-    let gives = known.list.iter().any(|h| h.result().is_some());
-    if gives {
-        out += "static void give(uint16_t variable, uint16_t result)\n{\n    if (variable != 0) {\n        eidos_work_set(variable, result);\n    }\n}\n\n";
+    if known.list.iter().any(|h| h.result().is_some()) {
+        out += "/* The variable the script named for the result, 0 for none. */\n\
+                static void give(uint16_t variable, uint16_t result)\n{\n    if (variable != 0) {\n        eidos_work_set(variable, result);\n    }\n}\n\n";
     }
-    out += "static int32_t run(const void *command)\n{\n    (void)command;\n    if (value(OWNER) != THIS_MOD) {\n        return EIDOS_SCRIPT_CONTINUE;\n    }\n    switch (value(NUMBER)) {\n";
     for h in &known.list {
         let count = h.args.iter().filter(|a| a.kind != Kind::Var).count();
-        let values: Vec<_> = (0..count)
-            .map(|i| match i {
-                0 => "value(VALUES)".to_string(),
-                i => format!("value(VALUES + {i})"),
-            })
-            .collect();
-        let call = format!("{}({})", h.name, values.join(", "));
-        let call = match (h.result(), count) {
-            (Some(_), 0) => format!("give(value(VALUES), {call})"),
-            (Some(_), n) => format!("give(value(VALUES + {n}), {call})"),
-            (None, _) => call,
-        };
+        let mut values: Vec<_> = (0..count).map(|i| format!("cmd->values[{i}]")).collect();
+        let result = h.result().map(|i| format!("cmd->args[{i}]"));
+        out += &format!("static int32_t run_{}(EidosScriptCmd *cmd)\n{{\n", h.name);
+        if known.waits(h.op) {
+            values.insert(0, "cmd".into());
+            if result.is_some() {
+                values.push(format!("&{RESULT}"));
+                out += &format!("    uint16_t {RESULT} = 0;\n\n");
+            }
+            out += &format!(
+                "    if (!{}({})) {{\n        return EIDOS_SCRIPT_CMD_WAIT;\n    }}\n",
+                h.name,
+                values.join(", ")
+            );
+            if let Some(to) = &result {
+                out += &format!("    give({to}, {RESULT});\n");
+            }
+        } else {
+            let call = format!("{}({})", h.name, values.join(", "));
+            out += &match &result {
+                Some(to) => format!("    give({to}, {call});\n"),
+                None => format!("    {call};\n"),
+            };
+        }
+        out += "    return EIDOS_SCRIPT_CMD_DONE;\n}\n\n";
+    }
+    out += &format!("int32_t {START}(void)\n{{\n    int32_t failed = 0;\n\n");
+    for h in &known.list {
         out += &format!(
-            "    case {}:\n        {call};\n        break;\n",
-            h.op - OWN
+            "    failed |= eidos_script_command(\"{0}\", (uint32_t)(uintptr_t)run_{0}, {1});\n",
+            h.name,
+            h.args.len()
         );
     }
-    out += "    default:\n        return EIDOS_SCRIPT_CONTINUE;\n    }\n    return EIDOS_SCRIPT_REPLACE;\n}\n\n";
-    out += &format!(
-        "int32_t {START}(void)\n{{\n    return eidos_script(EIDOS_SCRIPT_VM_FIELD, COMMAND, (uint32_t)(uintptr_t)run);\n}}\n"
-    );
+    out += "    return failed;\n}\n";
     out
 }
 
 /// The empty function of a new command.
-fn empty(h: &Help) -> String {
+fn empty(h: &Help, waits: bool) -> String {
     let mut out = String::from("\n");
     if !h.help.is_empty() {
         out += &format!("/* {} */\n", h.help);
     }
-    out += &format!("{}\n{{\n", signature(h));
+    out += &format!("{}\n{{\n", signature(h, waits));
+    if waits {
+        out += "    (void)cmd;\n";
+    }
     for a in h.args.iter().filter(|a| a.kind != Kind::Var) {
         out += &format!("    (void){};\n", a.label);
     }
-    if h.result().is_some() {
-        out += "    return 0;\n";
+    match (waits, h.result().is_some()) {
+        (true, true) => out += &format!("    *{RESULT} = 0;\n    return 1;\n"),
+        (true, false) => out += "    return 1;\n",
+        (false, true) => out += "    return 0;\n",
+        (false, false) => {}
     }
     out + "}\n"
 }
@@ -702,9 +975,10 @@ fn glue(root: &std::path::Path, known: &Commands) -> std::io::Result<()> {
 fn write_code(
     root: &std::path::Path,
     known: &Commands,
-    old: Option<&Help>,
+    old: Option<(&Help, bool)>,
     new: &Help,
 ) -> std::io::Result<String> {
+    let waits = known.waits(new.op);
     let sources = || {
         let all = codemod::list_sources(root).into_iter().map(|f| f.path);
         all.filter(|p| p != HEADER && p != GLUE && !p.starts_with("src/libc/"))
@@ -720,8 +994,8 @@ fn write_code(
             starts = Some((path.clone(), text));
         }
         let mut next = text.clone();
-        if let Some(old) = old {
-            next = next.replace(&signature(old), &signature(new));
+        if let Some((old, was)) = old {
+            next = next.replace(&signature(old, was), &signature(new, waits));
             if old.name != new.name {
                 next = replace_word(&next, &old.name, &new.name);
             }
@@ -753,7 +1027,7 @@ fn write_code(
                 "/* What the script commands of this mod do. */\n\n#include \"script_commands.h\"\n"
                     .into()
             });
-            text += &empty(new);
+            text += &empty(new, waits);
             fs::write(&path, text)?;
             FUNCTIONS.into()
         }
@@ -817,9 +1091,27 @@ mod tests {
         command | 4123:2 | StartShow\n";
 
     fn names(text: &str) -> Names {
+        names_in("test", text)
+    }
+
+    fn names_in(state: &str, text: &str) -> Names {
+        let mut own = Commands::read(text);
+        own.state = state.into();
         let mut names = Names::default();
-        names.own = Commands::read(text).into();
+        names.own = own.into();
         names
+    }
+
+    fn command(op: u16, args: &[u32]) -> Stmt {
+        let args = args.iter().copied().map(Value::Num).collect();
+        What::Command { op, args }.into()
+    }
+
+    fn body(tree: &Tree) -> &[Stmt] {
+        match &tree.parts[0] {
+            Part::Code { body, .. } => body,
+            _ => panic!("no code"),
+        }
     }
 
     #[test]
@@ -845,7 +1137,7 @@ mod tests {
 
     #[test]
     fn another_mods_call_stays_as_it_is() {
-        let (ours, theirs) = (names(LINES), names(&LINES.replace("4123", "99")));
+        let (ours, theirs) = (names(LINES), names_in("other", LINES));
         let (tree, _) =
             scripttext::parse("script 1 {\n    StartShow()\n    end\n}\n", &theirs).unwrap();
         let file = theirs.own.unfold(&tree);
@@ -855,12 +1147,132 @@ mod tests {
     }
 
     #[test]
+    fn a_call_is_command_1000_with_its_key() {
+        let names = names(LINES);
+        let text = "script 1 {\n    result = GivePrize(3, temp2)\n    end\n}\n";
+        let (tree, _) = scripttext::parse(text, &names).unwrap();
+        let file = names.own.unfold(&tree);
+        let key = key("test", "GivePrize");
+        assert_eq!(
+            body(&file)[0],
+            command(OP_MOD_COMMAND, &[key, 3, 0x8022, 0x8010])
+        );
+        let bytes = scripttree::write(&file).unwrap();
+        let at = bytes.windows(2).position(|w| w == [0xE8, 0x03]).unwrap();
+        assert_eq!(&bytes[at + 2..at + 4], &[10, 0]);
+        assert_eq!(&bytes[at + 4..at + 8], &key.to_le_bytes());
+        // Another mod's command reads as ModCommand, with its key.
+        let other = scripttext::print(&file, &names_in("other", LINES)).text;
+        assert!(
+            other.contains(&format!("ModCommand(0x{key:08X}, 3, temp2, result)")),
+            "{other}"
+        );
+        let (again, _) = scripttext::parse(&other, &names_in("other", LINES)).unwrap();
+        assert_eq!(again, file);
+        let named =
+            "script 1 {\n    ModCommand(\"test:GivePrize\", 3, temp2, result)\n    end\n}\n";
+        let (named, _) = scripttext::parse(named, &Names::default()).unwrap();
+        assert_eq!(named, file);
+        // With a value too many it is no call of GivePrize.
+        let mut more = file.clone();
+        if let Part::Code { body, .. } = &mut more.parts[0] {
+            body[0] = command(OP_MOD_COMMAND, &[key, 3, 0x8022, 0x8010, 1]);
+        }
+        let mut read = more.clone();
+        names.own.fold(&mut read);
+        assert_eq!(read, more);
+    }
+
+    #[test]
+    fn a_call_of_the_old_kind_is_written_anew() {
+        let names = names(LINES);
+        let old = |stmts: Vec<Stmt>| {
+            let mut tree = scripttext::parse("script 1 {\n    end\n}\n", &names)
+                .unwrap()
+                .0;
+            if let Part::Code { body, .. } = &mut tree.parts[0] {
+                body.splice(0..0, stmts);
+            }
+            tree
+        };
+        let mut tree = old(vec![
+            command(OP_SET_NUMBER, &[0x8055, 4123]),
+            command(OP_SET_NUMBER, &[0x8056, 2]),
+            command(OP_NOTHING, &[]),
+        ]);
+        names.own.fold(&mut tree);
+        assert_eq!(body(&tree)[0], command(OWN + 2, &[]));
+        let file = names.own.unfold(&tree);
+        let key = key("test", "StartShow");
+        assert_eq!(body(&file)[0], command(OP_MOD_COMMAND, &[key]));
+    }
+
+    #[test]
+    fn a_has_command_reads() {
+        let names = names(LINES);
+        let text = "script 1 {\n    temp0 = HasCommand(\"GivePrize\")\n    temp1 = HasCommand(\"henosis:SetCap\")\n    end\n}\n";
+        let (tree, _) = scripttext::parse(text, &names).unwrap();
+        let ours = key("test", "GivePrize");
+        assert_eq!(body(&tree)[0], command(1001, &[ours, 0x8020]));
+        let printed = scripttext::print(&tree, &names).text;
+        let theirs = key("henosis", "SetCap");
+        assert!(
+            printed.contains("temp0 = HasCommand(\"GivePrize\")"),
+            "{printed}"
+        );
+        assert!(
+            printed.contains(&format!("temp1 = HasCommand(0x{theirs:08X})")),
+            "{printed}"
+        );
+        let bytes = scripttree::write(&tree).unwrap();
+        assert_eq!(scripttree::read(&bytes).unwrap(), tree);
+        let wrong = "script 1 {\n    temp0 = HasCommand(\"Nothing\")\n    end\n}\n";
+        assert!(scripttext::parse(wrong, &names).is_err());
+        // A name the names file keeps shows again.
+        let kept = names_in("test", &format!("{LINES}other | henosis:SetCap\n"));
+        let printed = scripttext::print(&tree, &kept).text;
+        assert!(
+            printed.contains("temp1 = HasCommand(\"henosis:SetCap\")"),
+            "{printed}"
+        );
+        assert_eq!(scripttext::parse(&printed, &kept).unwrap().0, tree);
+    }
+
+    #[test]
+    fn values_and_variables_the_game_has() {
+        let names = names(LINES);
+        let parse = |line: &str| {
+            let text = format!("script 1 {{\n    {line}\n    end\n}}\n");
+            scripttext::parse(&text, &names).map(|_| ())
+        };
+        assert!(parse("save_413d = 1").is_ok());
+        assert!(parse("save_413e = 1").is_err());
+        assert!(parse("temp63 = 1").is_ok());
+        assert!(parse("GivePrize(3, 16383)").is_ok());
+        assert!(parse("GivePrize(3, 50000)").is_err());
+        assert!(parse("ModCommand(\"a:b\", 50000)").is_err());
+    }
+
+    #[test]
+    fn the_namespace_is_eidoss() {
+        assert_eq!(key("", ""), 0x3F0C_B86D);
+        assert_eq!(namespace_of("Nuzlocke Soul Link"), "nuzlocke-soullink");
+        assert_eq!(namespace_of("Script test"), "script-test");
+        assert_eq!(namespace_of("  Pokémon  Gold!! "), "pok-mon-gold");
+        assert_eq!(namespace_of(" !! "), "mod");
+        assert!(is_namespace("henosis"));
+        assert!(!is_namespace("con.txt"));
+        assert!(!is_namespace("a/b"));
+        assert!(!is_namespace(".."));
+    }
+
+    #[test]
     fn lines_read_back() {
         let known = Commands::read(LINES);
         let lines: Vec<_> = known
             .all()
             .iter()
-            .map(|h| line_of(known.owner, &own_of(h)))
+            .map(|h| line_of(known.owner, &own_of(h, known.waits(h.op))))
             .collect();
         assert_eq!(lines, LINES.lines().skip(1).collect::<Vec<_>>());
     }

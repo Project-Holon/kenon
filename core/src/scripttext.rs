@@ -21,8 +21,8 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::fieldscript::Kind;
-use crate::scriptcode::Commands;
+use crate::fieldscript::{Kind, MOD_ARGS, OP_MOD_COMMAND};
+use crate::scriptcode::{self, Commands};
 use crate::scripthelp::{self, Answers, ArgHelp, Help};
 use crate::scripttree::{Case, Part, Row, Side, Stmt, Test, Tree, Value, What, COMPARES, OWN_TEXT};
 
@@ -133,6 +133,15 @@ impl Names {
         scripthelp::help(op).or_else(|| self.own.help(op))
     }
 
+    /// What is known of a call: `ModCommand` has as many values as it is
+    /// given.
+    pub fn help_for(&self, op: u16, args: &[Value]) -> Option<&Help> {
+        match op {
+            OP_MOD_COMMAND => scripthelp::mod_command(args.len().saturating_sub(1)),
+            _ => self.help(op),
+        }
+    }
+
     /// What the results of a command stand for.
     pub fn gives(&self, op: u16, job: u32) -> Option<Answers> {
         match self.own.help(op) {
@@ -210,6 +219,17 @@ fn var_name(id: u16) -> String {
 }
 
 fn var_id(name: &str) -> Option<u16> {
+    var_form(name).filter(|&id| is_game_variable(id))
+}
+
+/// Whether the game has a variable: the saved ones and the script's own.
+/// The others read and write past the game's arrays.
+pub fn is_game_variable(id: u16) -> bool {
+    matches!(id, 0x4000..=0x413D | 0x8000..=0x805F)
+}
+
+/// The number a variable's name has, a variable of the game or not.
+fn var_form(name: &str) -> Option<u16> {
     let after = |start: &str, radix| u16::from_str_radix(name.strip_prefix(start)?, radix).ok();
     let id = match name {
         "result" => 0x8010,
@@ -231,7 +251,7 @@ pub fn can_name_variable(name: &str) -> bool {
     name.starts_with(|c: char| c.is_ascii_lowercase())
         && name.chars().all(lower)
         && !KEYWORDS.contains(&name)
-        && var_id(name).is_none()
+        && var_form(name).is_none()
         && !WORDS.iter().any(|w| w.1 == name)
 }
 
@@ -601,7 +621,7 @@ impl Printer<'_> {
                 return format!("{to} {sign} {}", value());
             }
         }
-        let Some(help) = self.names.help(op) else {
+        let Some(help) = self.names.help_for(op, args) else {
             return format!("Command_{op}()");
         };
         // 0 for a result is no variable: the command gives none.
@@ -633,6 +653,12 @@ impl Printer<'_> {
     }
 
     fn value(&self, n: u32, kind: Kind, meaning: &str) -> String {
+        if meaning == "command" {
+            return match self.names.own.key_name(n) {
+                Some(name) => format!("\"{name}\""),
+                None => format!("0x{n:08X}"),
+            };
+        }
         if takes_variable(kind) && VARIABLES.contains(&n) {
             return self.names.var(n as u16);
         }
@@ -649,6 +675,18 @@ impl Printer<'_> {
             return signed(n, kind).to_string();
         }
         n.to_string()
+    }
+}
+
+/// A value of a mod's command: the game reads 16384 and up as a variable,
+/// so a number stops at 16383.
+fn mod_value(value: &Value, line: u32) -> Result<(), Error> {
+    match value {
+        Value::Num(n) if *n >= VARIABLES.end => error(
+            line,
+            "A value of a mod's command is a variable or a number up to 16383",
+        ),
+        _ => Ok(()),
     }
 }
 
@@ -1534,7 +1572,7 @@ impl<'a> Parser<'a> {
         let known = list.into_iter().flat_map(|l| l.names.values());
         let near = match nearest(word, known.map(String::as_str)).as_str() {
             "" => {
-                ". Variables are result, temp0 to temp52, arg0 to arg15 and the saved ones".into()
+                ". Variables are result, temp0 to temp63, arg0 to arg15 and the saved ones, save_4000 to save_413d".into()
             }
             near => near.to_string(),
         };
@@ -1578,11 +1616,14 @@ impl<'a> Parser<'a> {
             return error(line, "Use if, goto or leave in place of a jump");
         }
         self.need("(")?;
-        if help.op == OP_RUN {
+        if help.op == OP_RUN || help.op == OP_MOD_COMMAND {
             if to.is_some() {
                 return error(line, format!("{name} gives no result"));
             }
-            return self.run();
+            return match help.op {
+                OP_RUN => self.run(),
+                _ => self.mod_call(),
+            };
         }
         let mut args: Vec<Option<Value>> = vec![None; help.args.len()];
         let result = help.result();
@@ -1635,9 +1676,61 @@ impl<'a> Parser<'a> {
             .map(|(value, arg)| value.or(arg.usual.map(Value::Num)))
             .collect::<Option<Vec<_>>>();
         match args {
+            Some(args) if help.op >= scriptcode::OWN => {
+                let values = args.iter().zip(&help.args);
+                for (value, _) in values.filter(|(_, a)| a.kind == Kind::Value) {
+                    mod_value(value, line)?;
+                }
+                Ok(What::Command { op: help.op, args })
+            }
             Some(args) => Ok(What::Command { op: help.op, args }),
             None => error(line, format!("Too little for {}", usage(help, to))),
         }
+    }
+
+    /// The arguments of `ModCommand`: a command and its values.
+    fn mod_call(&mut self) -> Result<What, Error> {
+        self.skip_lines();
+        let mut args = vec![self.value(Kind::U32, "command")?];
+        self.skip_lines();
+        while self.sign(",") {
+            self.skip_lines();
+            if args.len() > MOD_ARGS {
+                return self.fail(format!(
+                    "A command of a mod takes {MOD_ARGS} values at most"
+                ));
+            }
+            let line = self.line();
+            let value = self.value(Kind::Value, "")?;
+            mod_value(&value, line)?;
+            args.push(value);
+            self.skip_lines();
+        }
+        self.need(")")?;
+        Ok(What::Command {
+            op: OP_MOD_COMMAND,
+            args,
+        })
+    }
+
+    /// A command of a mod: `"Name"` of this mod, `"namespace:Name"` of
+    /// another, or its key.
+    fn command_key(&mut self) -> Result<Value, Error> {
+        let Some(Token::Name(name)) = self.peek().cloned() else {
+            return Ok(Value::Num(self.whole(u32::MAX)?));
+        };
+        let key = match name.split_once(':') {
+            Some((space, command)) if !space.is_empty() && !command.is_empty() => {
+                scriptcode::key(space, command)
+            }
+            Some(_) => return self.fail(format!("\"{name}\" is no command of a mod")),
+            None => match self.names.own.by_name(&name) {
+                Some(_) => self.names.own.key(&name),
+                None => return self.fail(format!("This mod has no command {name}")),
+            },
+        };
+        self.at += 1;
+        Ok(Value::Num(key))
     }
 
     /// The arguments of `RunScript`: a script number and its values.
@@ -1678,6 +1771,9 @@ impl<'a> Parser<'a> {
     }
 
     fn value(&mut self, kind: Kind, meaning: &str) -> Result<Value, Error> {
+        if meaning == "command" {
+            return self.command_key();
+        }
         let line = self.line();
         let max = match kind {
             Kind::U8 => 0xFF,

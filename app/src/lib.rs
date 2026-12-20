@@ -1551,7 +1551,11 @@ async fn set_script_name(
 async fn own_commands(
     state: State<'_, AppState>,
 ) -> Result<Vec<kenon_core::scriptcode::Own>, String> {
-    Ok(kenon_core::scriptcode::list(&*state.need_bridge()?))
+    let bridge = state.need_bridge()?;
+    // A mod with calls of the old kind moves to command 1000 when its
+    // commands are first listed.
+    kenon_core::scriptcode::upgrade(&bridge).map_err(|e| e.to_string())?;
+    Ok(kenon_core::scriptcode::list(&bridge))
 }
 
 /// Whether the code of the mod's commands has to be built.

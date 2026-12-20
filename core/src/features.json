@@ -134,6 +134,8 @@
   "api string_get": "0.2.8",
   "api string_language": "0.2.8",
   "api confirm_ask": "0.2.8",
+  "api script_command": "0.2.14",
+  "script command 1000": "0.2.14",
   "event confirm.done": "0.2.8",
   "rules ask": "0.2.8",
   "a/0/1/6 forms": "0.2.8",

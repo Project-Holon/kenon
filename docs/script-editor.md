@@ -187,7 +187,7 @@ RunScript("Give an item", temp0, 3)
 
 **Commands** in the editor makes and changes them: a name, up to eight values with a kind each (number, item, Pokémon,
 person, flag and so on), and a result or none. The result counts as one of the eight. A command named Is, Has, Can, Won,
-Knows, Needs or Was gives 1 for yes and 0 for no, like the game's.
+Knows, Needs or Was gives 1 for yes and 0 for no, like the game's. A mod has 64 commands at most.
 
 A new command gets an empty function in `src/commands.c`:
 
@@ -198,11 +198,29 @@ uint16_t ChoosePrize(uint16_t first, uint16_t other)
 }
 ```
 
+A command marked **Runs over several frames** gets the call's state first and its result last. The function gives 1
+when it is done and 0 to run again the next frame. The script waits on the command until then:
+
+```c
+int WaitFrames(const EidosScriptCmd *cmd, uint16_t frames, uint16_t *result)
+{
+    if (cmd->call < frames) {
+        return 0;
+    }
+    *result = cmd->call;
+    return 1;
+}
+```
+
+`cmd->call` is 0 at the first call and counts the frames waited. `cmd->vm` tells apart two scripts that run the command
+at the same time.
+
 | File | Written by |
 |---|---|
 | `src/commands.c` | The modder. kenon adds the empty function of a new command |
 | `include/script_commands.h`, `src/script_commands.c` | kenon, after each change of the list |
-| `a/0/5/7/names.script.txt` | kenon: `command \| 2720:1 \| ChoosePrize first:item other:item result \| What it does` |
+| `a/0/5/7/names.script.txt` | kenon: `command \| 1 \| ChoosePrize first:item other:item result \| What it does` |
+| `eidos_mod.txt` | kenon adds `state`, the mod's namespace, with the first command |
 
 kenon also puts `script_commands_start();` at the start of `eidos_mod_start`.
 
@@ -210,27 +228,42 @@ A change of a command changes its calls in every saved and open script, its name
 the mod's C files. A value that is new in a call is 0. What the function does with a renamed or removed value is for the
 modder to change: the build shows the lines. A command that a saved script uses cannot be deleted.
 
-**How a call works.** The game's command table has no free places, and eidos takes no handler for a number past it. So a
-call goes through command 1 of the game, which does nothing. No script of the game uses it. The call first sets
-variables that no script of the game uses:
+**How a call works.** A call is eidos's command 1000, which needs eidos 0.2.14 or later:
 
-| Variable | Holds |
+| Bytes | Holds |
 |---|---|
-| `temp53` | The mod: a number that kenon picks once for the mod |
-| `temp54` | The command |
-| `temp55` to `temp62` | The values, then the number of the variable for the result |
+| 2 | 1000 |
+| 2 | The length of the rest: 4, and 2 for each value |
+| 4 | The command's key: FNV-1a 32 of `<namespace>:<name>`, as in `script-test:ChoosePrize` |
+| 2 each | The values, then the variable for the result (0 for none) |
 
-The mod's code hooks command 1 (`eidos_script`), runs the function when `temp53` is its own number, and leaves every
-other call alone. Two mods with the same number in `temp53` would run each other's calls. By chance that is 1 in 16383
-for two mods. A copy of a project keeps the number, so a mod and its copy cannot run
-together.
+The namespace is the `state` line of `eidos_mod.txt`. kenon writes it once, from the mod's name, and keeps it when the
+name changes: the keys of the saved calls come from it. A copy of a project keeps it too, so a mod and its copy cannot
+run together. eidos keeps the first one's commands and names both mods in its log.
 
-A script has `temp0` to `temp52` for itself. A call overwrites `temp53` to `temp62`.
+A value follows the game's rule: 16384 and up stands for a variable. So a number in a call is 16383 at most.
 
-- A call takes 14 bytes, and 6 for each value or result.
-- Without the mod's code, or before it is built, a call does nothing and the result keeps its old value.
-- A function ends at once. To wait for something, the script asks again in a loop:
-  `result = IsReady()`, then `while result == 0 { Wait(1) ... }`.
+- A call takes 8 bytes, and 2 for each value or result.
+- Without the mod's code, or before it is built, eidos steps over the call and the result keeps its old value.
+- `temp0` to `temp63` are the script's own. A command changes only the variable it is given for its result.
+
+**Commands of other mods.** `ModCommand` runs another mod's command by its namespace and name, with the values after
+it. `HasCommand` gives 1 when a loaded mod has the command, so a script can do without it:
+
+```text
+temp0 = HasCommand("henosis:SetLevelCap")
+if temp0 == 1 {
+    ModCommand("henosis:SetLevelCap", 50)
+}
+```
+
+A saved script keeps only the key. kenon keeps each such name it saves in `a/0/5/7/names.script.txt` (`other |
+henosis:SetLevelCap`), so the text shows it again. A call that no name matches shows its key as a number, for example
+`ModCommand(0x5FCEEB68, 1, 50, temp0)`.
+
+**Mods from before command 1000.** Their calls went through command 1 of the game, after `temp53` to `temp62` were set.
+kenon reads those calls. When the mod's commands are first listed, it writes every one as command 1000, and writes the
+mod's code again to bind each command by its key. Build the mod after that.
 
 ## Size
 

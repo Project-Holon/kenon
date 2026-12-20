@@ -145,6 +145,8 @@ fn table() -> &'static Table {
                 })
             })
             .collect();
+        // The commands of mods, after the game's.
+        all.resize(usize::from(fieldscript::OP_HAS_COMMAND) + 1, None);
         let mut own = BTreeSet::new();
         for line in include_str!("script_help.txt").lines() {
             if let Some(h) = by_hand(line) {
@@ -341,6 +343,30 @@ pub fn help(op: u16) -> Option<&'static Help> {
     table().all.get(usize::from(op))?.as_ref()
 }
 
+/// `ModCommand` with `count` values after its command.
+pub fn mod_command(count: usize) -> Option<&'static Help> {
+    static ALL: OnceLock<Vec<Help>> = OnceLock::new();
+    let all = ALL.get_or_init(|| {
+        let Some(base) = help(fieldscript::OP_MOD_COMMAND) else {
+            return Vec::new();
+        };
+        let mut all = vec![base.clone()];
+        for n in 1..=fieldscript::MOD_ARGS {
+            let mut next = all[n - 1].clone();
+            next.args.push(ArgHelp {
+                label: format!("value{n}"),
+                kind: Kind::Value,
+                meaning: None,
+                usual: None,
+                choices: Vec::new(),
+            });
+            all.push(next);
+        }
+        all
+    });
+    all.get(count)
+}
+
 /// What is known of a shared script.
 pub fn shared(script: u16) -> Option<&'static Help> {
     table().shared.get(&script)
@@ -369,7 +395,8 @@ mod tests {
     #[test]
     fn every_command_has_one_name() {
         let t = table();
-        let known = fieldscript::commands().iter().flatten().count();
+        // With ModCommand and HasCommand.
+        let known = fieldscript::commands().iter().flatten().count() + 2;
         assert_eq!(t.all.iter().flatten().count(), known);
         assert_eq!(t.names.len(), known);
         for h in all() {

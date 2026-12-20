@@ -19,7 +19,7 @@
   let error = $state("");
   let busy = $state(false);
 
-  const fresh = (): OwnCommand => ({ number: 0, name: "", help: "", values: [], result: false });
+  const fresh = (): OwnCommand => ({ number: 0, name: "", help: "", values: [], result: false, waits: false });
   $effect(() => {
     const now = at;
     edited = null;
@@ -154,6 +154,7 @@
         </div>
       </div>
       <label class="check"><input type="checkbox" bind:checked={edited.result} disabled={!edited.result && edited.values.length >= MOST} />Gives a result</label>
+      <label class="check" title="The script waits until the function gives 1. It runs once a frame until then."><input type="checkbox" bind:checked={edited.waits} />Runs over several frames</label>
       {#if error}<p class="bad">{error}</p>{/if}
       {#if old && uses}
         <div class="uses">

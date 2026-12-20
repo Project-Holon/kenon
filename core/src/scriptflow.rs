@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use crate::fieldscript::Kind;
+use crate::fieldscript::{Kind, OP_MOD_COMMAND};
 use crate::scripthelp;
 use crate::scripttext::{is_variable, Names};
 use crate::scripttree::{Part, Side, Stmt, Test, Tree, Value, What};
@@ -309,11 +309,12 @@ impl Flow<'_> {
                         self.enter(name, &Some(BTreeMap::new()));
                     }
                 }
-                match self.names.help(op) {
+                match self.names.help_for(op, args) {
                     Some(help) if help.help.starts_with("Ends the script") => return None,
                     Some(help) => {
                         for (a, known) in args.iter().zip(&help.args) {
-                            if let (Value::Num(n), Kind::Var) = (a, known.kind) {
+                            let writes = known.kind == Kind::Var || op == OP_MOD_COMMAND;
+                            if let (Value::Num(n), true) = (a, writes) {
                                 state.remove(&(*n as u16));
                             }
                         }
@@ -421,10 +422,11 @@ impl Flow<'_> {
             match &s.what {
                 What::Command { op, args } => match (*op, args.as_slice()) {
                     (OP_CALL, [Value::Name(name)]) => self.forget(name, state, seen),
-                    _ => match self.names.help(*op) {
+                    _ => match self.names.help_for(*op, args) {
                         Some(help) => {
                             for (a, known) in args.iter().zip(&help.args) {
-                                if let (Value::Num(n), Kind::Var) = (a, known.kind) {
+                                let writes = known.kind == Kind::Var || *op == OP_MOD_COMMAND;
+                                if let (Value::Num(n), true) = (a, writes) {
                                     state.remove(&(*n as u16));
                                 }
                             }

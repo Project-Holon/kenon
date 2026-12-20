@@ -292,6 +292,7 @@ pub fn save(
     if !lines.is_empty() {
         catalog::set_text_lines(bridge, STORY_TEXT, lines)?;
     }
+    scriptcode::remember(bridge, text, &tree)?;
     save_tree(bridge, file, &tree)
 }
 
@@ -314,7 +315,7 @@ pub(crate) fn save_tree(bridge: &Bridge, file: u16, tree: &Tree) -> Result<(), E
         )
         .map_err(|e| Error::Missing(e.to_string()))?;
     bridge.invalidate();
-    Ok(())
+    scriptcode::refresh(bridge)
 }
 
 // A script of its own for one person, sign or trigger.

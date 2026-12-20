@@ -25,6 +25,14 @@ use serde::{Deserialize, Serialize};
 pub const ARCHIVE: u16 = 57;
 
 const COMMANDS: &str = include_str!("script_commands.json");
+/// A command of a mod (eidos API v7): `u16 1000 |
+/// u16 L | u32 key | u16 arg[(L - 4) / 2]`. The key names the command; the
+/// arguments are read as the game reads a value.
+pub const OP_MOD_COMMAND: u16 = 1000;
+/// Whether a loaded mod has a command: `u16 1001 | u32 key | u16 var`.
+pub const OP_HAS_COMMAND: u16 = 1001;
+/// The most arguments of a command of a mod.
+pub const MOD_ARGS: usize = 32;
 const HEADER_END: u16 = 0xFD13;
 /// The movement action that ends a list.
 pub const STEPS_END: u16 = 0xFE;
@@ -93,7 +101,28 @@ pub fn commands() -> &'static [Option<CommandInfo>] {
 
 /// The command of a number.
 pub fn command(op: u16) -> Option<&'static CommandInfo> {
-    commands().get(op as usize)?.as_ref()
+    static MOD: OnceLock<[CommandInfo; 2]> = OnceLock::new();
+    let key = || (Some("key".to_string()), Kind::U32);
+    let of_mods = || {
+        [
+            CommandInfo {
+                op: OP_MOD_COMMAND,
+                name: "ModCommand".into(),
+                args: vec![key()],
+            },
+            CommandInfo {
+                op: OP_HAS_COMMAND,
+                name: "HasCommand".into(),
+                args: vec![key(), (Some("var".into()), Kind::Var)],
+            },
+        ]
+    };
+    match op {
+        OP_MOD_COMMAND | OP_HAS_COMMAND => MOD
+            .get_or_init(of_mods)
+            .get(usize::from(op - OP_MOD_COMMAND)),
+        _ => commands().get(op as usize)?.as_ref(),
+    }
 }
 
 /// A place in a file, numbered in file order by `decode`.
@@ -133,6 +162,11 @@ impl Item {
     fn size(&self) -> usize {
         match self {
             Item::Label { .. } => 0,
+            // The length, the key and the arguments.
+            Item::Command {
+                op: OP_MOD_COMMAND,
+                args,
+            } => 8 + 2 * args.len().saturating_sub(1),
             Item::Command { op, .. } => 2 + command(*op).map_or(0, CommandInfo::size),
             Item::Step { .. } => 4,
             Item::Warp(_) => 10,
@@ -169,6 +203,21 @@ fn falls_through(op: u16) -> bool {
         op,
         OP_HALT | OP_RETURN | OP_CHANGE_SCRIPT | OP_END | OP_JUMP
     )
+}
+
+/// Whether a script file runs a command of a mod or asks for one.
+pub fn uses_mod_commands(b: &[u8]) -> bool {
+    decode(b).is_ok_and(|s| {
+        s.items.iter().any(|i| {
+            matches!(
+                i,
+                Item::Command {
+                    op: OP_MOD_COMMAND | OP_HAS_COMMAND,
+                    ..
+                }
+            )
+        })
+    })
 }
 
 /// Whether an archive member is a script file (the others are the zones'
@@ -212,6 +261,21 @@ impl Found {
         while !self.items.contains_key(&at) {
             let short = || format!("the script runs past the end of the file at {at:#x}");
             let op = u16_at(b, at).ok_or_else(short)?;
+            if op == OP_MOD_COMMAND {
+                let length = u16_at(b, at + 2).ok_or_else(short)? as usize;
+                let count = length.wrapping_sub(4) / 2;
+                if length < 4 || !length.is_multiple_of(2) || count > MOD_ARGS {
+                    return Err(format!("a command of a mod at {at:#x} has length {length}"));
+                }
+                let mut args = vec![Arg::Num(u32_at(b, at + 4).ok_or_else(short)?)];
+                for i in 0..count {
+                    let n = u16_at(b, at + 8 + 2 * i).ok_or_else(short)?;
+                    args.push(Arg::Num(n.into()));
+                }
+                self.items.insert(at, Item::Command { op, args });
+                at += 4 + length;
+                continue;
+            }
             let info = command(op).ok_or_else(|| format!("no command {op} (at {at:#x})"))?;
             let end = at + 2 + info.size();
             let mut pos = at + 2;
@@ -456,6 +520,30 @@ pub fn encode(s: &Script) -> Result<Vec<u8>, String> {
                 if *list {
                     b.resize(b.len() + padding(b.len()), 0);
                 }
+            }
+            Item::Command {
+                op: OP_MOD_COMMAND,
+                args,
+            } => {
+                let numbers: Option<Vec<u32>> = args
+                    .iter()
+                    .map(|a| match a {
+                        Arg::Num(n) => Some(*n),
+                        Arg::At(_) => None,
+                    })
+                    .collect();
+                let Some((key, values)) = numbers.as_deref().and_then(<[u32]>::split_first) else {
+                    return Err("a command of a mod has no key".into());
+                };
+                if values.len() > MOD_ARGS || values.iter().any(|v| v >> 16 != 0) {
+                    return Err("a command of a mod has a wrong argument".into());
+                }
+                b.extend(OP_MOD_COMMAND.to_le_bytes());
+                b.extend((4 + 2 * values.len() as u16).to_le_bytes());
+                b.extend(key.to_le_bytes());
+                values
+                    .iter()
+                    .for_each(|&v| b.extend((v as u16).to_le_bytes()));
             }
             Item::Command { op, args } => {
                 let info = command(*op).ok_or(format!("no command {op}"))?;

@@ -9,7 +9,8 @@
 #
 # Meanings: item, species, move, trainer, flag, badge, character, direction, zone, message (of the zone's text),
 # bank (1024 is the zone's text), sound, music, script, text (a text slot), party (a place in the party), yesno,
-# signed, fixed (4096 is 1), angle (65536 is a full turn).
+# signed, fixed (4096 is 1), angle (65536 is a full turn), command (a command of a mod: "Name" for this mod's,
+# "namespace:Name" for another's).
 
 # `gives name | number words | ...` says what the results of a command stand for, and `gives SubwayTool job | ...`
 # those of one job. A command named Is, Has, Can, Won, Knows or Needs gives 0 for no and 1 for yes without a line.
@@ -405,7 +406,7 @@ run 10260 | Says the battle rules | rules
 600 | WaitStoneHighest        | Field | |
 469 | EndFaceUp               | Field | | Ends a close-up.
 468 | WaitFaceUp              | Field | | Waits for a close-up.
-310 | SetWeather              | Field | weather atOnce:yesno | Changes the weather.
+310 | SetWeather              | Field | weather atOnce:yesno | Changes the weather. 65535 is the map's own weather.
 412 | ChangeLowerScreen       | Field | screen |
 413 | ResetLowerScreen        | Field | |
 411 | GetCGear                | Field | kind | Gives the player the C-Gear.
@@ -735,3 +736,5 @@ choice GetForestValue which | 0 Is it another player's | 1 Is it the player's ho
 choice GetMusicalValue which | 0 Shows performed | 1 Times in first place | 2 Chosen show | 3 Best style | 4 Script setting | 5 Set the script setting | 6 Has any style points | 7 Is there a photo | 8 Weakest style | 9 Strongest style | 10 Second style | 11 Pokémon that can perform | 13 Is anyone dressed up | 14 Is there a downloaded show | 15 Is a Prop owned | 30 The player's place | 31 Highest score | 32 Lowest score | 33 Score of one | 35 Player in a place | 36 Style of the show | 37 Performer by rank | 38 Best style of one | 39 Picture of one
 choice StartLeagueRoom StartLeagueScene SetLeagueCamera room | 1 Shauntal's | 2 Grimsley's | 3 Marshal's | 4 Caitlin's
 choice GetRoyalUnovaValue which | 0 People on the port side | 1 People on the starboard side | 3 Trainers behind the blue doors | 4 Trainers on board | 5 Trainers beaten
+1000 | ModCommand              | Other mods | command:command | Runs a command of another mod. The values follow the command.
+1001 | HasCommand              | Other mods | command:command result | Whether a loaded mod has the command.

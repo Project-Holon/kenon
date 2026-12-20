@@ -393,7 +393,7 @@ impl Viewer<'_> {
         match &stmt.what {
             What::Command { op, args } => {
                 node.op = Some(*op);
-                if let Some(help) = self.names.help(*op) {
+                if let Some(help) = self.names.help_for(*op, args) {
                     let result = help.result().filter(|&i| {
                         let Some(Value::Num(n)) = args.get(i) else {
                             return false;
@@ -970,7 +970,7 @@ fn set_field(
     let stmt = stmt(tree, path).ok_or_else(gone)?;
     match &mut stmt.what {
         What::Command { op, args } => {
-            let help = names.help(*op).ok_or_else(gone)?;
+            let help = names.help_for(*op, args).ok_or_else(gone)?;
             let arg = help.args.get(field).ok_or_else(gone)?;
             let value = args.get_mut(field).ok_or_else(gone)?;
             *value = scripttext::parse_value(text, arg, names).map_err(|e| e.message)?;

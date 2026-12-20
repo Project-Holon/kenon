@@ -4,7 +4,7 @@
 import type * as M from "monaco-editor/editor/editor.api";
 import { SCRIPT_LANGUAGE, script } from "../monaco";
 import type { ArgHelp, Help, Named, Node } from "./doc.svelte";
-import { meansOf, numbersOf, resultOf } from "./doc.svelte";
+import { OWN_COMMAND, meansOf, numbersOf, resultOf } from "./doc.svelte";
 import { toLine } from "../msgtokens";
 
 const KEYWORDS = [
@@ -134,6 +134,8 @@ function quotedNames(meaning: string | undefined): Named[] {
     case "music":
     case "sound":
       return named?.sounds ?? [];
+    case "command":
+      return (named?.commands ?? []).map((h) => ({ name: h.name, number: h.op - OWN_COMMAND, help: h.help || undefined }));
   }
   return [];
 }
