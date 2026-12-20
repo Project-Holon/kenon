@@ -259,7 +259,8 @@ impl Found {
         let ends = self.starts.iter().skip(1).copied().chain([usize::MAX]);
         self.starts.iter().zip(ends).find_map(|(&start, end)| {
             let (mut at, mut far) = (start, start);
-            while at < end {
+            // No script has a list in its middle.
+            while at < end && self.labels.get(&at) != Some(&true) {
                 let Some(item) = self.items.get(&at) else {
                     return (at < far && !tried.contains(&at)).then_some(at);
                 };
@@ -271,6 +272,18 @@ impl Found {
                 at += item.size();
             }
             None
+        })
+    }
+
+    /// Whether no two items share a byte, and no command goes on into a list.
+    fn apart(&self) -> bool {
+        let next = self.items.keys().skip(1);
+        let mut pairs = self.items.iter().zip(next);
+        pairs.all(|((at, item), next)| {
+            let end = at + item.size();
+            let goes_on = matches!(item, Item::Command { op, .. } if falls_through(*op));
+            let list = end.next_multiple_of(ALIGN) == *next && self.labels.get(next) == Some(&true);
+            end <= *next && !(goes_on && list)
         })
     }
 
@@ -332,22 +345,25 @@ pub fn decode(b: &[u8]) -> Result<Script, String> {
     while let Some(at) = todo.pop() {
         found.path(b, at, &mut todo, &mut lists)?;
     }
+    for (at, op) in lists.drain(..) {
+        found.list(b, at, op)?;
+    }
     let mut tried = BTreeSet::new();
     while let Some(at) = found.jumped_over(&tried) {
         tried.insert(at);
-        let (mut more, mut more_lists) = (found.clone(), lists.clone());
+        let mut more = found.clone();
         let mut todo = vec![at];
         let mut read = Ok(());
         while let (Ok(()), Some(at)) = (&read, todo.pop()) {
-            read = more.path(b, at, &mut todo, &mut more_lists);
+            read = more.path(b, at, &mut todo, &mut lists);
+        }
+        for (at, op) in lists.drain(..) {
+            read = read.and_then(|()| more.list(b, at, op));
         }
         // What does not read as commands stays bytes.
-        if read.is_ok() {
-            (found, lists) = (more, more_lists);
+        if read.is_ok() && more.apart() {
+            found = more;
         }
-    }
-    for (at, op) in lists {
-        found.list(b, at, op)?;
     }
 
     let number: BTreeMap<usize, Label> = found.labels.keys().copied().zip(0..).collect();

@@ -10,6 +10,7 @@ use crate::bridge::{Bridge, Error, Member};
 use crate::ncer::Ncer;
 use crate::ncgr::Ncgr;
 use crate::nclr::Palette;
+use crate::project::SCRIPT_TEXT;
 use crate::sdat::{Kind, Sdat};
 use crate::{lz, msg, narc, nitro};
 
@@ -703,8 +704,10 @@ pub fn set_text_lines(
 
 /// Drops the project's version of a member.
 pub fn revert(bridge: &Bridge, m: Member) -> Result<(), Error> {
-    project_of(bridge)?
+    let project = project_of(bridge)?;
+    project
         .revert_member(m.arc, m.index)
+        .and_then(|()| project.write_side_text(m.arc, m.index, SCRIPT_TEXT, None))
         .map_err(|e| Error::Missing(e.to_string()))?;
     bridge.invalidate();
     Ok(())

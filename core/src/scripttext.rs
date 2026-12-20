@@ -97,12 +97,15 @@ impl Names {
     }
 }
 
+/// The first and last line of something.
+pub type Span = [u32; 2];
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Text {
     pub text: String,
-    /// The line (from 1) of every part, list row and statement, in reading
-    /// order: a statement, then the ones inside it.
-    pub lines: Vec<u32>,
+    /// The first and last line (from 1) of every part, list row and
+    /// statement, in reading order: a statement, then the ones inside it.
+    pub lines: Vec<Span>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -170,25 +173,111 @@ fn decimal(n: i64, scale: f64) -> String {
         .unwrap_or_else(|| exact.to_string())
 }
 
+// Single things of a text, for the block view.
+
+pub(crate) fn is_variable(n: u32) -> bool {
+    VARIABLES.contains(&n)
+}
+
+pub(crate) fn value_text(value: &Value, arg: &ArgHelp, names: &Names) -> String {
+    match value {
+        Value::Num(n) => {
+            let meaning = arg.meaning.as_deref().unwrap_or("");
+            Printer::new(names).value(*n, arg.kind, meaning)
+        }
+        Value::Name(name) => name.clone(),
+    }
+}
+
+/// The name, test, variable or comment of a statement.
+pub(crate) fn head(what: &What) -> String {
+    match what {
+        What::If { test, .. } | What::While { test, .. } => test_text(test, false),
+        What::Switch { var, .. } => var_name(*var),
+        What::Section { name, .. } | What::Leave { name } | What::Continues { name } => {
+            name.clone()
+        }
+        What::Comment { text } => text.clone(),
+        _ => String::new(),
+    }
+}
+
+pub(crate) fn step_name(action: u16) -> String {
+    let name = scripthelp::steps().get(usize::from(action));
+    name.cloned().unwrap_or_else(|| format!("Step_{action}"))
+}
+
+pub(crate) fn step_number(name: &str) -> Result<u16, String> {
+    let steps = scripthelp::steps();
+    let known = steps.iter().position(|s| s == name).map(|n| n as u16);
+    known
+        .or_else(|| name.strip_prefix("Step_")?.parse().ok())
+        .ok_or_else(|| {
+            let near = nearest(name, steps.iter().map(String::as_str));
+            format!("There is no step {name}{near}")
+        })
+}
+
+/// Reads a piece of a file: what it uses can be outside of it.
+pub(crate) fn parse_piece(text: &str, names: &Names) -> Result<(Tree, Vec<Span>), Error> {
+    parse_with(text, names, true)
+}
+
+pub(crate) fn parse_value(text: &str, arg: &ArgHelp, names: &Names) -> Result<Value, Error> {
+    let meaning = arg.meaning.as_deref().unwrap_or("");
+    Parser::only(text, names, |p| p.value(arg.kind, meaning))
+}
+
+pub(crate) fn parse_run_value(text: &str, arg: &ArgHelp, names: &Names) -> Result<Value, Error> {
+    let meaning = arg.meaning.as_deref().unwrap_or("");
+    Parser::only(text, names, |p| p.run_value(meaning))
+}
+
+pub(crate) fn parse_test(text: &str) -> Result<Test, Error> {
+    Parser::only(text, &Names::default(), Parser::test)
+}
+
+pub(crate) fn parse_variable(text: &str) -> Result<u16, Error> {
+    Parser::only(text, &Names::default(), |p| match p.peek().cloned() {
+        Some(Token::Word(w)) => {
+            let id = p.variable(&w, 1)?;
+            p.at += 1;
+            Ok(id)
+        }
+        _ => p.unexpected("A variable"),
+    })
+}
+
+/// Whether a word can name a part or section.
+pub(crate) fn check_name(text: &str) -> Result<String, Error> {
+    Parser::only(text, &Names::default(), Parser::own_name)
+}
+
 // From the tree to text.
 
 struct Printer<'a> {
     names: &'a Names,
     out: String,
     line: u32,
-    lines: Vec<u32>,
+    lines: Vec<Span>,
     depth: usize,
+}
+
+impl<'a> Printer<'a> {
+    fn new(names: &'a Names) -> Self {
+        Printer {
+            names,
+            out: String::new(),
+            line: 1,
+            lines: Vec::new(),
+            depth: 0,
+        }
+    }
 }
 
 /// Writes the tree as text.
 pub fn print(tree: &Tree, names: &Names) -> Text {
-    let mut p = Printer {
-        names,
-        out: String::new(),
-        line: 1,
-        lines: Vec::new(),
-        depth: 0,
-    };
+    let mut p = Printer::new(names);
     for (i, part) in tree.parts.iter().enumerate() {
         let before = i.checked_sub(1).map(|i| &tree.parts[i]);
         if !matches!(before, None | Some(Part::Comment { .. } | Part::Blank))
@@ -196,7 +285,9 @@ pub fn print(tree: &Tree, names: &Names) -> Text {
         {
             p.put("", None);
         }
+        let n = p.mark();
         p.part(part);
+        p.done(n);
     }
     Text {
         text: p.out,
@@ -222,12 +313,17 @@ impl Printer<'_> {
         self.line += 1;
     }
 
-    fn mark(&mut self) {
-        self.lines.push(self.line);
+    /// Starts something at this line; `done` ends it.
+    fn mark(&mut self) -> usize {
+        self.lines.push([self.line; 2]);
+        self.lines.len() - 1
+    }
+
+    fn done(&mut self, n: usize) {
+        self.lines[n][1] = self.line - 1;
     }
 
     fn part(&mut self, part: &Part) {
-        self.mark();
         let open = match part {
             Part::Code { name, numbers, .. } => match numbers.as_slice() {
                 [] => format!("sub {name} {{"),
@@ -253,10 +349,9 @@ impl Printer<'_> {
             Part::Code { body, .. } => body.iter().for_each(|s| self.stmt(s)),
             Part::Moves { steps, end, .. } => {
                 for row in steps {
-                    self.mark();
+                    let n = self.mark();
                     let text = row.row.map(|(action, count)| {
-                        let name = scripthelp::steps().get(usize::from(action));
-                        let name = name.cloned().unwrap_or_else(|| format!("Step_{action}"));
+                        let name = step_name(action);
                         if count == 1 {
                             name
                         } else {
@@ -264,6 +359,7 @@ impl Printer<'_> {
                         }
                     });
                     self.put(&text.unwrap_or_default(), row.note.as_deref());
+                    self.done(n);
                 }
                 if *end != 0 {
                     self.put(&format!("end {end}"), None);
@@ -271,9 +367,10 @@ impl Printer<'_> {
             }
             Part::Warps { rows, .. } => {
                 for row in rows {
-                    self.mark();
+                    let n = self.mark();
                     let text = row.row.map(|r| r.map(|n| n.to_string()).join(", "));
                     self.put(&text.unwrap_or_default(), row.note.as_deref());
+                    self.done(n);
                 }
             }
             Part::Unused { bytes } => {
@@ -295,7 +392,12 @@ impl Printer<'_> {
     }
 
     fn stmt(&mut self, stmt: &Stmt) {
-        self.mark();
+        let n = self.mark();
+        self.stmt_text(stmt);
+        self.done(n);
+    }
+
+    fn stmt_text(&mut self, stmt: &Stmt) {
         let note = stmt.note.as_deref();
         match &stmt.what {
             What::Command { op, args } => {
@@ -304,8 +406,9 @@ impl Printer<'_> {
             }
             What::Run { script, args } => {
                 let mut list = vec![script.to_string()];
-                list.extend(args.iter().map(|a| match a {
-                    Value::Num(n) => self.value(*n, Kind::Value, ""),
+                let meanings = run_meanings(*script);
+                list.extend(args.iter().zip(meanings).map(|(a, m)| match a {
+                    Value::Num(n) => self.value(*n, Kind::Value, m),
                     Value::Name(n) => n.clone(),
                 }));
                 let name = scripthelp::help(OP_RUN).map_or("", |h| &h.name);
@@ -362,8 +465,9 @@ impl Printer<'_> {
         self.block(then);
         match els.as_deref() {
             Some([one]) if matches!(one.what, What::If { .. }) => {
-                self.mark();
+                let n = self.mark();
                 self.if_stmt(one, "} else if");
+                self.done(n);
                 return;
             }
             Some(els) => {
@@ -448,6 +552,14 @@ impl Printer<'_> {
         }
         n.to_string()
     }
+}
+
+/// What the values for a shared script stand for, as far as that is known.
+fn run_meanings(script: u16) -> impl Iterator<Item = &'static str> {
+    let args = scripthelp::shared(script).map_or(&[][..], |h| &h.args);
+    args.iter()
+        .map(|a| a.meaning.as_deref().unwrap_or(""))
+        .chain(std::iter::repeat(""))
 }
 
 fn number_or_var(n: u16) -> String {
@@ -602,25 +714,23 @@ struct Parser<'a> {
     names: &'a Names,
     tokens: Vec<(Token, u32)>,
     at: usize,
-    lines: Vec<u32>,
+    lines: Vec<Span>,
     /// The names used for parts, to look up when every part is read.
     uses: Vec<(u32, String, Target)>,
     sections: Vec<String>,
     loops: usize,
+    /// Reads a piece of a file: what it uses can be outside of it.
+    piece: bool,
 }
 
-/// Reads text into a tree, and gives the line of every part, list row and
+/// Reads text into a tree, and gives the lines of every part, list row and
 /// statement.
-pub fn parse(text: &str, names: &Names) -> Result<(Tree, Vec<u32>), Error> {
-    let mut p = Parser {
-        names,
-        tokens: tokens(text)?,
-        at: 0,
-        lines: Vec::new(),
-        uses: Vec::new(),
-        sections: Vec::new(),
-        loops: 0,
-    };
+pub fn parse(text: &str, names: &Names) -> Result<(Tree, Vec<Span>), Error> {
+    parse_with(text, names, false)
+}
+
+fn parse_with(text: &str, names: &Names, piece: bool) -> Result<(Tree, Vec<Span>), Error> {
+    let mut p = Parser::new(text, names, piece)?;
     let mut parts = Vec::new();
     let mut known: BTreeMap<String, Target> = BTreeMap::new();
     let mut numbers = BTreeSet::new();
@@ -635,20 +745,21 @@ pub fn parse(text: &str, names: &Names) -> Result<(Tree, Vec<u32>), Error> {
             Token::Comment(text) => {
                 p.at += 1;
                 if blank && matches!(parts.last(), Some(Part::Comment { .. })) {
-                    p.lines.push(line - 1);
+                    p.lines.push([line - 1; 2]);
                     parts.push(Part::Blank);
                 }
-                p.lines.push(line);
+                p.lines.push([line; 2]);
                 parts.push(Part::Comment { text });
                 p.end_line()?;
             }
             _ => {
                 if blank && matches!(parts.last(), Some(Part::Comment { .. })) {
-                    p.lines.push(line - 1);
+                    p.lines.push([line - 1; 2]);
                     parts.push(Part::Blank);
                 }
-                p.lines.push(line);
+                let n = p.mark(line);
                 let part = p.part()?;
+                p.done(n);
                 let target = match &part {
                     Part::Code {
                         name, numbers: own, ..
@@ -673,13 +784,16 @@ pub fn parse(text: &str, names: &Names) -> Result<(Tree, Vec<u32>), Error> {
                 parts.push(part);
                 if let Some((Token::Comment(text), line)) = p.tokens.get(p.at).cloned() {
                     p.at += 1;
-                    p.lines.push(line);
+                    p.lines.push([line; 2]);
                     parts.push(Part::Comment { text });
                 }
                 p.end_line()?;
             }
         }
         blank = false;
+    }
+    if piece {
+        return Ok((Tree { parts }, p.lines));
     }
     let last = p.tokens.last().map_or(1, |t| t.1);
     if let Some((n, _)) = (1..).zip(&numbers).find(|(n, k)| n != *k) {
@@ -743,7 +857,51 @@ fn trim<T>(list: &mut Vec<T>, blank: impl Fn(&T) -> bool) {
     }
 }
 
-impl Parser<'_> {
+impl<'a> Parser<'a> {
+    fn new(text: &str, names: &'a Names, piece: bool) -> Result<Self, Error> {
+        Ok(Parser {
+            names,
+            tokens: tokens(text)?,
+            at: 0,
+            lines: Vec::new(),
+            uses: Vec::new(),
+            sections: Vec::new(),
+            loops: 0,
+            piece,
+        })
+    }
+
+    /// Starts something at a line; `done` ends it at the last token taken.
+    fn mark(&mut self, line: u32) -> usize {
+        self.lines.push([line; 2]);
+        self.lines.len() - 1
+    }
+
+    fn done(&mut self, n: usize) {
+        self.lines[n][1] = self.tokens[self.at.max(1) - 1].1;
+    }
+
+    /// Reads all of a short text as one thing.
+    fn only<T>(
+        text: &str,
+        names: &'a Names,
+        read: impl FnOnce(&mut Self) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        let mut p = Parser::new(text, names, true)?;
+        let got = read(&mut p)?;
+        p.finish()?;
+        Ok(got)
+    }
+
+    /// Nothing but blank lines is left.
+    fn finish(&mut self) -> Result<(), Error> {
+        self.skip_lines();
+        match self.peek() {
+            None => Ok(()),
+            _ => self.unexpected("Nothing more"),
+        }
+    }
+
     fn peek(&self) -> Option<&Token> {
         self.tokens.get(self.at).map(|t| &t.0)
     }
@@ -899,15 +1057,7 @@ impl Parser<'_> {
                 let Some(Token::Word(w)) = p.peek().cloned() else {
                     return p.unexpected("A step");
                 };
-                let action = scripthelp::steps()
-                    .iter()
-                    .position(|s| *s == w)
-                    .map(|n| n as u16)
-                    .or_else(|| w.strip_prefix("Step_")?.parse().ok());
-                let Some(action) = action else {
-                    let near = nearest(&w, scripthelp::steps().iter().map(String::as_str));
-                    return p.fail(format!("There is no step {w}{near}"));
-                };
+                let action = step_number(&w).or_else(|e| p.fail(e))?;
                 p.at += 1;
                 let count = match p.peek() {
                     Some(Token::Number(_)) => p.u16()?,
@@ -961,7 +1111,7 @@ impl Parser<'_> {
     ) -> Result<Vec<Row<T>>, Error> {
         let mut rows: Vec<Row<T>> = Vec::new();
         if let Some(note) = self.open()? {
-            self.lines.push(start);
+            self.lines.push([start; 2]);
             rows.push(Row {
                 row: None,
                 note: Some(note),
@@ -983,7 +1133,7 @@ impl Parser<'_> {
                     self.at += 1;
                     let last = rows.last();
                     if last.is_some_and(|r| r.row.is_some() || r.note.is_some()) {
-                        self.lines.push(line);
+                        self.lines.push([line; 2]);
                         rows.push(Row {
                             row: None,
                             note: None,
@@ -991,7 +1141,7 @@ impl Parser<'_> {
                     }
                 }
                 Some(Token::Comment(_)) => {
-                    self.lines.push(line);
+                    self.lines.push([line; 2]);
                     let note = self.note();
                     rows.push(Row { row: None, note });
                     self.end_line()?;
@@ -1000,7 +1150,7 @@ impl Parser<'_> {
                     let row = read(self)?;
                     let note = self.note();
                     if row.is_some() || note.is_some() {
-                        self.lines.push(line);
+                        self.lines.push([line; 2]);
                         rows.push(Row { row, note });
                     }
                     self.end_line()?;
@@ -1014,7 +1164,7 @@ impl Parser<'_> {
     fn block(&mut self, start: u32, first: Option<String>) -> Result<Vec<Stmt>, Error> {
         let mut out: Vec<Stmt> = Vec::new();
         if let Some(text) = first {
-            self.lines.push(start);
+            self.lines.push([start; 2]);
             out.push(What::Comment { text }.into());
         }
         loop {
@@ -1031,26 +1181,27 @@ impl Parser<'_> {
                 Some(Token::Line) => {
                     self.at += 1;
                     if out.last().is_some_and(|s| s.what != What::Blank) {
-                        self.lines.push(line);
+                        self.lines.push([line; 2]);
                         out.push(What::Blank.into());
                     }
                 }
                 Some(Token::Comment(text)) => {
                     let text = text.clone();
                     self.at += 1;
-                    self.lines.push(line);
+                    self.lines.push([line; 2]);
                     out.push(What::Comment { text }.into());
                     self.end_line()?;
                 }
                 Some(_) => {
-                    self.lines.push(line);
+                    let n = self.mark(line);
                     let mut stmt = self.stmt()?;
+                    self.done(n);
                     let blocks = !stmt.what.blocks_mut().is_empty();
                     let after = self.line();
                     match self.note() {
                         Some(text) if blocks => {
                             out.push(stmt);
-                            self.lines.push(after);
+                            self.lines.push([after; 2]);
                             out.push(What::Comment { text }.into());
                         }
                         note => {
@@ -1100,13 +1251,13 @@ impl Parser<'_> {
             }
             "leave" => {
                 let name = self.own_name()?;
-                if !self.sections.contains(&name) {
+                if !self.piece && !self.sections.contains(&name) {
                     return error(line, format!("There is no section {name} around this"));
                 }
                 What::Leave { name }.into()
             }
             "break" | "continue" => {
-                if self.loops == 0 {
+                if !self.piece && self.loops == 0 {
                     return error(line, format!("{word} works only in a while"));
                 }
                 if word == "break" {
@@ -1165,8 +1316,10 @@ impl Parser<'_> {
             self.at = here;
             None
         } else if self.word("if") {
-            self.lines.push(line);
-            Some(vec![self.if_stmt(line)?])
+            let n = self.mark(line);
+            let inner = self.if_stmt(line)?;
+            self.done(n);
+            Some(vec![inner])
         } else {
             let note = self.open()?;
             Some(self.block(line, note)?)
@@ -1195,7 +1348,7 @@ impl Parser<'_> {
                 Some(Token::Line) => self.at += 1,
                 Some(Token::Comment(text)) => {
                     self.at += 1;
-                    self.lines.push(here);
+                    self.lines.push([here; 2]);
                     loose.push(What::Comment { text }.into());
                     self.end_line()?;
                 }
@@ -1367,15 +1520,20 @@ impl Parser<'_> {
             if args.len() == 16 {
                 return self.fail("A shared script takes 16 values at most");
             }
-            args.push(if self.word(OWN_TEXT) {
-                Value::Name(OWN_TEXT.into())
-            } else {
-                self.value(Kind::Value, "")?
-            });
+            let meaning = run_meanings(script).nth(args.len()).unwrap_or("");
+            args.push(self.run_value(meaning)?);
             self.skip_lines();
         }
         self.need(")")?;
         Ok(What::Run { script, args })
+    }
+
+    fn run_value(&mut self, meaning: &str) -> Result<Value, Error> {
+        if self.word(OWN_TEXT) {
+            Ok(Value::Name(OWN_TEXT.into()))
+        } else {
+            self.value(Kind::Value, meaning)
+        }
     }
 
     /// New lines inside brackets do not end the statement.
@@ -1603,7 +1761,7 @@ script 1 Guard {
     switch result {
         case 0, 1 {
             temp2 = save_4091
-            RunScript(2800, 1, temp2, ownText)
+            RunScript(2800, "Master Ball", temp2, ownText)
         }
         default {
             section done {
@@ -1642,7 +1800,9 @@ unused {
     fn text_stays() {
         let t = tree(FULL);
         assert_eq!(print(&t, &names()).text, FULL);
-        scripttree::write(&t).unwrap();
+        let bytes = scripttree::write(&t).unwrap();
+        let again = scripttree::read(&bytes).unwrap();
+        assert_eq!(scripttree::write(&again).unwrap(), bytes);
     }
 
     #[test]
@@ -1656,7 +1816,10 @@ unused {
         assert_eq!(print(&t, &names()).lines, lines);
         // The comment, the blank line, the comment, the part, its first two
         // statements.
-        assert_eq!(lines[..6], [1, 2, 3, 4, 5, 6]);
+        assert_eq!(
+            lines[..6],
+            [[1, 1], [2, 2], [3, 3], [4, 38], [5, 5], [6, 6]]
+        );
     }
 
     #[test]

@@ -3,9 +3,12 @@
 
 use kenon_core::bridge::{Bridge, Member};
 use kenon_core::fieldscript::{self, Arg, Item, Script, ARCHIVE};
+use kenon_core::project::Project;
 use kenon_core::rom::Rom;
+use kenon_core::scriptfiles;
 use kenon_core::scripttext::{self, Names};
-use kenon_core::scripttree;
+use kenon_core::scripttree::{self, Case, Part, Side, Stmt, Test, Tree, Value, What};
+use kenon_core::scriptview::{self, Edit, Node};
 
 /// Every script file, by member number.
 fn files() -> Option<Vec<(usize, Vec<u8>)>> {
@@ -164,4 +167,361 @@ fn every_script_is_text() {
         wrong.len(),
         wrong.join("\n")
     );
+}
+
+/// A small generator of numbers, the same ones every time.
+struct Dice(u64);
+
+impl Dice {
+    fn up_to(&mut self, n: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (self.0 >> 33) as usize % n.max(1)
+    }
+}
+
+/// How many statement lists there are in a list, itself too.
+fn lists(stmts: &mut [Stmt]) -> usize {
+    let inner = stmts.iter_mut().flat_map(|s| s.what.blocks_mut());
+    1 + inner.map(|b| lists(b)).sum::<usize>()
+}
+
+/// Edits the list number `n`. `around`: it is in a loop, and in a section.
+fn edit(
+    stmts: &mut Vec<Stmt>,
+    n: &mut usize,
+    in_loop: bool,
+    sections: &mut Vec<String>,
+    names: &[String],
+    dice: &mut Dice,
+) {
+    if *n > 0 {
+        *n -= 1;
+        for s in stmts {
+            let in_loop = in_loop || matches!(s.what, What::While { .. });
+            let section = match &s.what {
+                What::Section { name, .. } => Some(name.clone()),
+                _ => None,
+            };
+            let more = section.is_some();
+            sections.extend(section);
+            for b in s.what.blocks_mut() {
+                let size = lists(b);
+                if *n < size {
+                    return edit(b, n, in_loop, sections, names, dice);
+                }
+                *n -= size;
+            }
+            if more {
+                sections.pop();
+            }
+        }
+        return;
+    }
+    let at = dice.up_to(stmts.len() + 1);
+    let op = |op, args| What::Command { op, args };
+    let test = || Test::Or {
+        left: Box::new(Test::Flag {
+            flag: 7,
+            set: false,
+        }),
+        right: Box::new(Test::Compare {
+            left: Side::Var(0x8010),
+            how: 1,
+            right: Side::Num(3),
+        }),
+    };
+    let goto = What::Continues {
+        name: names[dice.up_to(names.len())].clone(),
+    };
+    let only = |what: What| vec![Stmt::from(what)];
+    let new = match dice.up_to(14) {
+        0 => op(0, vec![]),
+        1 => op(76, vec![Value::Num(1)]),
+        2 => op(2, vec![]),
+        3 => op(4, vec![Value::Name(names[dice.up_to(names.len())].clone())]),
+        4 => goto,
+        5 => What::If {
+            test: test(),
+            then: only(goto),
+            els: None,
+        },
+        6 => What::If {
+            test: test(),
+            then: vec![],
+            els: Some(only(goto)),
+        },
+        7 => What::Section {
+            name: "empty".into(),
+            body: vec![],
+        },
+        8 if in_loop => What::If {
+            test: test(),
+            then: only(What::Break),
+            els: Some(only(What::Continue)),
+        },
+        9 if !sections.is_empty() => What::If {
+            test: test(),
+            then: only(What::Leave {
+                name: sections[dice.up_to(sections.len())].clone(),
+            }),
+            els: None,
+        },
+        10 if at < stmts.len() => {
+            stmts.remove(at);
+            return;
+        }
+        // The rest of the list goes into a block.
+        kind => {
+            let body: Vec<Stmt> = stmts.drain(at..).collect();
+            match kind {
+                11 => What::While { test: test(), body },
+                12 => What::Section {
+                    name: format!("part_{}", sections.len()),
+                    body,
+                },
+                13 => What::Switch {
+                    var: 0x8020,
+                    cases: vec![
+                        Case {
+                            values: vec![1, 2],
+                            body,
+                        },
+                        Case {
+                            values: vec![3],
+                            body: only(op(0, vec![])),
+                        },
+                    ],
+                    default: None,
+                },
+                _ => What::If {
+                    test: test(),
+                    then: body,
+                    els: Some(only(op(0, vec![]))),
+                },
+            }
+        }
+    };
+    stmts.insert(at.min(stmts.len()), new.into());
+}
+
+/// Scripts the compiler never made: what the editor writes, it reads.
+#[test]
+fn edited_scripts_read_back() {
+    let Some(files) = files() else { return };
+    let names = Names::default();
+    let mut dice = Dice(20);
+    let mut wrong = Vec::new();
+    let mut tried = 0;
+    for (i, b) in &files {
+        let mut tree: Tree = scripttree::read(b).unwrap();
+        let parts: Vec<String> = tree
+            .parts
+            .iter()
+            .filter_map(|p| match p {
+                Part::Code { name, .. } => Some(name.clone()),
+                _ => None,
+            })
+            .collect();
+        if parts.is_empty() {
+            continue;
+        }
+        // Each edit stays, so the scripts get stranger.
+        for step in 0..12 {
+            let pick = dice.up_to(parts.len());
+            let body = tree.parts.iter_mut().filter_map(|p| match p {
+                Part::Code { body, .. } => Some(body),
+                _ => None,
+            });
+            let body = body.into_iter().nth(pick).unwrap();
+            let mut n = dice.up_to(lists(body));
+            edit(body, &mut n, false, &mut Vec::new(), &parts, &mut dice);
+            tried += 1;
+            let text = scripttext::print(&tree, &names);
+            match scripttext::parse(&text.text, &names) {
+                Ok((t, lines)) if t == tree && lines == text.lines => {}
+                Ok(_) => wrong.push(format!("file {i}, edit {step}: another text")),
+                Err(e) => wrong.push(format!("file {i}, edit {step}: {e:?}")),
+            }
+            let bytes = match scripttree::write(&tree) {
+                Ok(b) => b,
+                Err(e) => {
+                    wrong.push(format!("file {i}, edit {step}: {e}"));
+                    break;
+                }
+            };
+            let again = scripttree::read(&bytes).and_then(|t| scripttree::write(&t));
+            match again {
+                Ok(b) if b == bytes => {}
+                Ok(b) => {
+                    let at = b.iter().zip(&bytes).position(|(x, y)| x != y);
+                    if let Some(dir) = std::env::var_os("KENON_SCRIPT_TEXT") {
+                        let dir = std::path::PathBuf::from(dir);
+                        std::fs::write(dir.join(format!("bad{i}.txt")), &text.text).unwrap();
+                        let read = scripttree::read(&bytes).unwrap();
+                        let read = scripttext::print(&read, &names).text;
+                        std::fs::write(dir.join(format!("bad{i}.read.txt")), read).unwrap();
+                    }
+                    wrong.push(format!(
+                        "file {i}, edit {step}: other bytes at {at:x?}, {} for {}",
+                        b.len(),
+                        bytes.len()
+                    ));
+                }
+                Err(e) => wrong.push(format!("file {i}, edit {step}: not read: {e}")),
+            }
+        }
+    }
+    println!("{tried} edits, {} wrong", wrong.len());
+    wrong.truncate(25);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Every node of a view, with the ones inside.
+fn all_nodes<'a>(nodes: &'a [Node], out: &mut Vec<&'a Node>) {
+    for n in nodes {
+        out.push(n);
+        for b in &n.blocks {
+            all_nodes(&b.nodes, out);
+        }
+    }
+}
+
+/// With the game's own names, and through the block view: a block given its
+/// own values, or taken out and put back from its own text, changes nothing.
+#[test]
+fn blocks_and_text_agree() {
+    let Some(path) = std::env::var_os("KENON_ROM") else {
+        return;
+    };
+    let bridge = Bridge::new(Rom::open(path.as_ref()).unwrap());
+    let names = scriptfiles::names(&bridge).unwrap();
+    let mut dice = Dice(11);
+    let (mut wrong, mut edits, mut blocks) = (Vec::new(), 0, 0);
+    let list = scriptfiles::list(&bridge).unwrap();
+    for about in &list {
+        let file = about.file;
+        let opened = scriptfiles::open(&bridge, file).unwrap();
+        let text = &opened.text;
+        let bytes = bridge
+            .member(Member {
+                arc: ARCHIVE,
+                index: file.into(),
+            })
+            .unwrap();
+        let (tree, _) = scripttext::parse(text, &names).unwrap();
+        if scripttree::write(&tree).unwrap() != *bytes {
+            wrong.push(format!("file {file}: other bytes with names"));
+        }
+        let checked = scriptfiles::check(&bridge, about.bank, text).unwrap();
+        if let Some(e) = checked.error {
+            wrong.push(format!("file {file}, line {}: {}", e.line, e.message));
+            continue;
+        }
+        assert_eq!(checked.size, bytes.len());
+        let mut nodes = Vec::new();
+        all_nodes(&checked.parts, &mut nodes);
+        blocks += nodes.len();
+        let lines: Vec<_> = text.lines().collect();
+        for _ in 0..8 {
+            let Some(n) = nodes.get(dice.up_to(nodes.len().max(1))) else {
+                break;
+            };
+            let mut tries = vec![];
+            for (field, f) in n.fields.iter().enumerate() {
+                tries.push(Edit::Field {
+                    path: n.path.clone(),
+                    field,
+                    text: f.text.clone(),
+                });
+            }
+            let named = !matches!(n.kind, "unused" | "blank");
+            if named && !n.head.is_empty() {
+                tries.push(Edit::Head {
+                    path: n.path.clone(),
+                    text: n.head.clone(),
+                });
+            }
+            for e in &tries {
+                edits += 1;
+                match scriptview::edit(text, &names, e) {
+                    Ok(done) if done.text == *text => {}
+                    Ok(_) => wrong.push(format!("file {file}: {e:?} changes the text")),
+                    Err(why) => wrong.push(format!("file {file}: {e:?}: {}", why.message)),
+                }
+            }
+            if n.path.len() == 1 {
+                continue;
+            }
+            edits += 1;
+            let own = lines[n.lines[0] as usize - 1..n.lines[1] as usize].join("\n");
+            // The if of an else if starts inside its line.
+            let own = own.trim_start().trim_start_matches("} else ").to_string();
+            let remove = Edit::Remove {
+                paths: vec![n.path.clone()],
+            };
+            let insert = Edit::Insert {
+                path: n.path.clone(),
+                text: own,
+            };
+            // Taking out a goto or leave can leave a part or section unused.
+            let Ok(out) = scriptview::edit(text, &names, &remove) else {
+                continue;
+            };
+            match scriptview::edit(&out.text, &names, &insert) {
+                Ok(done) if done.text == *text => {}
+                Ok(_) => wrong.push(format!("file {file}: {:?} comes back changed", n.path)),
+                // Without the statement the text has another problem.
+                Err(e) if e.line > 0 => {}
+                Err(e) => wrong.push(format!("file {file}: {:?}: {}", n.path, e.message)),
+            }
+        }
+    }
+    println!("{} files, {blocks} blocks, {edits} edits", list.len());
+    let listed: std::collections::BTreeSet<usize> = list.iter().map(|f| f.file.into()).collect();
+    let all: Vec<usize> = files().unwrap().into_iter().map(|f| f.0).collect();
+    assert_eq!(list.len(), listed.len(), "a file is listed twice");
+    assert!(
+        all.iter().all(|f| listed.contains(f)),
+        "a file is not listed"
+    );
+    let first: Vec<_> = wrong.iter().take(20).cloned().collect();
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        first.join("\n")
+    );
+}
+
+/// Saving keeps comments and names, and a script put back as the game has it
+/// is no change.
+#[test]
+fn saved_scripts_open_again() {
+    let Some(path) = std::env::var_os("KENON_ROM") else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::create(&dir.path().join("mod"), "Mod", None).unwrap();
+    let rom = Rom::open(path.as_ref()).unwrap();
+    let bridge = Bridge::new(rom).with_project(Some(project.into()));
+    let file = scriptfiles::list(&bridge).unwrap()[0].file;
+    let before = scriptfiles::open(&bridge, file).unwrap();
+    assert!(!before.about.changed);
+
+    let text = before
+        .text
+        .replacen("{\n", "{\n    // Mine\n    Wait(30)\n", 1);
+    scriptfiles::save(&bridge, file, &text).unwrap();
+    let after = scriptfiles::open(&bridge, file).unwrap();
+    assert!(after.about.changed && !after.foreign);
+    assert_eq!(after.text, text);
+
+    scriptfiles::save(&bridge, file, &before.text).unwrap();
+    let back = scriptfiles::open(&bridge, file).unwrap();
+    assert!(!back.about.changed);
+    assert_eq!(back.text, before.text);
+    assert!(bridge.project().unwrap().changes().is_empty());
 }

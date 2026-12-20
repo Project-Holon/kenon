@@ -46,6 +46,8 @@ struct Table {
     /// By command number.
     all: Vec<Option<Help>>,
     names: BTreeMap<String, u16>,
+    /// The shared scripts that `RunScript` calls, by number.
+    shared: BTreeMap<u16, Help>,
 }
 
 fn table() -> &'static Table {
@@ -111,7 +113,13 @@ fn table() -> &'static Table {
             .flatten()
             .map(|h| (h.name.clone(), h.op))
             .collect();
-        Table { all, names }
+        let shared = include_str!("script_help.txt").lines();
+        let shared = shared.filter_map(shared_script).map(|h| (h.op, h));
+        Table {
+            all,
+            names,
+            shared: shared.collect(),
+        }
     })
 }
 
@@ -122,30 +130,47 @@ fn by_hand(line: &str) -> Option<Help> {
     let op = cells.next()?.parse().ok()?;
     let kinds = &fieldscript::command(op)?.args;
     let (name, group, args) = (cells.next()?, cells.next()?, cells.next()?);
-    let args: Vec<_> = args
-        .split_whitespace()
-        .zip(kinds)
-        .map(|(arg, (_, kind))| {
-            let (arg, usual) = arg
-                .split_once('=')
-                .map_or((arg, None), |(a, u)| (a, u.parse().ok()));
-            let (label, meaning) = arg
-                .split_once(':')
-                .map_or((arg, None), |(l, m)| (l, Some(m.to_string())));
-            ArgHelp {
-                label: label.to_string(),
-                kind: *kind,
-                meaning,
-                usual,
-            }
-        })
-        .collect();
+    let kinds = kinds.iter().map(|(_, kind)| *kind);
+    let args = args.split_whitespace().zip(kinds);
+    let args = args.map(|(arg, kind)| arg_help(arg, kind)).collect();
     Some(Help {
         op,
         name: name.to_string(),
         group: group.to_string(),
         help: cells.next().unwrap_or_default().to_string(),
         args,
+    })
+}
+
+/// `label:meaning=usual`.
+fn arg_help(arg: &str, kind: Kind) -> ArgHelp {
+    let (arg, usual) = arg
+        .split_once('=')
+        .map_or((arg, None), |(a, u)| (a, u.parse().ok()));
+    let (label, meaning) = arg
+        .split_once(':')
+        .map_or((arg, None), |(l, m)| (l, Some(m.to_string())));
+    ArgHelp {
+        label: label.to_string(),
+        kind,
+        meaning,
+        usual,
+    }
+}
+
+/// A line of `script_help.txt` about a shared script.
+fn shared_script(line: &str) -> Option<Help> {
+    let mut cells = line.strip_prefix("run ")?.split('|').map(str::trim);
+    Some(Help {
+        op: cells.next()?.parse().ok()?,
+        name: "RunScript".into(),
+        group: "Shared scripts".into(),
+        help: cells.next()?.to_string(),
+        args: cells
+            .next()?
+            .split_whitespace()
+            .map(|a| arg_help(a, Kind::Value))
+            .collect(),
     })
 }
 
@@ -215,6 +240,15 @@ pub fn help(op: u16) -> Option<&'static Help> {
     table().all.get(usize::from(op))?.as_ref()
 }
 
+/// What is known of a shared script.
+pub fn shared(script: u16) -> Option<&'static Help> {
+    table().shared.get(&script)
+}
+
+pub fn all_shared() -> impl Iterator<Item = &'static Help> {
+    table().shared.values()
+}
+
 pub fn by_name(name: &str) -> Option<&'static Help> {
     help(*table().names.get(name)?)
 }
@@ -257,6 +291,10 @@ mod tests {
     fn the_help_file_reads() {
         for line in include_str!("script_help.txt").lines() {
             if line.trim().is_empty() || line.starts_with('#') {
+                continue;
+            }
+            if line.starts_with("run ") {
+                assert!(shared_script(line).is_some(), "{line}");
                 continue;
             }
             let h = by_hand(line).unwrap_or_else(|| panic!("{line}"));

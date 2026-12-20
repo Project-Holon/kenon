@@ -91,7 +91,7 @@ impl Project {
             .flatten()
             .find(|e| {
                 let name = e.file_name().to_string_lossy().into_owned();
-                name.starts_with(&prefix) && !is_line_file(&name)
+                name.starts_with(&prefix) && !is_side_file(&name)
             })
             .and_then(|e| fs::read(e.path()).ok())
     }
@@ -116,7 +116,7 @@ impl Project {
             .filter(|e| e.path().is_file())
             .filter_map(|e| {
                 let name = e.file_name().to_string_lossy().into_owned();
-                if is_line_file(&name) {
+                if is_side_file(&name) {
                     return None;
                 }
                 name.split('.').next()?.parse::<usize>().ok()
@@ -306,6 +306,38 @@ impl Project {
         remove_siblings(&dir, index, false)
     }
 
+    fn side_file(&self, arc: u16, index: usize, ending: &str) -> Option<PathBuf> {
+        Some(self.member_dir(arc)?.join(format!("{index}{ending}")))
+    }
+
+    /// A text kenon keeps beside a member for itself.
+    pub fn side_text(&self, arc: u16, index: usize, ending: &str) -> Option<String> {
+        fs::read_to_string(self.side_file(arc, index, ending)?).ok()
+    }
+
+    /// Writes such a text, or drops it.
+    pub fn write_side_text(
+        &self,
+        arc: u16,
+        index: usize,
+        ending: &str,
+        text: Option<&str>,
+    ) -> io::Result<()> {
+        let Some(path) = self.side_file(arc, index, ending) else {
+            return Ok(());
+        };
+        match text {
+            Some(text) => {
+                if let Some(dir) = path.parent() {
+                    fs::create_dir_all(dir)?;
+                }
+                write_atomic(&path, text.as_bytes())
+            }
+            None if path.is_file() => fs::remove_file(path),
+            None => Ok(()),
+        }
+    }
+
     /// Drops a whole-file override.
     pub fn revert_file(&self, path: &str) -> io::Result<()> {
         let p = self.root.join(path.trim_start_matches('/'));
@@ -326,7 +358,9 @@ impl Project {
     pub fn changes(&self) -> Vec<Change> {
         let mut out = Vec::new();
         walk(&self.root, &self.root, &mut out);
-        out.retain(|c| c.path != MANIFEST && c.path != KENON_FILE);
+        out.retain(|c| {
+            c.path != MANIFEST && c.path != KENON_FILE && !c.path.ends_with(SCRIPT_TEXT)
+        });
         out.sort_by(|a, b| a.path.cmp(&b.path));
         out
     }
@@ -367,10 +401,15 @@ fn msg_name(bank: usize, lang: Option<&str>) -> String {
 /// (eidos sdk/langmap.h; Japanese and Korean do not boot).
 pub const LANGUAGES: [&str; 5] = ["en", "fr", "de", "it", "es"];
 
+/// What the text of a field script is kept in, beside the script
+/// (scriptfiles.rs): `<index>.script.txt`. A name with a further dot is no
+/// member for the port.
+pub const SCRIPT_TEXT: &str = ".script.txt";
+
 /// `<bank>.msg` holds lines for a text bank; the port does not read it as a
-/// member (eidos sdk/vfs_narc.c, msg_index).
-fn is_line_file(name: &str) -> bool {
-    name.ends_with(".msg")
+/// member (eidos sdk/vfs_narc.c, msg_index). Nor the text of a script.
+fn is_side_file(name: &str) -> bool {
+    name.ends_with(".msg") || name.ends_with(SCRIPT_TEXT)
 }
 
 /// `<id> = <text>` lines: `#` starts a comment line, one space after `=` is
@@ -404,7 +443,7 @@ fn remove_siblings(dir: &Path, index: usize, keep_bare: bool) -> io::Result<()> 
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let stem = name.split('.').next().unwrap_or("");
-        if stem == bare && !(keep_bare && name == bare) && !is_line_file(&name) {
+        if stem == bare && !(keep_bare && name == bare) && !is_side_file(&name) {
             fs::remove_file(entry.path())?;
         }
     }

@@ -1130,7 +1130,6 @@ fn ranges(bridge: &Bridge) -> Vec<Range> {
     }
 }
 
-/// The zone's script file and dialogue bank, its local scripts and its
 /// The dialogue bank (a/0/0/3) a zone's scripts speak from.
 pub fn zone_text_bank(bridge: &Bridge, zone: usize) -> Option<u16> {
     let headers = bridge
@@ -1145,7 +1144,8 @@ pub fn zone_text_bank(bridge: &Bridge, zone: usize) -> Option<u16> {
     )
 }
 
-/// map scripts.
+/// The zone's script file and dialogue bank, its local scripts and its map
+/// scripts.
 pub fn zone_scripts(bridge: &Bridge, zone: usize) -> Result<ZoneScripts, Error> {
     let mut ctx = Ctx::new(bridge, zone)?;
     let count = ctx.count(ctx.script_file);
@@ -1337,6 +1337,73 @@ pub fn event_script(
     };
     let mut ctx = Ctx::new(bridge, zone)?;
     Ok(resolve_event(&mut ctx, kind, id))
+}
+
+/// A place in the game that runs a script.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScriptUse {
+    /// The script file and the script's index in it.
+    pub file: u16,
+    pub script: usize,
+    /// "npc", "pos", "bg", or the kind of a `MapScript`.
+    pub kind: String,
+    pub zone: usize,
+    /// The place in the zone's list, for an event.
+    pub index: usize,
+}
+
+/// Where each shared script range lies: file, text bank, and the first and
+/// last script id. The zones' own files are not in it.
+pub fn shared_files(bridge: &Bridge) -> Vec<(u16, u16, u16, u16)> {
+    let rows = ranges(bridge);
+    rows.iter()
+        .map(|r| (r.file, r.bank, r.first, r.last))
+        .collect()
+}
+
+/// Every event and map script of the game, with the script it runs.
+pub fn script_uses(bridge: &Bridge) -> Result<std::sync::Arc<Vec<ScriptUse>>, Error> {
+    bridge.cached("script-uses", || {
+        let zones = crate::world::zones(bridge)?.len();
+        let mut out = Vec::new();
+        for zone in 0..zones {
+            let Ok(mut ctx) = Ctx::new(bridge, zone) else {
+                continue;
+            };
+            let events = event_script_ids(bridge, zone).unwrap_or_default();
+            let mut ids: Vec<_> = events
+                .into_iter()
+                .filter_map(|(kind, index, id)| Some((kind, index, id?)))
+                .collect();
+            let map = map_scripts(&mut ctx, bridge, zone).unwrap_or_default();
+            ids.extend(map.into_iter().map(|m| (m.kind, 0, m.script_id)));
+            for (kind, index, id) in ids {
+                if let Some(loc) = ctx.locate(id) {
+                    out.push(ScriptUse {
+                        file: loc.file,
+                        script: loc.index,
+                        kind,
+                        zone,
+                        index,
+                    });
+                }
+            }
+        }
+        Ok(out)
+    })
+}
+
+/// The script file and dialogue bank of a zone.
+pub fn zone_script_file(bridge: &Bridge, zone: usize) -> Result<(u16, u16), Error> {
+    let ctx = Ctx::new(bridge, zone)?;
+    Ok((ctx.script_file, ctx.msg_bank))
+}
+
+/// Where a script id lies for a zone: file, text bank, index.
+pub fn locate(bridge: &Bridge, zone: usize, id: u16) -> Result<Option<(u16, u16, usize)>, Error> {
+    let loc = Ctx::new(bridge, zone)?.locate(id);
+    Ok(loc.map(|l| (l.file, l.bank, l.index)))
 }
 
 /// The scripts of all events of a zone (people, signs, triggers; warps

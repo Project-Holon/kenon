@@ -20,6 +20,7 @@
 //! A section has no bytes of its own. It stands for the jumps that a script
 //! wrote by hand: they all go forward, to an ending that branches share.
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
@@ -316,6 +317,8 @@ struct Lifter<'a> {
     places: BTreeMap<Label, usize>,
     /// The names of the parts, by their first item.
     names: BTreeMap<usize, String>,
+    /// Where a jump goes that fits no statement: a part must start there.
+    split: Cell<Option<usize>>,
 }
 
 impl<'a> Lifter<'a> {
@@ -405,6 +408,9 @@ impl<'a> Lifter<'a> {
             let what = match self.jump(at) {
                 Some(to) if around.is_some_and(|l| to == l.0) => What::Continue,
                 Some(to) if around.is_some_and(|l| to == l.1) => What::Break,
+                Some(to) if self.names.contains_key(&to) => What::Continues {
+                    name: self.names[&to].clone(),
+                },
                 Some(to) if to > at => {
                     out.loose += 1;
                     out.push(
@@ -420,7 +426,10 @@ impl<'a> Lifter<'a> {
                     at += 1;
                     continue;
                 }
-                Some(_) => return Err(format!("the jump at item {at} goes back")),
+                Some(to) => {
+                    self.split.set(Some(to));
+                    return Err(format!("the jump at item {at} goes back"));
+                }
                 None if op == OP_IF_JUMP => {
                     return Err(format!("the test at item {at} has a form of its own"));
                 }
@@ -595,6 +604,23 @@ impl<'a> Lifter<'a> {
 
 /// Makes the statements of a script file.
 pub fn lift(script: &Script) -> Result<Tree, String> {
+    // A part that only a `goto` reaches shows when the jump to it does not
+    // fit: then the file is read again with a part there.
+    let mut split = BTreeSet::new();
+    loop {
+        let mut more = None;
+        match lift_with(script, &split, &mut more) {
+            Err(_) if more.is_some_and(|at| split.insert(at)) => {}
+            done => return done,
+        }
+    }
+}
+
+fn lift_with(
+    script: &Script,
+    split: &BTreeSet<usize>,
+    more: &mut Option<usize>,
+) -> Result<Tree, String> {
     let mut items = Vec::new();
     let mut places = BTreeMap::new();
     let mut starts = BTreeSet::new();
@@ -613,6 +639,7 @@ pub fn lift(script: &Script) -> Result<Tree, String> {
         numbers.entry(places[e]).or_default().push(number);
     }
     starts.extend(numbers.keys());
+    starts.extend(split);
     for item in &items {
         if let Item::Command {
             op: OP_CALL | OP_IF_CALL,
@@ -626,9 +653,16 @@ pub fn lift(script: &Script) -> Result<Tree, String> {
         }
     }
     for (at, item) in items.iter().enumerate() {
-        if matches!(item, Item::Bytes(_)) {
-            starts.insert(at);
-            starts.insert(at + 1);
+        match item {
+            Item::Bytes(_) => starts.extend([at, at + 1]),
+            // Commands that only a jump goes over can follow a list.
+            Item::WarpsEnd
+            | Item::Step {
+                action: STEPS_END, ..
+            } => {
+                starts.insert(at + 1);
+            }
+            _ => {}
         }
     }
     starts.remove(&items.len());
@@ -653,6 +687,7 @@ pub fn lift(script: &Script) -> Result<Tree, String> {
         items,
         places,
         names,
+        split: Cell::new(None),
     };
 
     let mut parts = Vec::new();
@@ -665,14 +700,20 @@ pub fn lift(script: &Script) -> Result<Tree, String> {
                 let block = lifter
                     .block(at, end, None)
                     .and_then(|b| match b.leaves().first() {
-                        Some(to) => Err(format!("a jump goes to item {to}")),
+                        Some(to) => {
+                            lifter.split.set(Some(*to));
+                            Err(format!("a jump goes to item {to}"))
+                        }
                         None => Ok(b),
                     });
-                let mut block = block.map_err(|e| format!("{}: {e}", name()))?;
+                let mut block = block.map_err(|e| {
+                    *more = lifter.split.get();
+                    format!("{}: {e}", name())
+                })?;
                 let mut body = block.take();
                 name_sections(&mut body, &mut BTreeMap::new());
                 find_runs(&mut body);
-                if !lifter.command(end - 1).is_some_and(|(op, _)| stops(op)) {
+                if !ended(&body) {
                     let next = lifter.names.get(&end).ok_or("the last script has no end")?;
                     body.push(What::Continues { name: next.clone() }.into());
                 }
@@ -721,6 +762,17 @@ pub fn lift(script: &Script) -> Result<Tree, String> {
 /// Whether a command ends the script or sub, or goes somewhere else.
 fn stops(op: u16) -> bool {
     matches!(op, OP_HALT | OP_RETURN | 27 | 29 | OP_JUMP)
+}
+
+/// Whether nothing goes past the last of these statements. After a block
+/// something always can: that is where its jumps go.
+fn ended(stmts: &[Stmt]) -> bool {
+    let mut real = stmts.iter().rev().map(|s| &s.what);
+    match real.find(|w| !matches!(w, What::Comment { .. } | What::Blank)) {
+        Some(What::Command { op, .. }) => stops(*op),
+        Some(What::Continues { .. } | What::Leave { .. } | What::Break | What::Continue) => true,
+        _ => false,
+    }
 }
 
 /// Names the sections of a script `end_1`, `end_2`... in reading order.
@@ -1041,21 +1093,14 @@ pub fn lower(tree: &Tree) -> Result<Script, String> {
                     Part::Code { name, .. } => Some(Some(name)),
                     _ => Some(None),
                 });
-                let (last, rest) = match body.split_last() {
-                    Some((
-                        Stmt {
-                            what: What::Continues { name },
-                            ..
-                        },
-                        rest,
-                    )) if next.flatten() == Some(name) => (true, rest),
-                    _ => (false, &body[..]),
-                };
+                let real = |s: &Stmt| !matches!(s.what, What::Comment { .. } | What::Blank);
+                let last = body.iter().rposition(real).filter(|&i| {
+                    matches!(&body[i].what, What::Continues { name } if next.flatten() == Some(name))
+                });
+                let rest = &body[..last.unwrap_or(body.len())];
                 low.block(rest).map_err(|e| format!("{name}: {e}"))?;
                 // The end of the braces is the end of the script.
-                let ended =
-                    matches!(low.items.last(), Some(Item::Command { op, .. }) if stops(*op));
-                if !last && !ended {
+                if last.is_none() && !ended(rest) {
                     let op = if numbers.is_empty() {
                         OP_RETURN
                     } else {

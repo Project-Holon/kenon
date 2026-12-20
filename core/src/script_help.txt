@@ -197,3 +197,11 @@
 527 | GetTableValue           | Values | key table result |
 200 | StartSavingAnimation    | Screen | kind |
 467 | StartFaceUp             | Screen | kind variant option |
+
+# Shared scripts that RunScript calls: run number | what it does | arguments
+run 2001 | Wakes up at the Pokémon Center after a lost battle |
+run 2800 | Gives an item once, with a message before, after, and from then on | item:item count flag:flag before:message after:message later:message bank
+run 2801 | Gives an item without a look at the room in the Bag | item:item count
+run 2805 | Gives an item when the Bag has room | item:item count
+run 2806 | Gives an item when the Bag has room | item:item count
+run 10110 | Opens a shop | shop greeting:yesno
