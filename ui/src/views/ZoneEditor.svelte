@@ -366,6 +366,11 @@
   let spritePicker = $state(false);
   // What each event says and does, and text being edited (bank:id -> text).
   let scripts = $state<EventScript[]>([]);
+  // The names that the map's scripts have for its people and flags.
+  let peopleNames = $state.raw(new Map<number, string>());
+  let flagNames = $state.raw(new Map<number, string>());
+  let lookNames = $state.raw(new Map<number, string>());
+  const lookName = (code: number) => lookNames.get(code) ?? `Character ${code}`;
   let lines = $state<Record<string, string>>({});
   let species = $state<Entry[]>([]);
   // The selected trainer's own speech.
@@ -609,6 +614,13 @@
     try {
       const list = await invoke<EventScript[]>("event_scripts", { zone });
       if (zone === current) scripts = list;
+      const at = await invoke<[number, number, number] | null>("locate_script", { zone, id: 1 });
+      if (!at) return;
+      const names = await invoke<Record<"people" | "flags" | "looks", { number: number; name: string }[]>>("script_names", { file: at[0] });
+      if (zone !== current) return;
+      peopleNames = new Map(names.people.map((n) => [n.number, n.name]));
+      flagNames = new Map(names.flags.map((n) => [n.number, n.name]));
+      lookNames = new Map(names.looks.map((n) => [n.number, n.name]));
     } catch {
       scripts = [];
     }
@@ -1691,7 +1703,8 @@
     if (it && (isBall(ev) || isItem(ev))) return `${it.kind === "ball" ? "Item ball" : "Hidden item"}: ${itemName(it.item)}`;
     if (isItem(ev)) return "Hidden item";
     if (ev.kind === "warp" && ev.toZone !== null) return `Warp to ${zoneName(ev.toZone)}`;
-    return `${KIND_LABEL[ev.kind]} ${ev.index + 1}`;
+    const name = ev.kind === "npc" && peopleNames.get(value(ev, "objId"));
+    return name || `${KIND_LABEL[ev.kind]} ${ev.index + 1}`;
   }
   // A person's picture: the frame facing the way they look.
   function sprite(ev: MapEvent): string | null {
@@ -2194,7 +2207,7 @@
             <span>Looks like</span>
             <button class="look" disabled={readOnly} onclick={() => (spritePicker = !spritePicker)}>
               {#if sprite(ev)}<img class:mirror={mirrored(ev)} src={sprite(ev)} alt="" onerror={spriteFailed} />{/if}
-              <span>Character {value(ev, "objCode")}{isVariableCharacter(value(ev, "objCode")) ? " (set by the game)" : ""}</span>
+              <span>{lookName(value(ev, "objCode"))}{isVariableCharacter(value(ev, "objCode")) ? " (set by the game)" : ""}</span>
             </button>
           </div>
           {#if spritePicker && !readOnly}
@@ -2204,12 +2217,12 @@
                   <button
                     class="sprite-pick"
                     class:on={code === value(ev, "objCode")}
-                    title="Character {code}"
+                    title={lookName(code)}
                     onclick={() => {
                       spritePicker = false;
                       save(ev, { objCode: code }, false);
                     }}
-                  ><img src={spriteOf(code)} alt="Character {code}" loading="lazy" onerror={spriteFailed} /></button>
+                  ><img src={spriteOf(code)} alt={lookName(code)} loading="lazy" onerror={spriteFailed} /></button>
                 {/if}
               {/each}
             </div>
@@ -2481,7 +2494,7 @@
                   {:else if v.key === "eventFlag"}
                     <span class="muted">{valueLabel(ev, v)}</span>
                     <input type="number" min={v.min} max={v.max} value={cur} readonly={ro} oninput={(e) => (edits[v.key] = Number((e.currentTarget as HTMLInputElement).value))} />
-                    <span class="muted small">{flagNote(cur, isBall(ev) ? "item" : "npc")}</span>
+                    <span class="muted small">{flagNames.has(cur) ? `${flagNames.get(cur)}. ` : ""}{flagNote(cur, isBall(ev) ? "item" : "npc")}</span>
                   {:else}
                     <!-- A script id: the kind of script, and its item when it gives one. -->
                     <span class="muted">{valueLabel(ev, v)}</span>

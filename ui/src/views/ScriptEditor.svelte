@@ -95,8 +95,11 @@
       if (ready) doc.check().catch((e) => (error = String(e)));
     });
   });
+  // The game keeps the whole file in memory while a script runs. 47 KB works
+  // in eidos, 62 KB does not. The game's own largest file has 33 KB.
+  const MOST_BYTES = 46000;
   const markers = $derived.by((): Marker[] =>
-    doc.error ? [{ line: Math.max(1, doc.error.line), start: 1, end: 200, severity: "error", message: doc.error.message }] : [],
+    doc.error ? [{ line: Math.max(1, doc.error.line), start: 1, end: 200, severity: "error", message: doc.error.message }] : doc.missing.map((m) => ({ ...m, start: 1, end: 200, severity: "warning" })),
   );
 
   let code = $state<CodeEditor | null>(null);
@@ -284,7 +287,8 @@
     {#if onBack}<button onclick={onBack}>Back</button>{/if}
     <div class="what">
       <strong>{title || `Script file ${file}`}</strong>
-      <span class="muted">{doc.size} bytes</span>
+      {#if doc.size > MOST_BYTES}<span class="bad">{doc.size} bytes. Above {MOST_BYTES} the game can run out of memory.</span>
+      {:else}<span class="muted">{doc.size} bytes</span>{/if}
     </div>
     <div class="views" role="group" aria-label="View">
       {#each [["blocks", "Blocks"], ["both", "Both"], ["text", "Text"]] as [id, name]}

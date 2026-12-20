@@ -2443,3 +2443,7 @@ sub | 757f75f013c47816 | talk_to_dream_pokemon
 sub | d8d4e129000ee186 | move_to_forest_clearing
 sub | a104ea1482f5828c | pokemon_leaves
 sub | cec20f27d7251c6f | show_pokemon
+
+# The map for a script set with RunOnArrival, where the player walks there
+# and no warp says it.
+arrival | 778:1 | 396

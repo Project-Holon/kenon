@@ -232,10 +232,13 @@ struct Viewer<'a> {
     names: &'a Names,
     look: &'a Lookup<'a>,
     lines: std::iter::Copied<std::slice::Iter<'a, Span>>,
+    /// For each `RunOnArrival` to come.
+    arrivals: std::vec::IntoIter<(Option<u32>, Option<u32>)>,
 }
 
 /// Every part of a text, with what is inside.
 pub fn view<'a>(
+    file: u16,
     tree: &Tree,
     lines: &'a [Span],
     names: &'a Names,
@@ -246,6 +249,7 @@ pub fn view<'a>(
         names,
         look,
         lines: lines.iter().copied(),
+        arrivals: scriptnames::arrivals_in(file, tree).into_iter(),
     };
     let parts = tree.parts.iter().enumerate();
     parts.map(|(i, p)| v.part(vec![i], p)).collect()
@@ -361,18 +365,8 @@ impl Viewer<'_> {
     }
 
     fn stmts(&mut self, path: &[usize], stmts: &[Stmt]) -> Vec<Node> {
-        let mut nodes = Vec::with_capacity(stmts.len());
-        for (i, s) in stmts.iter().enumerate() {
-            let mut node = self.stmt(under(path, i), s);
-            // Which map's script this is depends on the warp after it.
-            for f in node.fields.iter_mut().filter(|f| f.meaning == "arrival") {
-                f.shown = f
-                    .number
-                    .and_then(|n| (self.look)("arrival", n, scriptnames::warp_after(stmts, i)));
-            }
-            nodes.push(node);
-        }
-        nodes
+        let each = stmts.iter().enumerate();
+        each.map(|(i, s)| self.stmt(under(path, i), s)).collect()
     }
 
     fn stmt(&mut self, path: Vec<usize>, stmt: &Stmt) -> Node {
@@ -529,7 +523,7 @@ impl Viewer<'_> {
             .collect();
     }
 
-    fn field(&self, value: &Value, arg: &ArgHelp, bank: Option<&Value>) -> Field {
+    fn field(&mut self, value: &Value, arg: &ArgHelp, bank: Option<&Value>) -> Field {
         let meaning = arg.meaning.clone().unwrap_or_default();
         let mut f = Field {
             label: arg.label.clone(),
@@ -559,6 +553,10 @@ impl Viewer<'_> {
                 }
                 if f.meaning != "message" || f.bank.is_some() {
                     f.shown = (self.look)(&f.meaning, *n, f.bank);
+                }
+                if f.meaning == "arrival" {
+                    let zone = self.arrivals.next().and_then(|a| a.1);
+                    f.shown = f.number.and_then(|n| (self.look)("arrival", n, zone));
                 }
                 if let Some((_, words)) = f.options.iter().find(|(v, _)| v == n) {
                     f.shown = Some(words.clone());
@@ -1141,7 +1139,7 @@ moves walk {
         let look = |meaning: &str, n: u32, bank: Option<u32>| {
             (meaning == "message").then(|| format!("{n} of {bank:?}"))
         };
-        view(&tree, &lines, &names, &look)
+        view(0, &tree, &lines, &names, &look)
     }
 
     fn after(e: Edit) -> String {

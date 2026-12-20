@@ -252,7 +252,7 @@ pub fn check(bridge: &Bridge, file: u16, text: &str) -> Result<Checked, Error> {
             _ => None,
         }
     };
-    let parts = scriptview::view(&tree, &lines, &names, &look);
+    let parts = scriptview::view(file, &tree, &lines, &names, &look);
     Ok(Checked {
         parts,
         error: None,

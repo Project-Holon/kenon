@@ -230,6 +230,8 @@ export function registerScript(monaco: typeof M) {
         return { suggestions: quotedNames(meaning).map((n) => ({ ...item(n.name, K.Constant, "", `${n.name}"`, n.help), range })) };
       }
 
+      // A number is complete as it is, unless the argument has a list for it.
+      if (/^\d/.test(word.word) && !callAt(before)?.arg?.choices?.length) return { suggestions: [] };
       const part = partOf(model, position.lineNumber);
       if (part === "moves") {
         if (!/^\s*\w*$/.test(before)) return { suggestions: [] };
@@ -263,6 +265,7 @@ export function registerScript(monaco: typeof M) {
         // What the argument is for comes first, variables after it.
         const out: M.languages.CompletionItem[] = variables().map((v) => ({ ...v, sortText: `~${v.label}` }));
         out.unshift(...(arg?.choices ?? []).map(([n, words]) => ({ ...item(`${n}`, K.EnumMember, words), filterText: `${n} ${words}`, sortText: `${n}`.padStart(5, "0") })));
+        if (/^\d/.test(word.word)) return { suggestions: out.slice(0, arg?.choices?.length) };
         if (arg?.meaning === "direction") out.unshift(...["up", "down", "left", "right"].map((n) => item(n, K.Constant)));
         if (arg?.meaning === "yesno") out.unshift(item("yes", K.Constant), item("no", K.Constant));
         if (arg?.meaning === "character") out.unshift(item("player", K.Constant), item("speaker", K.Constant));
@@ -270,7 +273,7 @@ export function registerScript(monaco: typeof M) {
         if (arg?.kind === "data") out.unshift(...names(["moves", "warps"]).map((n) => item(n, K.Function)));
         if (arg?.kind === "code") out.unshift(...names(["script", "sub"]).map((n) => item(n, K.Function)));
         out.unshift(...quotedNames(arg?.meaning).map((n) => item(n.name, K.Constant, "", `"${n.name}"`, n.help)));
-        return { suggestions: out };
+        return { incomplete: true, suggestions: out };
       }
 
       const gives = /=\s*\w*$/.test(before) && !/[<>=!]=\s*\w*$/.test(before);
@@ -284,7 +287,7 @@ export function registerScript(monaco: typeof M) {
             const args = placed(c).map((a) => `\${${n++}:${a.label}}`);
             return { ...item(c.name, K.Function, c.group, `${to}${c.name}(${args.join(", ")})`, `\`${signature(c)}\`\n\n${c.help}`), insertTextRules: asSnippet };
           });
-        if (gives) return { suggestions: [...variables(), ...commands] };
+        if (gives) return { incomplete: true, suggestions: [...variables(), ...commands] };
         const shared = script.catalogue.shared.map((h) => {
           const args = h.args.map((a, i) => (a.meaning === "bank" ? "ownText" : `\${${i + 1}:${a.label}}`));
           const name = script.named?.scripts.find((s) => s.number === h.op)?.name;
@@ -303,7 +306,7 @@ export function registerScript(monaco: typeof M) {
           item("call", K.Keyword, "runs a sub and comes back", "call ${1:name}"),
           ...["break", "continue", "end", "return"].map((k) => item(k, K.Keyword)),
         ].map((s) => ({ ...s, insertTextRules: asSnippet }));
-        return { suggestions: [...flow, ...commands, ...shared, ...variables()] };
+        return { incomplete: true, suggestions: [...flow, ...commands, ...shared, ...variables()] };
       }
       return {
         suggestions: [...variables(), item("flag", K.Keyword, "true when the flag is on"), ...["not", "and", "or"].map((k) => item(k, K.Keyword))],

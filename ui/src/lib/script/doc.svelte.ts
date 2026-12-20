@@ -2,6 +2,7 @@
 // script: a block's change goes to core (scriptview.rs) as an edit of the
 // text, and the text editor takes the result, so both views have one undo
 // history (docs/script-editor.md).
+import { tick } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import { invoke } from "@tauri-apps/api/core";
 import { once } from "morphe/cache.svelte";
@@ -356,6 +357,9 @@ export class ScriptDoc {
       await this.check();
       const at = select === undefined ? done.select : select;
       if (at) this.select(at);
+      // The pressed button can be gone: the keys go on to the blocks.
+      await tick();
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>(".blocks")?.focus({ preventScroll: true });
       return true;
     } catch (e) {
       this.note = String(e);
@@ -475,6 +479,21 @@ export class ScriptDoc {
   shown(f: Field): string | undefined {
     if (f.meaning === "message" && f.number !== undefined && this.isOwn(f)) return this.message(f.number);
     return f.shown;
+  }
+  /// Whether a message that is not there yet can be written: not for a
+  /// number far past the last one.
+  canWrite(n: number) {
+    return n < (this.opened?.messages.length ?? 0) + 100;
+  }
+  /// The statements that show a message that is not there.
+  get missing(): { line: number; message: string }[] {
+    const out: { line: number; message: string }[] = [];
+    this.each((node) => {
+      for (const f of node.fields ?? [])
+        if (f.meaning === "message" && f.number !== undefined && !f.usual && this.shown(f) === undefined)
+          out.push({ line: node.lines[0], message: `There is no message ${f.number}.` });
+    });
+    return out;
   }
   setMessage(n: number, text: string) {
     const given = fromEditText(text);

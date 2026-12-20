@@ -10,6 +10,8 @@ The design of the editor for the game's field scripts: what NPCs, signs, trigger
 | Statements, from and to instructions | `core/src/scripttree.rs` |
 | Text | `core/src/scripttext.rs` |
 | Blocks and their edits | `core/src/scriptview.rs` |
+| Names of flags, variables, people, subs and scripts | `core/src/scriptnames.rs`, `script_names.txt`, `map_names.txt` |
+| What a number means where it is compared | `core/src/scriptflow.rs` |
 | Files, saving, a copy for one event | `core/src/scriptfiles.rs` |
 | The page | `ui/src/views/ScriptEditor.svelte`, `ui/src/lib/script/` |
 
@@ -94,6 +96,40 @@ each argument means (item, species, move, trainer, flag, message, character, sou
 text editor's completion and help, the block pickers and the checks all read these two files. A command with no entry
 there still shows, saves and runs, under its aletheia name with plain numbers.
 
+Two more kinds of lines say what plain numbers mean. They are shown beside the number and offered in lists. The text
+keeps the number.
+
+| Line | Meaning |
+|---|---|
+| `gives AskYesNo \| 0 Yes \| 1 No` | What the results of a command stand for |
+| `choice PlayScene scene \| 3 Ferris wheel \| ...` | What the numbers of an argument stand for |
+
+A command named Is, Has, Can, Won, Knows, Needs or Was gives 0 for no and 1 for yes without a line.
+
+## Names
+
+Everything a script points at has a name, in both views and in the map editor.
+
+| What | Name from |
+|---|---|
+| Flags, saved variables, shared scripts, sounds, subs | `script_names.txt`, written by hand from what the game's scripts do with them |
+| Flags of item balls, hidden items and trainers | The item or the trainer |
+| People | Their look: `Pilot`, `Cheren`. Two with one look get their number: `Policeman (7)` |
+| Movement lists | Their steps: `walk_down_2_left` |
+| Maps | `map_names.txt` where the game gives several maps one name, so each has its own |
+| Scripts in the list | Who runs them: a person, a sign, a trigger, the map when it is entered, or `Arriving from Liberty Garden` |
+| Numbers of a saved variable | Its line in `script_names.txt`: `0 not visited, 1 to 4 Team Plasma is there` |
+
+A script that another map starts (`RunOnArrival`) is found through the warp that comes after it. In one place the
+player walks to the next map and no warp says so: that map is written by hand (an `arrival` line).
+
+A modder's own names for flags, variables and people are in `a/0/5/7/names.script.txt` of the mod. Renaming one changes
+the name in every script of the mod. The names are not in the game file.
+
+`scriptflow.rs` follows each variable from the command that set it to the place that compares it, through branches,
+loops and subs. So `if result == 1` after `HasItem` shows `Yes`. When two ways lead there with different commands, the
+number stays a number.
+
 ## Text
 
 ```text
@@ -123,12 +159,12 @@ moves walk {
 
 | Form | Meaning |
 |---|---|
-| `script 3 Name {`, `script 2, 3 {` | What an event runs, by number. One script can have several numbers |
+| `script 3 Name {`, `script 2, 3 {`, `script 1 to 615 {` | What an event runs, by number. One script can have several numbers |
 | `sub`, `moves`, `warps`, `unused` | Statements that others call, a movement list, a warp list, bytes no script reaches |
 | `if`, `else if`, `else`, `while`, `switch` with `case 1, 2` and `default` | `and` binds before `or` |
 | `section name {` with `leave name` | Statements that can be left early |
 | `goto name`, `call name`, `break`, `continue`, `end`, `return` | |
-| `flag 12`, `not flag temp0` | Whether a flag is on. The number can be a variable |
+| `flag "Got the Pokédex"`, `flag 12`, `not flag temp0` | Whether a flag is on. The number can be a variable |
 | `temp0 = 5`, `temp0 = temp1`, `temp0 = Value(arg1)`, `+= -= *= /= %= &= |=` | Commands 40, 41 and 42, and the sums |
 | `result = HasItem("Potion")` | A command that gives one result |
 | `Say(4)`, `Say(4, window: 2)` | An argument with its usual value is left out, others are named |
@@ -136,8 +172,13 @@ moves walk {
 
 Variables: `result`, `speaker` (the character spoken to), `arg0` to `arg15`, `temp0` to `temp63` (they last as long as
 the script), `save_4091` (kept in the save, the number in hex). Words for numbers: `up down left right`, `yes no`,
-`player`. Items, Pokémon and moves can be written by name in quotes when only one has that name. A number is always
-accepted too.
+`player`. Flags, people, sounds, maps, shared scripts, items, Pokémon and moves are written by name in quotes when only
+one has that name. A number is always accepted too.
+
+## Size
+
+The game loads the map's whole script file into memory when the map opens. The game's largest file has 33 KB. In eidos
+a file of 47 KB works and one of 62 KB stops the game when the map opens. The editor warns above 46,000 bytes.
 
 ## Checks
 
@@ -149,7 +190,9 @@ accepted too.
    targets. The first check does not find a distance that was taken for a plain number. This one does.
 3. **Edits.** Random changes of the statements, written and read again, give the same statements.
 4. **Both views.** A block given its own values, or taken out and put back from its own text, changes nothing.
-5. **Copies.** A script copied into a map's own file shows the same messages, and the first one stays as it was.
+5. **Names.** Every flag, variable, sound and map in a script has a name, and every number that picks from a list has
+   its words.
+6. **Copies.** A script copied into a map's own file shows the same messages, and the first one stays as it was.
 
 A script that does not pass is a missing form, and the form is added.
 

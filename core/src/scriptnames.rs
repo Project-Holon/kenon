@@ -50,7 +50,8 @@ struct Table {
 }
 
 /// The meanings a line of the table can have, with the number it names.
-const MEANINGS: [&str; 8] = [
+const MEANINGS: [&str; 9] = [
+    "arrival",
     "flag",
     "variable",
     "script",
@@ -752,52 +753,70 @@ pub struct NameUse {
 
 type Uses = HashMap<(&'static str, u32), Vec<NameUse>>;
 
-/// Every use of a flag or saved variable in the scripts and events.
-/// The map that the first warp after a statement goes to.
-pub(crate) fn warp_after(stmts: &[Stmt], at: usize) -> Option<u32> {
-    stmts.iter().skip(at + 1).find_map(|s| {
-        let What::Command { op, args } = &s.what else {
-            return None;
-        };
-        let help = scripthelp::help(*op).filter(|h| h.name.starts_with("Warp"))?;
-        let zone = |a: &scripthelp::ArgHelp| a.meaning.as_deref() == Some("zone");
-        match args.get(help.args.iter().position(zone)?) {
-            Some(Value::Num(n)) if !scripttext::is_variable(*n) => Some(*n),
-            _ => None,
+/// The map that each `RunOnArrival` of a file is for, in the order of the
+/// text: where the next warp goes, through the branches it is in.
+pub(crate) fn arrivals_in(file: u16, tree: &Tree) -> Vec<(Option<u32>, Option<u32>)> {
+    type Found = Vec<(Option<u32>, Option<u32>)>;
+    /// `open` are the ones that still look for their warp.
+    fn walk(body: &[Stmt], open: &mut Vec<usize>, out: &mut Found) {
+        for s in body {
+            if let What::Command { op, args } = &s.what {
+                let Some(help) = scripthelp::help(*op) else {
+                    continue;
+                };
+                let number = |meaning: &str| {
+                    let is = |a: &scripthelp::ArgHelp| a.meaning.as_deref() == Some(meaning);
+                    match args.get(help.args.iter().position(is)?) {
+                        Some(Value::Num(n)) if !scripttext::is_variable(*n) => Some(*n),
+                        _ => None,
+                    }
+                };
+                if help.name == "RunOnArrival" {
+                    open.push(out.len());
+                    out.push((number("arrival"), None));
+                } else if help.name.starts_with("Warp") {
+                    if let Some(zone) = number("zone") {
+                        open.drain(..).for_each(|i| out[i].1 = Some(zone));
+                    }
+                }
+            }
+            let before = open.clone();
+            for b in s.what.blocks() {
+                let mut inside = before.clone();
+                walk(b, &mut inside, out);
+                open.extend(inside.into_iter().filter(|i| !before.contains(i)));
+            }
+            open.retain(|&i| out[i].1.is_none());
         }
-    })
+    }
+    let mut out = Found::new();
+    for part in &tree.parts {
+        if let Part::Code { body, .. } = part {
+            walk(body, &mut Vec::new(), &mut out);
+        }
+    }
+    // The player can walk to the next map, which no command says.
+    let walked = table().lists.get(&("arrival", Some(file)));
+    for (n, zone) in &mut out {
+        let by_hand = walked.into_iter().flatten().find(|w| Some(w.0) == *n);
+        *zone = zone.or_else(|| by_hand?.1.parse().ok());
+    }
+    out
 }
 
 /// The scripts that another script picks for when the next map opens, with
 /// the map it is left from.
 pub(crate) fn arrivals(bridge: &Bridge) -> Result<Arc<Vec<ScriptUse>>, Error> {
-    fn each(body: &[Stmt], f: &mut dyn FnMut(u32, Option<u32>)) {
-        for (i, s) in body.iter().enumerate() {
-            if let What::Command { op, args } = &s.what {
-                if let (Some("RunOnArrival"), Some(Value::Num(n))) =
-                    (scripthelp::help(*op).map(|h| &*h.name), args.first())
-                {
-                    f(*n, warp_after(body, i));
-                }
-            }
-            for b in s.what.blocks() {
-                each(b, f);
-            }
-        }
-    }
     bridge.cached("script-arrivals", || {
         let mut out: Vec<ScriptUse> = Vec::new();
         for f in scriptfiles::list(bridge)? {
             let Ok(tree) = scriptfiles::tree_of(bridge, f.file) else {
                 continue;
             };
-            let mut found = Vec::new();
-            for part in &tree.parts {
-                if let Part::Code { body, .. } = part {
-                    each(body, &mut |script, zone| found.push((script, zone)));
-                }
-            }
-            for (script, zone) in found {
+            for (script, zone) in arrivals_in(f.file, &tree) {
+                let Some(script) = script else {
+                    continue;
+                };
                 // Without a warp the same map opens again.
                 let from = f.zones.first().copied();
                 let Some(to) = zone.map(|z| z as usize).or(from) else {
@@ -823,6 +842,7 @@ pub(crate) fn arrivals(bridge: &Bridge) -> Result<Arc<Vec<ScriptUse>>, Error> {
     })
 }
 
+/// Every use of a flag or saved variable in the scripts and events.
 fn all_uses(bridge: &Bridge) -> Result<Arc<Uses>, Error> {
     bridge.cached("script-name-uses", || {
         let mut uses: HashMap<(&'static str, u32), BTreeSet<NameUse>> = HashMap::new();

@@ -128,6 +128,7 @@
     e.preventDefault();
     e.stopPropagation();
     doc.select(node.path);
+    (e.target as Element).closest<HTMLElement>(".blocks")?.focus({ preventScroll: true });
     const from = { x: e.clientX, y: e.clientY };
     const move = (m: PointerEvent) => {
       if (!doc.drag && Math.hypot(m.clientX - from.x, m.clientY - from.y) < 5) return;

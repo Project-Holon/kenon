@@ -40,12 +40,13 @@
     {:else}
       <span class="open">Message <code>{f.text}</code>, set while playing</span>
     {/if}
-  {:else if text === undefined}
-    <span class="bad">The text bank has no message {f.number}.</span>
+  {:else if text === undefined && !(open && own && !doc.locked && doc.canWrite(f.number))}
+    <span class="bad">There is no message {f.number}.</span>
   {:else if open && own && !doc.locked}
     <textarea
       rows={Math.min(8, edit.split("\n").length)}
       value={edit}
+      placeholder="New message"
       aria-label="Message {f.number}"
       oninput={(e) => doc.setMessage(f.number!, e.currentTarget.value)}
       onkeydown={(e) => e.stopPropagation()}

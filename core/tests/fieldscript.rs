@@ -609,6 +609,8 @@ fn picked_numbers_have_words() {
         }
     }
     println!("{words} picked numbers, {arrivals} arrivals");
+    let walked = scriptfiles::open(&bridge, 792).unwrap().uses;
+    assert!(walked.iter().any(|u| u.kind == "arrival" && u.script == 0));
     assert!(missing.is_empty(), "{missing:#?}");
 }
 
