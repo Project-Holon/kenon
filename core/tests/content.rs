@@ -259,6 +259,62 @@ fn a_pokemon_is_added_in_every_archive_and_removed_with_renumbering() {
 }
 
 #[test]
+fn the_pokedex_size_text_follows_the_record() {
+    let Some((bridge, dir)) = bridge() else {
+        return;
+    };
+    use kenon_core::species_add::{self, size_text};
+    // The game's own text, from its records (Bulbasaur: 0.7 m, 6.9 kg).
+    assert_eq!(
+        size_text(7, 69, "en"),
+        ("2'04\"".to_string(), "15.2 lbs.".to_string())
+    );
+    assert_eq!(
+        size_text(7, 69, "es"),
+        ("0,7 m".to_string(), "6,9 kg".to_string())
+    );
+    // Pikachu (25) weighs 6.0 kg in the game; the mod makes it 12.5 kg.
+    let mut edit = tables::Edit::default();
+    edit.values.insert("weight".into(), 125);
+    tables::save(&bridge, "species", 25, &edit).unwrap();
+    let bridge = reopen(bridge, &dir);
+    // The ROM is English: the plain line in pounds, the others in kg; the
+    // height is unchanged, so its lines are the game's.
+    let weights = catalog::text_bank(&bridge, 2, 268).unwrap();
+    assert_eq!(weights[25], "27.6 lbs.");
+    let project = Project::open(&dir.path().join("m")).unwrap();
+    for lang in ["fr", "de", "it", "es"] {
+        assert_eq!(
+            project
+                .msg_lines_in(2, 268, Some(lang))
+                .get(&25)
+                .map(String::as_str),
+            Some("12,5 kg"),
+            "{lang}"
+        );
+        assert!(project.msg_lines_in(2, 245, Some(lang)).is_empty());
+    }
+    assert!(project.msg_lines_in(2, 268, Some("en")).is_empty());
+    assert!(project.msg_lines(2, 245).is_empty());
+    // An added Pokemon's line is past the game's (727 + slot - 715).
+    let id = species_add::add(&bridge, 1, "Sprouty", None).unwrap();
+    let bridge = reopen(bridge, &dir);
+    let mut edit = tables::Edit::default();
+    edit.values.insert("height".into(), 12);
+    tables::save(&bridge, "species", id, &edit).unwrap();
+    let bridge = reopen(bridge, &dir);
+    assert_eq!(catalog::text_bank(&bridge, 2, 245).unwrap()[727], "3'11\"");
+    let project = Project::open(&dir.path().join("m")).unwrap();
+    assert_eq!(
+        project
+            .msg_lines_in(2, 245, Some("de"))
+            .get(&727)
+            .map(String::as_str),
+        Some("1,2 m")
+    );
+}
+
+#[test]
 fn a_party_kind_change_converts_the_party() {
     let Some((bridge, _dir)) = bridge() else {
         return;

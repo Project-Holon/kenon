@@ -479,8 +479,9 @@ Message banks are members of `a/0/0/2` (id 2, 288 members, decoded by kenon's `m
 | place names, zone header placeNameId (10 bits) indexes this bank | 89 | 117 | [V] |
 | Pokedex flavor text (banks 235..243 are the per-version and per-language copies) | 235 | 650 | [I] |
 | species category text, for example 'Seed Pokemon' style; banks 260..267 per language | 260 | 650 | [I] |
-| height strings (245..252 per unit and language) | 244 | 727 | [I] |
-| weight strings (269..275 per unit and language) | 268 | 727 | [I] |
+| Pokedex form names; line = species, then the forms (an added slot s: 727 + s - 715) | 244 | 727 | [V] |
+| Pokedex height in the ROM's units, made from the record's `height`: `2'04"` (inches = round(dm * 10 / 2.54)) in English, `0,7 m` in French, German, Italian and Spanish; all 649 species of Black and White match | 245 | 727 | [V] |
+| Pokedex weight, from the record's `weight`: `6,9 kg` outside English (all 649 match); `15.2 lbs.` in English follows no one formula (weight / 0.45359237 is 0.1 lb high for 7 species, kenon's rule) | 268 | 727 | [V] |
 
 Notes. The species, move, item, type, trainer and place-name banks are tied to code or to the table sizes (species 652, moves 560, items 627, types 17, trainer classes 105 matching the class ids 2..102, trainers 616 matching the trainer table). Banks 100..125 are letter-grouped word lists for the phrase input (Easy Chat), not data text. Several of the banks between 235 and 275 are the same species-indexed text in other languages or units (the English and the non-English copies are all present in the data). Strings use the control codes `0xFFFE` newline, `0xF000` escape (kind, argument count, arguments) and 0xFFFF terminator, enciphered per string (`msgdata.c`, aletheia `text.py`). [V for the code-tied banks; I for the rest]
 

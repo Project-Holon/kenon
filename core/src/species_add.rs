@@ -352,6 +352,92 @@ fn dex_lines(bridge: &Bridge, slot: usize) -> Vec<String> {
         .collect()
 }
 
+/// Height (0.1 m) and weight (0.1 kg) in a stats record.
+const HEIGHT_AT: usize = 36;
+const WEIGHT_AT: usize = 38;
+const HEIGHT_BANK: usize = 245;
+const WEIGHT_BANK: usize = 268;
+
+/// The Pokedex's height and weight text in a language's units, as the game
+/// writes them: "0,7 m" and "6,9 kg" in fr, de, it and es (every species
+/// of Black and White in those languages), "2'04\"" and "15.2 lbs." in en.
+/// English heights match every species; pounds are the weight over the
+/// defined pound, which reads 0.1 lb high for 7 game species (eidos makes
+/// the lines of other languages the same way).
+pub fn size_text(height: u16, weight: u16, lang: &str) -> (String, String) {
+    if lang == "en" {
+        let inches = (f64::from(height) * 10.0 / 2.54).round() as u32;
+        let tenths = (f64::from(weight) / 0.453_592_37).round() as u32;
+        (
+            format!("{}'{:02}\"", inches / 12, inches % 12),
+            format!("{}.{} lbs.", tenths / 10, tenths % 10),
+        )
+    } else {
+        (
+            format!("{},{} m", height / 10, height % 10),
+            format!("{},{} kg", weight / 10, weight % 10),
+        )
+    }
+}
+
+/// After a stats record's height or weight changed: its Pokedex height or
+/// weight line, written again in the ROM's units, and in each other
+/// language's where they differ (a game species' line in that language
+/// is the game's, so it would keep the old value). Only slots with a line
+/// of their own (the game's species and the mod's slots; the game's form
+/// records share their species'), and only from a ROM of a language eidos
+/// runs.
+pub fn size_changed(bridge: &Bridge, slot: usize, old: &[u8], new: &[u8]) -> Result<(), Error> {
+    let crate::source::Source::Rom(rom) = bridge.source() else {
+        return Ok(());
+    };
+    let Some(lang) = crate::reference::language_of(rom) else {
+        return Ok(());
+    };
+    if slot == 0 || (slot > LAST_GAME && slot < FIRST_NEW) || new.len() < WEIGHT_AT + 2 {
+        return Ok(());
+    }
+    let Some(project) = bridge.project() else {
+        return Ok(());
+    };
+    let u16_at = |b: &[u8], at: usize| b.get(at..at + 2).map(|x| u16::from_le_bytes([x[0], x[1]]));
+    let (h, w) = (
+        u16_at(new, HEIGHT_AT).unwrap(),
+        u16_at(new, WEIGHT_AT).unwrap(),
+    );
+    let line = dex_line(slot);
+    for (k, at, bank) in [(0, HEIGHT_AT, HEIGHT_BANK), (1, WEIGHT_AT, WEIGHT_BANK)] {
+        if u16_at(old, at) == u16_at(new, at) {
+            continue;
+        }
+        let pick = |l: &str| {
+            let (height, weight) = size_text(h, w, l);
+            if k == 0 {
+                height
+            } else {
+                weight
+            }
+        };
+        let plain = pick(lang);
+        let mut lines = project.msg_lines(TEXT_ARC, bank);
+        lines.insert(line, plain.clone());
+        write_lines(project, bank, &lines)?;
+        // Every other language in its own units, where they differ.
+        for &l in &LANGUAGES {
+            let text = pick(l);
+            let mut lines = project.msg_lines_in(TEXT_ARC, bank, Some(l));
+            if text == plain {
+                lines.remove(&line);
+            } else {
+                lines.insert(line, text);
+            }
+            write_lines_in(project, bank, Some(l), &lines)?;
+        }
+    }
+    bridge.invalidate();
+    Ok(())
+}
+
 /// A slot's lines in the DEX_BANKS' files for one language.
 fn dex_lang(project: &Project, slot: usize) -> Vec<BTreeMap<&'static str, String>> {
     DEX_BANKS

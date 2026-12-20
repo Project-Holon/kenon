@@ -659,6 +659,10 @@ pub fn save(bridge: &Bridge, id: &str, index: usize, edit: &Edit) -> Result<(), 
         if id == "items" && bytes.get(8..10) != old.get(8..10) {
             crate::content::sync_battle_pockets(bridge)?;
         }
+        // The Pokedex shows height and weight as text: it follows them.
+        if id == "species" && bytes.get(36..40) != old.get(36..40) {
+            crate::species_add::size_changed(bridge, index, &old, &bytes)?;
+        }
     }
     Ok(())
 }
