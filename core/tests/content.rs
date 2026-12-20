@@ -221,6 +221,19 @@ fn a_pokemon_is_added_in_every_archive_and_removed_with_renumbering() {
     let mut evo = tables::Edit::default();
     evo.lists.insert("rows".into(), vec![vec![4, 16, 716]]);
     tables::save(&bridge, "evolutions", 1, &evo).unwrap();
+    // The modder's Spanish lines for Sprouty: its name (line = id) and its
+    // Pokedex height (line 727 + id - 715).
+    let project = Project::open(&root).unwrap();
+    let es = |bank: usize, line: usize, text: &str| {
+        let mut lines = project.msg_lines_in(2, bank, Some("es"));
+        lines.insert(line, text.to_string());
+        project
+            .write_msg_lines_in(2, bank, Some("es"), &lines)
+            .unwrap();
+    };
+    es(70, 716, "Brotito");
+    es(245, 728, "0,7 m");
+    es(245, 1, "0,8 m");
 
     species_add::remove(&bridge, 715).unwrap();
     let bridge = reopen(bridge, &dir);
@@ -233,6 +246,16 @@ fn a_pokemon_is_added_in_every_archive_and_removed_with_renumbering() {
     assert_eq!(u16_at(&e, 4), 715);
     assert!(!root.join("a/0/1/6/716").exists());
     assert_eq!(species_add::added(&bridge), vec![715]);
+    // Its Spanish lines moved with it; a game species' stayed.
+    let lines = |bank: usize| project.msg_lines_in(2, bank, Some("es"));
+    assert_eq!(
+        lines(70).into_iter().collect::<Vec<_>>(),
+        vec![(715, "Brotito".to_string())]
+    );
+    assert_eq!(
+        lines(245).into_iter().collect::<Vec<_>>(),
+        vec![(1, "0,8 m".to_string()), (727, "0,7 m".to_string())]
+    );
 }
 
 #[test]

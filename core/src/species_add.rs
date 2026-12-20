@@ -40,7 +40,7 @@ use std::collections::BTreeMap;
 use crate::bridge::{Bridge, Error, Member};
 use crate::catalog;
 use crate::content::Removed;
-use crate::project::Project;
+use crate::project::{Project, LANGUAGES};
 use crate::tables;
 
 /// The first id a new species gets.
@@ -271,6 +271,9 @@ struct Planned {
     palette: Vec<u32>,
     /// Its lines in DEX_BANKS.
     dex: Vec<String>,
+    /// Its lines in DEX_BANKS' files for one language (the modder's
+    /// translations), per bank, by language.
+    dex_lang: Vec<BTreeMap<&'static str, String>>,
 }
 
 /// What a slot holds: a species or form of the mod (every member), the
@@ -322,6 +325,7 @@ fn planned(bridge: &Bridge, project: &Project, slot: usize) -> Planned {
             .cloned()
             .unwrap_or_else(|| palette_row(icon_palette(bridge, slot))),
         dex: dex_lines(bridge, slot),
+        dex_lang: dex_lang(project, slot),
     }
 }
 
@@ -345,6 +349,27 @@ fn dex_lines(bridge: &Bridge, slot: usize) -> Vec<String> {
     DEX_BANKS
         .iter()
         .map(|&b| line(bridge, b, dex_line(slot)).unwrap_or_default())
+        .collect()
+}
+
+/// A slot's lines in the DEX_BANKS' files for one language.
+fn dex_lang(project: &Project, slot: usize) -> Vec<BTreeMap<&'static str, String>> {
+    DEX_BANKS
+        .iter()
+        .map(|&b| lang_lines(project, b, dex_line(slot)))
+        .collect()
+}
+
+/// A line of a bank's files for one language, by language.
+fn lang_lines(project: &Project, bank: usize, index: usize) -> BTreeMap<&'static str, String> {
+    LANGUAGES
+        .iter()
+        .filter_map(|&l| {
+            let s = project
+                .msg_lines_in(TEXT_ARC, bank, Some(l))
+                .remove(&index)?;
+            Some((l, s))
+        })
         .collect()
 }
 
@@ -521,6 +546,20 @@ fn apply_with(
             lines.insert(dex_line(*slot), p.dex.get(k).cloned().unwrap_or_default());
         }
         write_lines(project, bank, &lines)?;
+        // The modder's translations of them move with their slot.
+        for &lang in &LANGUAGES {
+            let mut lines: BTreeMap<usize, String> = project
+                .msg_lines_in(TEXT_ARC, bank, Some(lang))
+                .into_iter()
+                .filter(|(i, _)| *i < DEX_GAME_LINES)
+                .collect();
+            for (slot, p) in &out {
+                if let Some(s) = p.dex_lang.get(k).and_then(|m| m.get(lang)) {
+                    lines.insert(dex_line(*slot), s.clone());
+                }
+            }
+            write_lines_in(project, bank, Some(lang), &lines)?;
+        }
     }
     set_limit(project, (count > 0).then(|| FIRST_NEW + count - 1))
 }
@@ -623,6 +662,11 @@ pub fn add(
                 d[0].clear();
                 d
             },
+            dex_lang: {
+                let mut d = dex_lang(project, from);
+                d[0].clear();
+                d
+            },
         },
         Vec::new(),
     ));
@@ -689,6 +733,25 @@ pub fn add(
         let mut lines = project.msg_lines(TEXT_ARC, bank);
         lines.insert(id, text);
         write_lines(project, bank, &lines)?;
+        // The source's translations of a copied line, its name in that
+        // language made the new one.
+        if let Line::Copy = kind {
+            for (lang, source) in lang_lines(project, bank, from) {
+                let old = lang_lines(project, 70, from)
+                    .remove(lang)
+                    .unwrap_or_else(|| old_name.clone());
+                let text = if old.is_empty() {
+                    source
+                } else {
+                    source
+                        .replace(&old, &display)
+                        .replace(&old.to_uppercase(), &display.to_uppercase())
+                };
+                let mut lines = project.msg_lines_in(TEXT_ARC, bank, Some(lang));
+                lines.insert(id, text);
+                write_lines_in(project, bank, Some(lang), &lines)?;
+            }
+        }
     }
     bridge.invalidate();
     Ok(id)
@@ -747,6 +810,7 @@ pub fn add_form(
         palette: palette_row(icon_palette(bridge, from)),
         // The source's form name (empty for a species), height and weight.
         dex: dex_lines(bridge, from),
+        dex_lang: dex_lang(project, from),
     });
     let form = forms.len();
     // The source's search shape, when it differs from the species' (a form
@@ -816,6 +880,7 @@ fn game_forms(bridge: &Bridge, g: usize) -> Result<(Vec<u8>, Vec<Planned>), Erro
                 data,
                 palette: Vec::new(),
                 dex: game_form_dex(bridge, g, f),
+                dex_lang: Vec::new(),
             }
         } else {
             let slot = GAME_FORM_SLOTS + k;
@@ -827,6 +892,7 @@ fn game_forms(bridge: &Bridge, g: usize) -> Result<(Vec<u8>, Vec<Planned>), Erro
                 data,
                 palette: palette_row(icon_palette(bridge, slot)),
                 dex: game_form_dex(bridge, g, f),
+                dex_lang: Vec::new(),
             }
         };
         out.push(p);
@@ -948,6 +1014,7 @@ pub fn add_game_form(bridge: &Bridge, g: usize, from: usize) -> Result<usize, Er
             data,
             palette: palette_row(icon_palette(bridge, g)),
             dex: game_form_dex(bridge, g, new_form),
+            dex_lang: Vec::new(),
         }
     } else {
         let f = forms
@@ -959,6 +1026,7 @@ pub fn add_game_form(bridge: &Bridge, g: usize, from: usize) -> Result<usize, Er
             data: f.data.clone(),
             palette: f.palette.clone(),
             dex: game_form_dex(bridge, g, new_form),
+            dex_lang: Vec::new(),
         }
     };
     forms.push(copy);
@@ -1221,14 +1289,18 @@ pub fn remove(bridge: &Bridge, id: usize) -> Result<Removed, Error> {
     if crate::gimmicks::removed(project, "species", id).map_err(Error::Missing)? {
         report.updated.push("Battle gimmicks".into());
     }
+    // Its lines go and the later species' move down, in the plain files
+    // and the modder's translations.
     for &(bank, _) in &TEXTS {
-        let lines: BTreeMap<usize, String> = project
-            .msg_lines(TEXT_ARC, bank)
-            .into_iter()
-            .filter(|(i, _)| *i != id)
-            .map(|(i, s)| (if i > id && i <= last { i - 1 } else { i }, s))
-            .collect();
-        write_lines(project, bank, &lines)?;
+        for lang in std::iter::once(None).chain(LANGUAGES.iter().map(|&l| Some(l))) {
+            let lines: BTreeMap<usize, String> = project
+                .msg_lines_in(TEXT_ARC, bank, lang)
+                .into_iter()
+                .filter(|(i, _)| *i != id)
+                .map(|(i, s)| (if i > id && i <= last { i - 1 } else { i }, s))
+                .collect();
+            write_lines_in(project, bank, lang, &lines)?;
+        }
     }
     bridge.invalidate();
     Ok(report)
@@ -1246,8 +1318,22 @@ fn write_lines(
     bank: usize,
     lines: &BTreeMap<usize, String>,
 ) -> Result<(), Error> {
+    write_lines_in(project, bank, None, lines)
+}
+
+/// Writes a bank's line file for one language (`None`: the plain one),
+/// unless it holds those lines already.
+fn write_lines_in(
+    project: &Project,
+    bank: usize,
+    lang: Option<&str>,
+    lines: &BTreeMap<usize, String>,
+) -> Result<(), Error> {
+    if lang.is_some() && project.msg_lines_in(TEXT_ARC, bank, lang) == *lines {
+        return Ok(());
+    }
     project
-        .write_msg_lines(TEXT_ARC, bank, lines)
+        .write_msg_lines_in(TEXT_ARC, bank, lang, lines)
         .map_err(|e| Error::Missing(e.to_string()))
 }
 
