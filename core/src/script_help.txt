@@ -1,0 +1,199 @@
+# What the script editor shows for the field script commands (docs/script-editor.md).
+#
+#   number | name | group | arguments | help
+#
+# Arguments are `label`, `label:meaning`, `label=usual` or `label:meaning=usual`, in the game's order
+# (script_commands.json). An argument with its usual value is not written in the text. A command that is not here
+# shows under its name in aletheia. Read from aletheia's source of each command, and for the meaning of a number,
+# from how the game's scripts use it.
+#
+# Meanings: item, species, move, trainer, flag, badge, character, direction, zone, message (of the zone's text),
+# bank (1024 is the zone's text), sound, music, script, text (a text slot), party (a place in the party), yesno,
+# signed, fixed (4096 is 1), angle (65536 is a full turn).
+
+3   | Wait                    | Flow | frames | Waits a number of frames.
+29  | EndScript               | Flow | | Ends the script, like end.
+33  | SetPlayerAction         | Characters | action |
+18  | AndValue                | Values | variable value |
+19  | OrValue                 | Values | variable value |
+28  | RunScript               | Flow | script:script | Runs a shared script with values for arg0, arg1 and so on, and comes back.
+38  | AddValue                | Values | variable value |
+39  | SubtractValue           | Values | variable value |
+40  | SetNumber               | Values | variable number |
+41  | CopyVariable            | Values | variable from |
+42  | Value                   | Values | variable value |
+43  | MultiplyValue           | Values | variable value |
+44  | DivideValue             | Values | variable value |
+45  | RemainderValue          | Values | variable value |
+27  | ContinueScript          | Flow | script:script | Goes on with a shared script, and does not come back.
+35  | SetFlag                 | Flags | flag:flag | Turns a flag on.
+36  | ClearFlag               | Flags | flag:flag | Turns a flag off.
+37  | GetFlag                 | Flags | flag:flag result | 1 when the flag is on.
+
+46  | LockCharacters          | Characters | | Stops every character. Scripts start with it.
+47  | ReleaseCharacters       | Characters | | Lets the characters move again, and brings back music set aside.
+48  | WaitEnd                 | Flow | | The wait at the end of a script, before ReleaseCharacters.
+49  | WaitConfirm             | Messages | | Waits for the confirm button.
+50  | WaitKey                 | Messages | | Waits for a button.
+75  | WaitMessageKey          | Messages | | Waits for a button, with the message arrow shown.
+51  | SetAutoMessages         | Messages | on:yesno | Messages go on without a button.
+52  | SystemMessage           | Messages | message:message place=2 | Shows a system message.
+53  | SystemMessageNow        | Messages | message:message place=2 | Shows a system message at once, not letter by letter.
+54  | CloseSystemMessage      | Messages | |
+56  | PlainMessage            | Messages | message:message place=2 | Shows a message with no speaker. Place 1 is the top of the screen, others the bottom.
+57  | ClosePlainMessage       | Messages | |
+58  | AddSmallWindow          | Messages | message:message x y window | Adds a small window with a message.
+59  | RemoveSmallWindow       | Messages | window |
+60  | CharacterSays           | Messages | bank:bank=1024 message:message character:character window=0 type=0 | A speech balloon of a character.
+61  | Say                     | Messages | bank:bank=1024 message:message window=0 type=0 | A speech balloon of the character the player talks to.
+62  | CloseSpeech             | Messages | | Closes the speech balloon.
+63  | CloseMessages           | Messages | | Closes every message window.
+64  | ShowMoney               | Messages | x y | Shows the player's money.
+65  | HideMoney               | Messages | |
+66  | UpdateMoney             | Messages | | Shows the money as it is now.
+67  | BoardMessage            | Messages | message:message window | Shows a message in a large window, such as a sign.
+68  | CloseBoardMessage       | Messages | |
+71  | AskYesNo                | Messages | result | Shows Yes and No, and waits for the answer. 0 is Yes, 1 is No.
+72  | CharacterSaysByGender   | Messages | bank:bank=1024 message:message girlMessage:message character:character window=0 type=0 | Says the second message when the player is a girl.
+73  | CharacterSaysByVersion  | Messages | bank:bank=1024 whiteMessage:message blackMessage:message character:character window=0 type=0 | Says the first message in White, the second in Black.
+74  | PlainMessageFrame1      | Messages | message:message place=2 | PlainMessage with the second window frame.
+
+76  | TextPlayerName          | Message words | slot:text | Puts the player's name in a text slot.
+77  | TextItem                | Message words | slot:text item:item | Puts an item's name in a text slot.
+78  | TextItems               | Message words | slot:text item:item count article:yesno=0 | Puts an item's name in a text slot, plural for more than one.
+83  | TextPartySpecies        | Message words | slot:text place:party | Puts the species of a party Pokémon in a text slot.
+84  | TextPartyNickname       | Message words | slot:text place:party | Puts a party Pokémon's nickname in a text slot.
+87  | TextSpecies             | Message words | slot:text species:species | Puts a Pokémon's name in a text slot.
+92  | TextNumber              | Message words | slot:text number digits | Puts a number in a text slot.
+
+100 | MoveCharacter           | Characters | character:character movement | Starts a movement list. The script goes on at once.
+101 | WaitMovement            | Characters | | Waits until every started movement ends.
+103 | GetCharacterPosition    | Characters | character:character x z |
+104 | GetPlayerPosition       | Characters | x z |
+105 | AddCharacter            | Characters | x z direction:direction character:character sprite movement=0 | Adds a character that is not in the zone's list.
+106 | GetCharacterFlag        | Characters | character:character flag | The flag that hides the character.
+107 | ShowCharacter           | Characters | character:character | Adds a character of the zone's list.
+108 | RemoveCharacter         | Characters | character:character |
+109 | PlaceCharacter          | Characters | character:character x y:signed z direction:direction | Puts a character on a tile.
+110 | GetPlayerDirection      | Characters | result |
+111 | GetCharacterInFront     | Characters | character found | The character in front of the player. Found is 1 when there is one.
+116 | FacePlayer              | Characters | | Turns the character the player talks to toward the player.
+
+133 | TrainerBattle           | Battles | trainer:trainer second:trainer=0 third:trainer=0 | Starts a trainer battle. 0 for no second or third trainer.
+140 | WhiteOut                | Battles | | Ends the script and sends the player to the last Pokémon Center.
+141 | WonTrainerBattle        | Battles | result | 1 when the player did not lose.
+142 | ReturnFromTrainerBattle | Battles | | Fades the field in after a trainer battle.
+149 | SetTrainerBeaten        | Battles | trainer:trainer |
+150 | ClearTrainerBeaten      | Battles | trainer:trainer |
+151 | IsTrainerBeaten         | Battles | trainer:trainer result |
+376 | WildBattle              | Battles | species:species level kind=1 | Starts a battle with a wild Pokémon.
+377 | ReturnFromWildBattle    | Battles | | Fades the field in after a wild battle.
+378 | WhiteOutFromWildBattle  | Battles | | Ends the script and sends the player to the last Pokémon Center.
+379 | WonWildBattle           | Battles | result | 1 when the player did not lose.
+380 | GetBattleResult         | Battles | result |
+
+152 | ChangeMusic             | Sound | music:music | Fades the music out and plays another.
+158 | ZoneMusic               | Sound | | Brings back the zone's own music.
+166 | PlaySound               | Sound | sound:sound |
+168 | WaitSound               | Sound | | Waits until the script's sounds end.
+169 | PlayJingle              | Sound | music:music | Sets the music aside and plays a short one.
+170 | WaitJingle              | Sound | | Waits until the jingle ends, and brings the music back.
+171 | PlayCry                 | Sound | species:species form=0 |
+172 | WaitCry                 | Sound | |
+
+173 | OpenMenu                | Menus | x y cursor cancel:yesno result | Starts a menu. Add its items, then ShowMenu.
+174 | OpenMenuZoneText        | Menus | x y cursor cancel:yesno result | OpenMenu with the zone's text.
+178 | OpenMenuRight           | Menus | x y cursor cancel:yesno result | OpenMenuZoneText, placed from the right.
+175 | AddMenuItem             | Menus | message:message help:message=65535 value | An item and the value it gives.
+176 | ShowMenu                | Menus | | Shows the menu and waits for the answer.
+
+179 | FadeScreen              | Screen | screens from to speed | Changes the screen's brightness. 0 is normal, 16 is dark.
+180 | WaitFade                | Screen | |
+429 | FadeInSlow              | Screen | |
+430 | FadeOutSlow             | Screen | |
+433 | WaitEffect              | Screen | | Waits until the running effect ends.
+
+181 | AddItem                 | Items | item:item count=1 result | Adds items to the Bag. The result is 1 when they fit.
+182 | RemoveItem              | Items | item:item count=1 result | Takes items from the Bag.
+183 | CanAddItem              | Items | item:item count=1 result | 1 when the Bag has room.
+184 | HasItem                 | Items | item:item count=1 result | 1 when the Bag holds at least this many.
+185 | GetItemCount            | Items | item:item result |
+553 | HasGiftRecord           | Items | gift result | 1 when a Mystery Gift left its record. 1 is the Liberty Pass.
+
+196 | Warp                    | Field | zone:zone x y z direction:direction | Takes the player to another map.
+459 | SetWarpList             | Field | warps | The warp list that the next warp menu shows.
+330 | OpenField               | Field | |
+331 | CloseField              | Field | |
+
+203 | Random                  | Values | result count | A number from 0 to count - 1.
+204 | GetMessageBank          | Values | result | The text bank of this script.
+207 | GetWeekday              | Values | result |
+212 | GetBirthday             | Values | month day |
+213 | HasBadge                | Values | result badge:badge |
+224 | GetVersion              | Values | result |
+225 | GetPlayerGender         | Values | result | 0 for a boy, 1 for a girl.
+
+258 | IsEgg                   | Pokémon | result place:party |
+259 | GetPartyCount           | Pokémon | result kind | Kind 0 counts every Pokémon, 1 leaves out Eggs.
+260 | HealParty               | Pokémon | |
+263 | ChoosePartyPokemon      | Pokémon | place result kind=0 | Opens the party to choose a Pokémon.
+264 | GetMoveCount            | Pokémon | result place:party |
+
+295 | AddMapObject            | Field | object model x z | Adds a map object that can be animated, such as a door.
+296 | RemoveMapObject         | Field | object |
+297 | AnimateMapObject        | Field | object animation=0 |
+298 | WaitMapObject           | Field | object | Waits until its animation ends.
+
+319 | SaveCamera              | Camera | | Keeps the camera as it is, for RestoreCamera.
+320 | RestoreCamera           | Camera | |
+321 | FreeCamera              | Camera | | The camera stops following the player.
+322 | FollowPlayer            | Camera | | The camera follows the player again.
+323 | MoveCamera              | Camera | pitch:angle yaw:angle distance:fixed x:fixed y:fixed z:fixed frames |
+324 | MoveCameraToSaved       | Camera | frames | Moves the camera back to where SaveCamera kept it.
+325 | WaitCamera              | Camera | |
+327 | MoveCameraToDefault     | Camera | frames |
+
+9   | PushVariable            | Values | value | Sets a value aside. PopVariable takes the last one back.
+10  | PopVariable             | Values | variable |
+79  | TextItemArticle         | Message words | slot:text item:item | TextItem with a or an.
+80  | TextMachineMove         | Message words | slot:text item:item | Puts the move of a TM or HM in a text slot.
+81  | TextMove                | Message words | slot:text move:move | Puts a move's name in a text slot.
+82  | TextPocket              | Message words | slot:text pocket | Puts the name of a Bag pocket in a text slot.
+86  | TextType                | Message words | slot:text type | Puts a type's name in a text slot.
+88  | TextSpeciesArticle      | Message words | slot:text species:species | TextSpecies with a or an.
+89  | TextPlace               | Message words | slot:text place | Puts a place name in a text slot.
+96  | TextPassPower           | Message words | slot:text power | Puts a Pass Power's name in a text slot.
+97  | TextTrainerClass        | Message words | slot:text class | Puts a trainer class in a text slot.
+98  | TextTrainer             | Message words | slot:text trainer:trainer | Puts a trainer's name in a text slot.
+127 | GetSpottingTrainer      | Battles | place result | The trainer that saw the player. Place 0 is the first, 1 the second.
+130 | GetSpottingCharacter    | Battles | place result | The character that saw the player. Place 0 is the first, 1 the second.
+134 | MultiBattle             | Battles | ally:trainer trainer:trainer second:trainer third:trainer=0 | Starts a battle with an ally on the player's side.
+139 | PlayEncounterMusic      | Battles | trainer:trainer | Plays the music of a trainer who saw the player.
+159 | PlayMusicOver           | Sound | music:music | Sets the music aside and plays another.
+167 | StopSound               | Sound | |
+187 | GetItemPocket           | Items | item:item result | The Bag pocket an item goes in.
+191 | WarpFixedExit           | Field | zone:zone x z direction:direction |
+193 | WarpEvent               | Field | zone:zone x z |
+194 | WarpFlat                | Field | zone:zone x z direction:direction | Warp without a height.
+205 | GetTimeOfDay            | Values | result |
+208 | GetDate                 | Values | month day |
+209 | GetTime                 | Values | hour minute |
+210 | GetSeason               | Values | result | 0 spring, 1 summer, 2 autumn, 3 winter.
+214 | GiveBadge               | Values | badge:badge |
+250 | TakeMoney               | Items | amount |
+251 | HasMoney                | Items | result amount | 1 when the player has at least this much.
+254 | GetPartySpecies         | Pokémon | result place:party |
+266 | GetPartyMove            | Pokémon | result place:party slot |
+268 | GivePokemon             | Pokémon | result species:species form=0 level | Adds a Pokémon to the party.
+278 | FindMoveInParty         | Pokémon | result move:move |
+280 | FindSpeciesInParty      | Pokémon | species:species found place |
+315 | GetConnectionValue      | Wireless | result |
+317 | StopConnection          | Wireless | |
+318 | RestartConnection       | Wireless | |
+346 | SubwayTool              | Subway | what first second result | Many small jobs of the Battle Subway.
+437 | FadeInFast              | Screen | |
+438 | FadeOutFast             | Screen | |
+492 | PlaceMapCharacter       | Characters | character:character direction:direction x y:signed z | Moves a character of the zone's list before the map shows.
+527 | GetTableValue           | Values | key table result |
+200 | StartSavingAnimation    | Screen | kind |
+467 | StartFaceUp             | Screen | kind variant option |

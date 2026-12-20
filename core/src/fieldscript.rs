@@ -11,13 +11,15 @@
 //!
 //! The lists start on a multiple of 4, as the game reads their halfwords in
 //! place, and a file's size is a multiple of 4: `encode` adds the zero bytes
-//! for both, and `decode` leaves them out. Other bytes no script reaches are
+//! for both, and `decode` leaves them out. A command after a `Return` inside a
+//! block is never reached either, but a jump goes over it, so it is read as a
+//! command (the compiler closed the block there). Other bytes no script reaches are
 //! kept as they are, so every file of the game reads back byte for byte.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// The archive of the field scripts.
 pub const ARCHIVE: u16 = 57;
@@ -30,14 +32,17 @@ const WARPS_END: u16 = 0xFFFF;
 const ALIGN: usize = 4;
 
 const OP_HALT: u16 = 2;
+const OP_CALL: u16 = 4;
 const OP_RETURN: u16 = 5;
 const OP_CHANGE_SCRIPT: u16 = 27;
 const OP_END: u16 = 29;
 const OP_JUMP: u16 = 30;
+const OP_IF_JUMP: u16 = 31;
+const OP_IF_CALL: u16 = 32;
 const OP_WARP_LIST: u16 = 459;
 
 /// What an argument is in the file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     /// A number, or a variable read for its value.
@@ -185,11 +190,13 @@ fn entry_places(b: &[u8]) -> Option<(Vec<usize>, usize)> {
 }
 
 /// The items found so far, by place, and the places that need a label.
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Found {
     items: BTreeMap<usize, Item>,
     /// Place: whether a list starts there.
     labels: BTreeMap<usize, bool>,
+    /// Where scripts and subs start.
+    starts: BTreeSet<usize>,
 }
 
 impl Found {
@@ -232,6 +239,9 @@ impl Found {
                     lists.push((place, op));
                 } else {
                     todo.push(place);
+                    if matches!(op, OP_CALL | OP_IF_CALL) {
+                        self.starts.insert(place);
+                    }
                 }
             }
             self.items.insert(at, Item::Command { op, args });
@@ -241,6 +251,27 @@ impl Found {
             at = end;
         }
         Ok(())
+    }
+
+    /// The first place that no path reached, but that a jump of the same
+    /// script goes over.
+    fn jumped_over(&self, tried: &BTreeSet<usize>) -> Option<usize> {
+        let ends = self.starts.iter().skip(1).copied().chain([usize::MAX]);
+        self.starts.iter().zip(ends).find_map(|(&start, end)| {
+            let (mut at, mut far) = (start, start);
+            while at < end {
+                let Some(item) = self.items.get(&at) else {
+                    return (at < far && !tried.contains(&at)).then_some(at);
+                };
+                if let Item::Command { op, args } = item {
+                    if let (OP_JUMP | OP_IF_JUMP, Some(Arg::At(to))) = (*op, args.last()) {
+                        far = far.max(*to as usize);
+                    }
+                }
+                at += item.size();
+            }
+            None
+        })
     }
 
     /// Reads a movement or warp list.
@@ -297,8 +328,23 @@ pub fn decode(b: &[u8]) -> Result<Script, String> {
     for &e in &entries {
         found.labels.entry(e).or_default();
     }
+    found.starts.extend(&entries);
     while let Some(at) = todo.pop() {
         found.path(b, at, &mut todo, &mut lists)?;
+    }
+    let mut tried = BTreeSet::new();
+    while let Some(at) = found.jumped_over(&tried) {
+        tried.insert(at);
+        let (mut more, mut more_lists) = (found.clone(), lists.clone());
+        let mut todo = vec![at];
+        let mut read = Ok(());
+        while let (Ok(()), Some(at)) = (&read, todo.pop()) {
+            read = more.path(b, at, &mut todo, &mut more_lists);
+        }
+        // What does not read as commands stays bytes.
+        if read.is_ok() {
+            (found, lists) = (more, more_lists);
+        }
     }
     for (at, op) in lists {
         found.list(b, at, op)?;

@@ -4,6 +4,8 @@
 use kenon_core::bridge::{Bridge, Member};
 use kenon_core::fieldscript::{self, Arg, Item, Script, ARCHIVE};
 use kenon_core::rom::Rom;
+use kenon_core::scripttext::{self, Names};
+use kenon_core::scripttree;
 
 /// Every script file, by member number.
 fn files() -> Option<Vec<(usize, Vec<u8>)>> {
@@ -92,4 +94,74 @@ fn every_script_can_grow() {
             assert!(trim(again) == trim(before), "file {i} changed");
         }
     }
+}
+
+/// Every script as nested statements, and back to the same bytes.
+#[test]
+fn every_script_nests() {
+    let Some(files) = files() else { return };
+    let mut wrong = Vec::new();
+    let (mut sections, mut empty_else) = (0, 0);
+    for (i, b) in &files {
+        let tree = match scripttree::read(b) {
+            Ok(t) => t,
+            Err(e) => {
+                wrong.push(format!("file {i}: {e}"));
+                continue;
+            }
+        };
+        let json = serde_json::to_string(&tree).unwrap();
+        sections += json.matches("\"what\":\"section\"").count();
+        empty_else += json.matches("\"else\":[]").count();
+        assert!(serde_json::from_str::<scripttree::Tree>(&json).unwrap() == tree);
+        match scripttree::write(&tree) {
+            Ok(again) if again == *b => {}
+            Ok(_) => wrong.push(format!("file {i}: not the same bytes")),
+            Err(e) => wrong.push(format!("file {i}: {e}")),
+        }
+    }
+    println!("{sections} sections, {empty_else} empty else parts");
+    assert!(
+        wrong.is_empty(),
+        "{} files:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// Every script as text, and back to the same tree and bytes.
+#[test]
+fn every_script_is_text() {
+    let Some(files) = files() else { return };
+    let names = Names::default();
+    let mut wrong = Vec::new();
+    let mut lines = 0;
+    let out = std::env::var_os("KENON_SCRIPT_TEXT").map(std::path::PathBuf::from);
+    for (i, b) in &files {
+        let tree = scripttree::read(b).unwrap();
+        let text = scripttext::print(&tree, &names);
+        lines += text.text.lines().count();
+        if let Some(dir) = &out {
+            std::fs::write(dir.join(format!("{i}.txt")), &text.text).unwrap();
+        }
+        match scripttext::parse(&text.text, &names) {
+            Ok((again, places)) => {
+                if again != tree {
+                    wrong.push(format!("file {i}: another tree"));
+                } else if places != text.lines {
+                    wrong.push(format!("file {i}: other lines"));
+                } else if scripttree::write(&again).as_ref() != Ok(b) {
+                    wrong.push(format!("file {i}: other bytes"));
+                }
+            }
+            Err(e) => wrong.push(format!("file {i}, line {}: {}", e.line, e.message)),
+        }
+    }
+    println!("{lines} lines");
+    assert!(
+        wrong.is_empty(),
+        "{} files:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
 }

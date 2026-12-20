@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Makes core/src/script_commands.json: the field script commands of the
-game (a/0/5/7), their names and arguments, read from the aletheia tree.
+"""Makes core/src/script_commands.json and script_steps.json: the field script
+commands of the game (a/0/5/7), their names and arguments, and the steps of
+their movement lists, read from the aletheia tree.
 
   python tools/script-commands.py <aletheia folder> [--check] [--show NAME...]
 
@@ -28,6 +29,28 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "core", "src", "script_commands.json")
 TABLE = 0x0217062C
 COUNT = 609
+# Overlay 21: for each movement step, the list of functions that run it. The first one is its name.
+STEPS_OUT = os.path.join(HERE, "..", "core", "src", "script_steps.json")
+STEPS = 0x021D5F58
+STEP_COUNT = 189
+# What a step is called here, by the start of its name in aletheia.
+STEP_WORDS = [
+    ("DirPauseOn", "LockDirection"),
+    ("DirPauseOff", "UnlockDirection"),
+    ("AnimePauseOn", "StopAnimation"),
+    ("AnimePauseOff", "PlayAnimation"),
+    ("VanishOn", "Hide"),
+    ("VanishOff", "Show"),
+    ("MarkGyoe", "Exclaim"),
+    ("Mark", "Icon"),
+    ("Dir", "Face"),
+    ("StayWalk", "WalkInPlace"),
+    ("StayJump", "JumpInPlace"),
+    ("StayStop", "Stop"),
+    ("AnimeWait", "WaitAnimation"),
+    ("Anime", "Animate"),
+    ("Dash", "Run"),
+]
 WIDTH = {"value": 2, "var": 2, "u16": 2, "u32": 4, "u8": 1, "code": 4, "data": 4}
 FETCH = {
     "SCRIPT_WORK_ReadWorkValue": "value",
@@ -63,6 +86,8 @@ MANUAL = {
     311: [["result", "var"]],
     # A warp list (WarpEntry, 10 bytes each, 0xFFFF ends it), as a distance.
     459: [["warps", "data"]],
+    # A work number read plainly, then looked up as the result.
+    346: [["cmd", "u16"], ["operand1", "value"], ["operand2", "value"], ["result", "var"]],
     449: [["mode", "u8"], ["result", "var"]],
 }
 
@@ -106,13 +131,14 @@ def fetches(body, funcs, depth=0):
     return out
 
 
-def handlers(root):
-    blob = open(os.path.join(root, "extract/overlays_dec/y9_0010.bin"), "rb").read()
+def overlay(root, number):
+    """Reads a word of an overlay by its address."""
+    blob = open(os.path.join(root, f"extract/overlays_dec/y9_{number:04}.bin"), "rb").read()
     layout = json.load(open(os.path.join(root, "layout/layout.json")))
 
     def find(o):
         if isinstance(o, dict):
-            if o.get("id") == 10 and "ram_start" in o:
+            if o.get("id") == number and "ram_start" in o:
                 return o["ram_start"]
             o = list(o.values())
         if isinstance(o, list):
@@ -123,13 +149,38 @@ def handlers(root):
         return None
 
     base = find(layout)
+    return lambda a: struct.unpack_from("<I", blob, a - base)[0]
+
+
+def addresses(root):
+    """address: each function there, as (module, name, source)."""
     at = {}
     for line in open(os.path.join(root, "layout/function_addrs.tsv"), encoding="utf8"):
         f = line.rstrip("\n").split("\t")
         if len(f) > 5 and f[1].startswith("0x"):
             at.setdefault(int(f[1], 16), []).append((f[0], f[2], f[5]))
+    return at
+
+
+def steps(root):
+    word, at = overlay(root, 21), addresses(root)
+    out = []
+    for n in range(STEP_COUNT):
+        first = word(word(STEPS + 4 * n)) & ~1
+        name = next(x[1] for x in at[first] if x[0] == "ov021").removeprefix("FLDMMDL_ACMD_")
+        name = re.sub("Init$", "", name)
+        for old, new in STEP_WORDS:
+            if name.startswith(old):
+                name = new + name[len(old):]
+                break
+        out.append(name if name not in out else f"{name}_{n}")
+    return out
+
+
+def handlers(root):
+    word, at = overlay(root, 10), addresses(root)
     for op in range(COUNT):
-        a = struct.unpack_from("<I", blob, TABLE - base + 4 * op)[0] & ~1
+        a = word(TABLE + 4 * op) & ~1
         if not a:
             yield op, None, None
             continue
@@ -180,6 +231,8 @@ def main():
     if "--check" not in sys.argv:
         with open(OUT, "w", encoding="utf8", newline="\n") as f:
             f.write("[\n" + ",\n".join(json.dumps(r) for r in rows) + "\n]\n")
+        with open(STEPS_OUT, "w", encoding="utf8", newline="\n") as f:
+            f.write("[\n" + ",\n".join(json.dumps(s) for s in steps(root)) + "\n]\n")
 
 
 main()
