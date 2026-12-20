@@ -33,7 +33,7 @@ const OP_END: u16 = 2;
 const OP_CALL: u16 = 4;
 const OP_RETURN: u16 = 5;
 const OP_RUN: u16 = 28;
-const OP_SET_NUMBER: u16 = 40;
+pub(crate) const OP_SET_NUMBER: u16 = 40;
 const OP_COPY: u16 = 41;
 /// Commands with a sign of their own: variable, sign, value.
 const SIGNS: [(u16, &str); 7] = [

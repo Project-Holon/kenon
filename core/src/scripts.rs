@@ -1290,7 +1290,7 @@ fn event_ids(file: &[u8]) -> Vec<(String, usize, Option<u16>)> {
     out
 }
 
-fn trainer_of(event_id: u16) -> Option<u16> {
+pub(crate) fn trainer_of(event_id: u16) -> Option<u16> {
     match event_id {
         3000..=4999 => Some(event_id - 3000),
         5000..=6999 => Some(event_id - 5000),

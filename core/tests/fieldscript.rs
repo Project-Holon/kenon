@@ -525,3 +525,85 @@ fn saved_scripts_open_again() {
     assert_eq!(back.text, before.text);
     assert!(bridge.project().unwrap().changes().is_empty());
 }
+
+/// The messages a script shows with a fixed number, as text, in order.
+fn said(bridge: &Bridge, about: &scriptfiles::ScriptFile, text: &str, script: u16) -> Vec<String> {
+    let checked = scriptfiles::check(bridge, about.bank, text).unwrap();
+    assert_eq!(checked.error, None);
+    let is = |n: &&Node| {
+        n.fields.iter().any(|f| {
+            f.label == "numbers" && { f.text.split(", ").any(|t| t == script.to_string()) }
+        })
+    };
+    let mut nodes = Vec::new();
+    all_nodes(
+        &checked.parts.iter().find(is).unwrap().blocks[0].nodes,
+        &mut nodes,
+    );
+    let fields = nodes.iter().flat_map(|n| &n.fields);
+    fields
+        .filter(|f| f.meaning == "message")
+        .filter_map(|f| f.shown.clone())
+        .collect()
+}
+
+/// A copy in the zone's own file says the same, and the old script and its
+/// messages stay.
+#[test]
+fn scripts_can_be_copied() {
+    let Some(path) = std::env::var_os("KENON_ROM") else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::create(&dir.path().join("mod"), "Mod", None).unwrap();
+    let rom = Rom::open(path.as_ref()).unwrap();
+    let bridge = Bridge::new(rom).with_project(Some(project.into()));
+    let mut dice = Dice(5);
+    let uses = kenon_core::scripts::script_uses(&bridge).unwrap();
+    let zones = kenon_core::world::zones(&bridge).unwrap().len();
+    let (mut copies, mut lines, mut loose) = (0, 0, 0);
+    for _ in 0..60 {
+        let from = &uses[dice.up_to(uses.len())];
+        // For the event's own zone, or for another one by a shared id.
+        let events = kenon_core::scripts::event_scripts(&bridge, from.zone).unwrap();
+        let event = events
+            .iter()
+            .find(|e| e.kind == from.kind && e.index == from.index);
+        let Some(id) = event.and_then(|e| e.script_id) else {
+            continue;
+        };
+        let zone = if id >= 2800 {
+            dice.up_to(zones)
+        } else {
+            from.zone
+        };
+        let Some((file, _, index)) = kenon_core::scripts::locate(&bridge, zone, id).unwrap() else {
+            continue;
+        };
+        let before = scriptfiles::open(&bridge, file).unwrap();
+        let new = scriptfiles::copy_script(&bridge, zone, id).unwrap();
+        let after = scriptfiles::open(&bridge, new.file).unwrap();
+        if new.file != file {
+            assert_eq!(scriptfiles::open(&bridge, file).unwrap().text, before.text);
+        }
+        let old_text = said(&bridge, &before.about, &before.text, index as u16 + 1);
+        let new_text = said(&bridge, &after.about, &after.text, new.id);
+        assert_eq!(old_text, new_text, "zone {zone}, script {id}");
+        assert!(after.about.changed && !after.foreign);
+        let found = kenon_core::scripts::locate(&bridge, zone, new.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!((found.0, found.2), (new.file, new.id as usize - 1));
+        copies += 1;
+        lines += new_text.len();
+        loose += new.loose;
+    }
+    println!("{copies} copies, {lines} messages, {loose} loose");
+    let zone = 0;
+    let new = scriptfiles::add_script(&bridge, zone, "Say(0)\nend").unwrap();
+    let text = scriptfiles::open(&bridge, new.file).unwrap().text;
+    assert!(
+        text.ends_with(&format!("script {} {{\n    Say(0)\n    end\n}}\n", new.id)),
+        "{text}"
+    );
+}

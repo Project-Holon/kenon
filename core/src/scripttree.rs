@@ -848,6 +848,17 @@ fn find_runs(stmts: &mut Vec<Stmt>) {
 
 impl What {
     /// The statement lists inside.
+    pub fn blocks(&self) -> Vec<&Vec<Stmt>> {
+        match self {
+            What::If { then, els, .. } => std::iter::once(then).chain(els).collect(),
+            What::While { body, .. } | What::Section { body, .. } => vec![body],
+            What::Switch { cases, default, .. } => {
+                cases.iter().map(|c| &c.body).chain(default).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
     pub fn blocks_mut(&mut self) -> Vec<&mut Vec<Stmt>> {
         match self {
             What::If { then, els, .. } => std::iter::once(then).chain(els).collect(),

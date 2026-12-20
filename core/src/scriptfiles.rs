@@ -14,12 +14,15 @@ use serde::Serialize;
 use crate::bridge::{Bridge, Error, Member};
 use crate::fieldscript::{self, ARCHIVE};
 use crate::project::SCRIPT_TEXT;
-use crate::scripthelp::{self, Help};
+use crate::scripthelp::{self, ArgHelp, Help};
 use crate::scripts::{self, ScriptUse};
 use crate::scripttext::{self, Names};
-use crate::scripttree;
+use crate::scripttree::{self, Part, Stmt, Tree, Value, What, OWN_TEXT};
 use crate::scriptview::{self, Edit, Edited, Node};
 use crate::{catalog, tables, world};
+
+/// A message number that stands for none.
+const NO_MESSAGE: u32 = 65535;
 
 /// The archive of the story text.
 const STORY_TEXT: u16 = 3;
@@ -240,11 +243,15 @@ pub fn edit(bridge: &Bridge, text: &str, edit: &Edit) -> Result<Edited, String> 
 pub fn save(bridge: &Bridge, file: u16, text: &str) -> Result<(), Error> {
     let wrong = |e: scripttext::Error| Error::BadPath(format!("Line {}: {}", e.line, e.message));
     let (tree, _) = scripttext::parse(text, &*names(bridge)?).map_err(wrong)?;
-    let bytes = scripttree::write(&tree).map_err(Error::BadPath)?;
+    save_tree(bridge, file, &tree)
+}
+
+fn save_tree(bridge: &Bridge, file: u16, tree: &Tree) -> Result<(), Error> {
+    let bytes = scripttree::write(tree).map_err(Error::BadPath)?;
     catalog::write_member(bridge, member(file), &bytes)?;
     // The text the script itself gives has nothing to keep.
-    let plain = scripttree::read(&bytes).is_ok_and(|read| read == tree);
-    let text = scripttext::print(&tree, &Names::default()).text;
+    let plain = scripttree::read(&bytes).is_ok_and(|read| read == *tree);
+    let text = scripttext::print(tree, &Names::default()).text;
     let project = bridge
         .project()
         .ok_or_else(|| Error::BadPath("no project is open".into()))?;
@@ -258,4 +265,306 @@ pub fn save(bridge: &Bridge, file: u16, text: &str) -> Result<(), Error> {
         .map_err(|e| Error::Missing(e.to_string()))?;
     bridge.invalidate();
     Ok(())
+}
+
+// A script of its own for one person, sign or trigger.
+
+/// A new script in a zone's own file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewScript {
+    pub file: u16,
+    /// The id that an event of the zone names it by.
+    pub id: u16,
+    /// Messages whose number is only known in the game, in commands that
+    /// cannot name a text bank: they come from the zone's bank now.
+    pub loose: usize,
+    /// The trainer of a copied trainer script. The game finds a trainer who
+    /// looks for the player by the script id, so this one only battles when
+    /// the player talks to them.
+    pub trainer: Option<u16>,
+}
+
+/// The file of a zone as a tree, and the number its next script gets.
+fn own_file(bridge: &Bridge, zone: usize) -> Result<(u16, u16, Tree, u16), Error> {
+    let (file, bank) = scripts::zone_script_file(bridge, zone)?;
+    about(bridge, file)?;
+    let tree = tree_of(bridge, file)?;
+    let last = tree.parts.iter().filter_map(|p| match p {
+        Part::Code { numbers, .. } => numbers.iter().max().copied(),
+        _ => None,
+    });
+    let next = last.max().unwrap_or(0) + 1;
+    Ok((file, bank, tree, next))
+}
+
+fn tree_of(bridge: &Bridge, file: u16) -> Result<Tree, Error> {
+    let bytes = bridge.member(member(file))?;
+    match kept(bridge, file, &bytes) {
+        Some(tree) => Ok(tree),
+        None => scripttree::read(&bytes).map_err(Error::Format),
+    }
+}
+
+fn add_parts(tree: &mut Tree, parts: Vec<Part>) {
+    if tree.parts.last().is_some_and(|p| *p != Part::Blank) {
+        tree.parts.push(Part::Blank);
+    }
+    tree.parts.extend(parts);
+}
+
+/// Adds a script to a zone's file. `text` is what is inside its braces.
+pub fn add_script(bridge: &Bridge, zone: usize, text: &str) -> Result<NewScript, Error> {
+    let (file, _, mut tree, id) = own_file(bridge, zone)?;
+    let wrong = |e: scripttext::Error| Error::BadPath(e.message);
+    let text = format!("script {id} {{\n{text}\n}}\n");
+    let (piece, _) = scripttext::parse_piece(&text, &*names(bridge)?).map_err(wrong)?;
+    add_parts(&mut tree, piece.parts);
+    save_tree(bridge, file, &tree)?;
+    Ok(NewScript {
+        file,
+        id,
+        loose: 0,
+        trainer: None,
+    })
+}
+
+/// Copies the script an event runs into the zone's own file, with the subs
+/// and lists it uses and its messages, so that a change to the copy changes
+/// nothing else. The event keeps its old id until it is given the new one.
+pub fn copy_script(bridge: &Bridge, zone: usize, id: u16) -> Result<NewScript, Error> {
+    let gone = || Error::Missing(format!("script {id}"));
+    let (from, from_bank, index) = scripts::locate(bridge, zone, id)?.ok_or_else(gone)?;
+    let source = tree_of(bridge, from)?;
+    let (file, bank, mut tree, new) = own_file(bridge, zone)?;
+    let number = index as u16 + 1;
+    let first = source
+        .parts
+        .iter()
+        .position(|p| matches!(p, Part::Code { numbers, .. } if numbers.contains(&number)));
+
+    // Every part the script reaches, by name.
+    let mut wanted = vec![first.ok_or_else(gone)?];
+    let mut seen = 0;
+    while let Some(&part) = wanted.get(seen) {
+        seen += 1;
+        let Part::Code { body, .. } = &source.parts[part] else {
+            continue;
+        };
+        for name in uses(body) {
+            let at = source
+                .parts
+                .iter()
+                .position(|p| part_name(p) == Some(&name));
+            wanted.extend(at.filter(|at| !wanted.contains(at)));
+        }
+    }
+    let first = wanted[0];
+    wanted.sort_unstable();
+
+    let mut taken: Vec<String> = tree
+        .parts
+        .iter()
+        .filter_map(part_name)
+        .map(String::from)
+        .collect();
+    let mut new_names = BTreeMap::new();
+    for &part in &wanted {
+        if let Some(name) = part_name(&source.parts[part]) {
+            // A script without a name of its own is named by its number.
+            let wish = match &source.parts[part] {
+                Part::Code { numbers, .. } if is_plain(name, numbers) => {
+                    if part == first {
+                        format!("script_{new}")
+                    } else {
+                        name.replace("script", "part")
+                    }
+                }
+                _ => name.to_string(),
+            };
+            let free = (1..)
+                .map(|n| match n {
+                    1 => wish.clone(),
+                    n => format!("{wish}_{n}"),
+                })
+                .find(|n| !taken.contains(n))
+                .unwrap_or_default();
+            taken.push(free.clone());
+            new_names.insert(name.to_string(), free);
+        }
+    }
+
+    let trainer = scripts::trainer_of(id);
+    let old_lines = catalog::text_bank(bridge, STORY_TEXT, from_bank.into())?;
+    let mut mover = Mover {
+        names: &new_names,
+        trainer,
+        from: from_bank,
+        next: catalog::text_bank(bridge, STORY_TEXT, bank.into())?.len(),
+        moved: BTreeMap::new(),
+        loose: 0,
+    };
+    let mut parts = Vec::new();
+    for &at in &wanted {
+        let mut part = source.parts[at].clone();
+        match &mut part {
+            Part::Code {
+                name,
+                numbers,
+                body,
+            } => {
+                *numbers = if at == first { vec![new] } else { Vec::new() };
+                name.clone_from(&new_names[name]);
+                mover.stmts(body);
+            }
+            Part::Moves { name, .. } | Part::Warps { name, .. } => {
+                name.clone_from(&new_names[name]);
+            }
+            _ => {}
+        }
+        if !parts.is_empty() {
+            parts.push(Part::Blank);
+        }
+        parts.push(part);
+    }
+    let lines: Vec<_> = mover
+        .moved
+        .iter()
+        .map(|(&old, &new)| {
+            let text = old_lines.get(old as usize).cloned().unwrap_or_default();
+            (usize::from(bank), new as usize, text)
+        })
+        .collect();
+    let loose = mover.loose;
+    add_parts(&mut tree, parts);
+    if !lines.is_empty() {
+        catalog::set_text_lines(bridge, STORY_TEXT, &lines)?;
+    }
+    save_tree(bridge, file, &tree)?;
+    Ok(NewScript {
+        file,
+        id: new,
+        loose,
+        trainer,
+    })
+}
+
+fn part_name(part: &Part) -> Option<&str> {
+    match part {
+        Part::Code { name, .. } | Part::Moves { name, .. } | Part::Warps { name, .. } => {
+            Some(name.as_str())
+        }
+        _ => None,
+    }
+}
+
+fn is_plain(name: &str, numbers: &[u16]) -> bool {
+    numbers
+        .first()
+        .is_some_and(|n| *name == format!("script_{n}"))
+}
+
+/// The parts that statements name.
+fn uses(body: &[Stmt]) -> Vec<String> {
+    let mut out = Vec::new();
+    for s in body {
+        match &s.what {
+            What::Command { args, .. } => out.extend(args.iter().filter_map(|a| match a {
+                Value::Name(n) => Some(n.clone()),
+                Value::Num(_) => None,
+            })),
+            What::Continues { name } => out.push(name.clone()),
+            _ => {}
+        }
+        for b in s.what.blocks() {
+            out.extend(uses(b));
+        }
+    }
+    out
+}
+
+/// Makes the statements of a script right for another file.
+struct Mover<'a> {
+    names: &'a BTreeMap<String, String>,
+    trainer: Option<u16>,
+    from: u16,
+    /// The next free line of the new bank.
+    next: usize,
+    /// Old line, new line.
+    moved: BTreeMap<u32, u32>,
+    loose: usize,
+}
+
+impl Mover<'_> {
+    fn stmts(&mut self, body: &mut [Stmt]) {
+        for s in body {
+            match &mut s.what {
+                What::Command { op, args } => self.command(op, args),
+                What::Run { script, args } => {
+                    if let Some(help) = scripthelp::shared(*script) {
+                        self.messages(&help.args, args, &Value::Name(OWN_TEXT.into()));
+                    }
+                }
+                What::Continues { name } => {
+                    if let Some(new) = self.names.get(name) {
+                        name.clone_from(new);
+                    }
+                }
+                _ => {}
+            }
+            for b in s.what.blocks_mut() {
+                self.stmts(b);
+            }
+        }
+    }
+
+    fn command(&mut self, op: &mut u16, args: &mut Vec<Value>) {
+        for a in args.iter_mut() {
+            if let Value::Name(n) = a {
+                if let Some(new) = self.names.get(n) {
+                    n.clone_from(new);
+                }
+            }
+        }
+        let Some(help) = scripthelp::help(*op) else {
+            return;
+        };
+        // The game works this out from the script id.
+        if let (Some(trainer), "GetScriptTrainerId") = (self.trainer, help.name.as_str()) {
+            *op = scripttext::OP_SET_NUMBER;
+            *args = vec![args[0].clone(), Value::Num(trainer.into())];
+            return;
+        }
+        self.messages(&help.args, args, &Value::Num(scripthelp::ZONE_TEXT));
+    }
+
+    /// Moves the messages of a call that takes them from its own bank.
+    fn messages(&mut self, known: &[ArgHelp], args: &mut [Value], own: &Value) {
+        let is = |i: usize, meaning: &str| known[i].meaning.as_deref() == Some(meaning);
+        let count = known.len().min(args.len());
+        let bank = (0..count).find(|&i| is(i, "bank"));
+        if bank.is_some_and(|b| args[b] != *own) {
+            return;
+        }
+        let all: Vec<_> = (0..count).filter(|&i| is(i, "message")).collect();
+        let open = |a: &Value| !matches!(a, Value::Num(n) if !scripttext::is_variable(*n));
+        if let (true, Some(b)) = (all.iter().any(|&i| open(&args[i])), bank) {
+            // Only the game knows the number, so the old bank stays.
+            args[b] = Value::Num(self.from.into());
+            return;
+        }
+        for i in all {
+            match &mut args[i] {
+                Value::Num(NO_MESSAGE) => {}
+                Value::Num(n) if !scripttext::is_variable(*n) => {
+                    let next = &mut self.next;
+                    *n = *self.moved.entry(*n).or_insert_with(|| {
+                        *next += 1;
+                        *next as u32 - 1
+                    });
+                }
+                _ => self.loose += 1,
+            }
+        }
+    }
 }
