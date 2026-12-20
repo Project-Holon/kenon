@@ -453,15 +453,16 @@ fn is_namespace(ns: &str) -> bool {
         "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
         "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     ];
+    let plain = ns
+        .bytes()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'));
+    if !plain || !(1..=64).contains(&ns.len()) || ns == "." || ns == ".." {
+        return false;
+    }
+    // ASCII only from here, so a byte is a character.
     let stem = ns.split('.').next().unwrap_or_default();
     let stem = &stem[..stem.len().min(7)];
-    (1..=64).contains(&ns.len())
-        && ns != "."
-        && ns != ".."
-        && ns
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
-        && !DEVICES.iter().any(|d| d.eq_ignore_ascii_case(stem))
+    !DEVICES.iter().any(|d| d.eq_ignore_ascii_case(stem))
 }
 
 /// The namespace from a mod's name: lower case, the first word, a dash,
@@ -665,10 +666,11 @@ pub fn put(bridge: &Bridge, own: Own, texts: Vec<(u16, String)>) -> Result<Put, 
     let code = write_code(&project.root, &known, was, &new).map_err(failed)?;
 
     let mut trees = Vec::new();
-    if let Some(old) = old
-        .as_ref()
-        .filter(|old| own_of(old, false).values != own.values || old.result() != new.result())
-    {
+    if let Some(old) = old.as_ref().filter(|old| {
+        own_of(old, false).values != own.values
+            || old.result() != new.result()
+            || old.name != new.name
+    }) {
         for file in files(bridge)? {
             let mut tree = scriptfiles::tree_of(bridge, file)?;
             before.fold(&mut tree);
@@ -961,9 +963,16 @@ fn empty(h: &Help, waits: bool) -> String {
     out + "}\n"
 }
 
-/// The two files that follow from the list alone.
+/// The files that follow from the list alone, and eidos's header that the
+/// code of the commands needs (kenon's copy, which eidos only adds to).
 fn glue(root: &std::path::Path, known: &Commands) -> std::io::Result<()> {
-    for (rel, text) in [(HEADER, header(known)), (GLUE, dispatch(known))] {
+    let eidos = format!("{}/{}", codemod::INCLUDE_DIR, codemod::HEADER_NAME);
+    let files = [
+        (HEADER, header(known)),
+        (GLUE, dispatch(known)),
+        (eidos.as_str(), codemod::HEADER.to_string()),
+    ];
+    for (rel, text) in files {
         if fs::read_to_string(root.join(rel)).ok().as_deref() != Some(&text) {
             fs::write(root.join(rel), text)?;
         }
@@ -981,7 +990,8 @@ fn write_code(
     let waits = known.waits(new.op);
     let sources = || {
         let all = codemod::list_sources(root).into_iter().map(|f| f.path);
-        all.filter(|p| p != HEADER && p != GLUE && !p.starts_with("src/libc/"))
+        let eidos = format!("{}/{}", codemod::INCLUDE_DIR, codemod::HEADER_NAME);
+        all.filter(move |p| p != HEADER && p != GLUE && *p != eidos && !p.starts_with("src/libc/"))
     };
     let mut started = false;
     let mut starts = None;
@@ -1255,6 +1265,7 @@ mod tests {
 
     #[test]
     fn the_namespace_is_eidoss() {
+        assert!(!is_namespace("Pokémon"));
         assert_eq!(key("", ""), 0x3F0C_B86D);
         assert_eq!(namespace_of("Nuzlocke Soul Link"), "nuzlocke-soullink");
         assert_eq!(namespace_of("Script test"), "script-test");
