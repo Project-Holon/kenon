@@ -221,8 +221,11 @@ variables that no script of the game uses:
 | `temp55` to `temp62` | The values, then the number of the variable for the result |
 
 The mod's code hooks command 1 (`eidos_script`), runs the function when `temp53` is its own number, and leaves every
-other call alone. Two mods with the same number in `temp53` would run each other's calls. The chance is 1 in 16383 for
-two mods.
+other call alone. Two mods with the same number in `temp53` would run each other's calls. By chance that is 1 in 16383
+for two mods. A copy of a project keeps the number, so a mod and its copy cannot run
+together.
+
+A script has `temp0` to `temp52` for itself. A call overwrites `temp53` to `temp62`.
 
 - A call takes 14 bytes, and 6 for each value or result.
 - Without the mod's code, or before it is built, a call does nothing and the result keeps its old value.

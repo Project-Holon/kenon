@@ -1534,7 +1534,7 @@ impl<'a> Parser<'a> {
         let known = list.into_iter().flat_map(|l| l.names.values());
         let near = match nearest(word, known.map(String::as_str)).as_str() {
             "" => {
-                ". Variables are result, temp0 to temp63, arg0 to arg15 and the saved ones".into()
+                ". Variables are result, temp0 to temp52, arg0 to arg15 and the saved ones".into()
             }
             near => near.to_string(),
         };
