@@ -239,10 +239,21 @@ pub fn edit(bridge: &Bridge, text: &str, edit: &Edit) -> Result<Edited, String> 
     })
 }
 
-/// Saves text as a script file, and keeps the text beside it.
-pub fn save(bridge: &Bridge, file: u16, text: &str) -> Result<(), Error> {
+/// Saves text as a script file, and keeps the text beside it. `lines` are
+/// messages to write too: bank, number, text.
+pub fn save(
+    bridge: &Bridge,
+    file: u16,
+    text: &str,
+    lines: &[(usize, usize, String)],
+) -> Result<(), Error> {
     let wrong = |e: scripttext::Error| Error::BadPath(format!("Line {}: {}", e.line, e.message));
     let (tree, _) = scripttext::parse(text, &*names(bridge)?).map_err(wrong)?;
+    // Nothing is written when the script has a problem.
+    scripttree::write(&tree).map_err(Error::BadPath)?;
+    if !lines.is_empty() {
+        catalog::set_text_lines(bridge, STORY_TEXT, lines)?;
+    }
     save_tree(bridge, file, &tree)
 }
 

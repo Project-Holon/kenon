@@ -514,12 +514,12 @@ fn saved_scripts_open_again() {
     let text = before
         .text
         .replacen("{\n", "{\n    // Mine\n    Wait(30)\n", 1);
-    scriptfiles::save(&bridge, file, &text).unwrap();
+    scriptfiles::save(&bridge, file, &text, &[]).unwrap();
     let after = scriptfiles::open(&bridge, file).unwrap();
     assert!(after.about.changed && !after.foreign);
     assert_eq!(after.text, text);
 
-    scriptfiles::save(&bridge, file, &before.text).unwrap();
+    scriptfiles::save(&bridge, file, &before.text, &[]).unwrap();
     let back = scriptfiles::open(&bridge, file).unwrap();
     assert!(!back.about.changed);
     assert_eq!(back.text, before.text);

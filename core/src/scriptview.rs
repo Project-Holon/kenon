@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::fieldscript::Kind;
 use crate::scripthelp::{self, ArgHelp};
 use crate::scripttext::{self, Error, Names, Span};
-use crate::scripttree::{Case, Part, Row, Stmt, Tree, Value, What};
+use crate::scripttree::{Case, Part, Row, Stmt, Test, Tree, Value, What, COMPARES};
 
 /// What a number stands for, for showing only: the text of a message, the
 /// name of a trainer or a zone. The second number is the text bank.
@@ -27,6 +27,9 @@ pub struct Node {
     /// The name, test, variable or comment.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub head: String,
+    /// The test of an if or while, when it is no mix of `and` and `or`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub test: Option<TestView>,
     /// The number of the command or the shared script.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub op: Option<u16>,
@@ -36,6 +39,61 @@ pub struct Node {
     pub note: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub blocks: Vec<Block>,
+}
+
+/// Comparisons with one word between them, each as the text has it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TestView {
+    /// `and` or `or`, with more than one.
+    pub join: &'static str,
+    pub items: Vec<TestItem>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum TestItem {
+    Compare {
+        left: String,
+        how: &'static str,
+        right: String,
+    },
+    Flag {
+        flag: String,
+        set: bool,
+    },
+}
+
+fn test_view(test: &Test) -> Option<TestView> {
+    fn collect(test: &Test, join: &mut &'static str, out: &mut Vec<TestItem>) -> Option<()> {
+        let (left, word, right) = match test {
+            Test::Compare { left, how, right } => {
+                out.push(TestItem::Compare {
+                    left: scripttext::side_text(*left),
+                    how: COMPARES.get(usize::from(*how))?,
+                    right: scripttext::side_text(*right),
+                });
+                return Some(());
+            }
+            Test::Flag { flag, set } => {
+                out.push(TestItem::Flag {
+                    flag: scripttext::number_or_var(*flag),
+                    set: *set,
+                });
+                return Some(());
+            }
+            Test::And { left, right } => (left, "and", right),
+            Test::Or { left, right } => (left, "or", right),
+        };
+        if !join.is_empty() && *join != word {
+            return None;
+        }
+        *join = word;
+        collect(left, join, out)?;
+        collect(right, join, out)
+    }
+    let (mut join, mut items) = ("", Vec::new());
+    collect(test, &mut join, &mut items)?;
+    Some(TestView { join, items })
 }
 
 /// A value of a statement, as the text has it.
@@ -162,6 +220,7 @@ impl Viewer<'_> {
             lines: self.lines.next().unwrap_or_default(),
             kind,
             head: String::new(),
+            test: None,
             op: None,
             fields: Vec::new(),
             note: None,
@@ -266,6 +325,9 @@ impl Viewer<'_> {
         let mut node = self.node(&path, stmt.what.kind());
         node.note.clone_from(&stmt.note);
         node.head = scripttext::head(&stmt.what);
+        if let What::If { test, .. } | What::While { test, .. } = &stmt.what {
+            node.test = test_view(test);
+        }
         match &stmt.what {
             What::Command { op, args } => {
                 node.op = Some(*op);

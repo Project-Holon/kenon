@@ -1459,6 +1459,101 @@ fn drop_move_script(state: State<AppState>, id: usize) -> Result<(), String> {
     kenon_core::move_anims::drop_script(&bridge, id).map_err(|e| e.to_string())
 }
 
+// The field scripts (core scriptfiles.rs).
+
+#[tauri::command]
+async fn script_files(
+    state: State<'_, AppState>,
+) -> Result<Vec<kenon_core::scriptfiles::ScriptFile>, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::scriptfiles::list(&bridge).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn script_catalogue() -> kenon_core::scriptfiles::Catalogue {
+    kenon_core::scriptfiles::catalogue()
+}
+
+#[tauri::command]
+async fn open_script_file(
+    state: State<'_, AppState>,
+    file: u16,
+) -> Result<kenon_core::scriptfiles::Opened, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::scriptfiles::open(&bridge, file).map_err(|e| e.to_string())
+}
+
+/// The blocks of a script's text, or its first problem.
+#[tauri::command]
+async fn check_script(
+    state: State<'_, AppState>,
+    bank: u16,
+    text: String,
+) -> Result<kenon_core::scriptfiles::Checked, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::scriptfiles::check(&bridge, bank, &text).map_err(|e| e.to_string())
+}
+
+/// Does changes of the block view on the text, all or none.
+#[tauri::command]
+async fn edit_script(
+    state: State<'_, AppState>,
+    text: String,
+    edits: Vec<kenon_core::scriptview::Edit>,
+) -> Result<kenon_core::scriptview::Edited, String> {
+    let bridge = state.need_bridge()?;
+    let mut done = kenon_core::scriptview::Edited { text, select: None };
+    for edit in &edits {
+        done = kenon_core::scriptfiles::edit(&bridge, &done.text, edit)?;
+    }
+    Ok(done)
+}
+
+/// Saves a script file, and the messages changed with it.
+#[tauri::command]
+async fn save_script(
+    state: State<'_, AppState>,
+    file: u16,
+    text: String,
+    lines: Vec<(usize, usize, String)>,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::scriptfiles::save(&bridge, file, &text, &lines).map_err(|e| e.to_string())
+}
+
+/// The file, text bank and place in the file of a zone's script id.
+#[tauri::command]
+async fn locate_script(
+    state: State<'_, AppState>,
+    zone: usize,
+    id: u16,
+) -> Result<Option<(u16, u16, usize)>, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::scripts::locate(&bridge, zone, id).map_err(|e| e.to_string())
+}
+
+/// Copies a script into the zone's own file.
+#[tauri::command]
+async fn copy_script(
+    state: State<'_, AppState>,
+    zone: usize,
+    id: u16,
+) -> Result<kenon_core::scriptfiles::NewScript, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::scriptfiles::copy_script(&bridge, zone, id).map_err(|e| e.to_string())
+}
+
+/// Adds a script to the zone's own file.
+#[tauri::command]
+async fn add_script(
+    state: State<'_, AppState>,
+    zone: usize,
+    text: String,
+) -> Result<kenon_core::scriptfiles::NewScript, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::scriptfiles::add_script(&bridge, zone, &text).map_err(|e| e.to_string())
+}
+
 /// The added moves that have their own script (others can play them).
 #[tauri::command]
 fn own_move_scripts(state: State<AppState>) -> Result<Vec<usize>, String> {
@@ -3380,6 +3475,15 @@ pub fn run() {
             copy_move_script,
             drop_move_script,
             own_move_scripts,
+            script_files,
+            script_catalogue,
+            open_script_file,
+            check_script,
+            edit_script,
+            save_script,
+            locate_script,
+            copy_script,
+            add_script,
             check_effect_script,
             set_move_anim,
             preview_move,

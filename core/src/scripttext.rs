@@ -562,7 +562,7 @@ fn run_meanings(script: u16) -> impl Iterator<Item = &'static str> {
         .chain(std::iter::repeat(""))
 }
 
-fn number_or_var(n: u16) -> String {
+pub(crate) fn number_or_var(n: u16) -> String {
     if VARIABLES.contains(&n.into()) {
         var_name(n)
     } else {
@@ -570,7 +570,7 @@ fn number_or_var(n: u16) -> String {
     }
 }
 
-fn side_text(side: Side) -> String {
+pub(crate) fn side_text(side: Side) -> String {
     match side {
         Side::Num(n) => n.to_string(),
         Side::Var(n) => number_or_var(n),
