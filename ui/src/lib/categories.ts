@@ -11,6 +11,7 @@ export type Category =
   | { id: string; label: string; kind: "files" }
   | { id: string; label: string; kind: "cries" }
   | { id: string; label: string; kind: "worldmap" }
+  | { id: string; label: string; kind: "scripts" }
   | { id: string; label: string; kind: "abilities" }
   | { id: string; label: string; kind: "types" }
   | { id: string; label: string; kind: "machines" }
@@ -74,6 +75,7 @@ export const GROUPS: Group[] = [
     label: "World",
     items: [
       { id: "world-map", label: "Overworld map", kind: "worldmap" },
+      { id: "scripts", label: "Scripts", kind: "scripts" },
       { id: "trainers", label: "Trainers", kind: "table", tables: ["trainers", "trainerParties"] },
       { id: "trainer-sprites", label: "Trainer front sprites", kind: "graphics", archive: 72 },
       { id: "trainer-sprites-back", label: "Trainer back sprites", kind: "graphics", archive: 73 },

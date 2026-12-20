@@ -1,0 +1,2445 @@
+# What the script editor calls flags, saved variables, looks, sounds, shared
+# scripts, Battle Subway jobs and subs (scriptnames.rs). A script file
+# before the number is for one file only: the game clears flags 1 to 99 and
+# variables 4000 to 401f when a map is entered.
+
+flag | 100 | Talked to a Pokémon Center nurse
+flag | 101 | Told about Pokérus
+flag | 105 | Told about the Union Room
+flag | 109 | Got the Poké Ball, Accumula Town
+flag | 111 | Got the Great Ball, Striaton City
+flag | 112 | Talked to the Day-Care lady
+flag | 113 | Lost the practice battle, Striaton school
+flag | 115 | Finished Fennel's introduction
+flag | 116 | Lost to the first gym trainer, Nimbasa Gym
+flag | 117 | Lost to the second gym trainer, Nimbasa Gym
+flag | 118 | Got the Fresh Water, Striaton Gym
+flag | 119 | Got the Fresh Water, Nacrene Gym
+flag | 120 | Got the Fresh Water, Castelia Gym
+flag | 121 | Got the Fresh Water, Nimbasa Gym
+flag | 122 | Got the Fresh Water, Driftveil Gym
+flag | 123 | Got the Fresh Water, Mistralton Gym
+flag | 124 | Got the Fresh Water, Icirrus Gym
+flag | 125 | Got the Fresh Water, Opelucid Gym
+flag | 126 | Dragon Skull stolen
+flag | 128 | Beat the first trainer, Nacrene Gym
+flag | 129 | Finished the book questions, Nacrene Gym
+flag | 130 | Pressed the first hidden switch, Castelia Gym
+flag | 131 | Pressed the second hidden switch, Castelia Gym
+flag | 132 | Got the Potion, Route 1
+flag | 133 | Got TM57, Route 7
+flag | 134 | Got the RageCandyBar, Icirrus City
+flag | 135 | Got TM31, Icirrus City
+flag | 136 | Passed Badge Gate 1
+flag | 137 | Passed Badge Gate 2
+flag | 138 | Passed Badge Gate 3
+flag | 139 | Passed Badge Gate 4
+flag | 140 | Passed Badge Gate 5
+flag | 141 | Passed Badge Gate 6
+flag | 142 | Passed Badge Gate 7
+flag | 143 | Passed Badge Gate 8
+flag | 144 | Got the Sharp Beak, Mistralton City
+flag | 145 | Got the Cover or Plume Fossil
+flag | 146 | Asked about the fossil, Relic Castle
+flag | 147 | Got the Repeat Balls, Driftveil City
+flag | 148 | Traded for Cottonee or Petilil
+flag | 149 | Told about the Poké Transfer Lab
+flag | 150 | Talked to the Move Reminder
+flag | 153 | Saved the Day-Care Man
+flag | 154 | Talked to the mayor, Black City
+flag | 155 | Talked to the mayor, White Forest
+flag | 162 | Talked about trades, Trade center
+flag | 163 | Got the Exp. Share, Battle Company
+flag | 164 | Got the Lemonade, Castelia City
+flag | 165 | Got the Electric Guitar, Route 5
+flag | 166 | Cobalion is gone for good
+flag | 167 | Terrakion is gone for good
+flag | 168 | Virizion is gone for good
+flag | 169 | Got the Nuggets, Chargestone Cave
+flag | 172 | Told about Hidden Power, Mistralton City
+flag | 174 | Got TM54 from Juniper
+flag | 175 | Got TM17 from Juniper
+flag | 176 | Got TM10 from Juniper
+flag | 180 | Got the Cell Battery, Opelucid City
+flag | 181 | Met Skyla, Mistralton City
+flag | 182 | Met Cobalion
+flag | 185 | Castle rose around the League
+flag | 187 | Got the Big Pearl, Striaton City
+flag | 188 | Juniper rated the Pokédex
+flag | 189 | Got the Dusk Ball, Striaton City
+flag | 190 | Won the type quiz, Striaton school
+flag | 191 | Got the Scope Lens, Castelia City
+flag | 192 | Won the practice battle, Striaton school
+flag | 193 | Turned down the move request, Driftveil City
+flag | 194 | Timed survey done: Version
+flag | 195 | Head-count survey done: Version
+flag | 196 | Timed survey done: First Pokémon
+flag | 197 | Head-count survey done: First Pokémon
+flag | 198 | Timed survey done: Play time
+flag | 199 | Head-count survey done: Play time
+flag | 200 | Timed survey done: Men or women
+flag | 201 | Head-count survey done: Men or women
+flag | 202 | Timed survey done: Jobs
+flag | 203 | Head-count survey done: Jobs
+flag | 204 | Timed survey done: Hobbies
+flag | 205 | Head-count survey done: Hobbies
+flag | 206 | Timed survey done: Battles or trades
+flag | 207 | Head-count survey done: Battles or trades
+flag | 208 | Timed survey done: Kind of Pokémon
+flag | 209 | Head-count survey done: Kind of Pokémon
+flag | 210 | Timed survey done: Pokémon type
+flag | 211 | Head-count survey done: Pokémon type
+flag | 212 | Timed survey done: Where to live
+flag | 213 | Head-count survey done: Where to live
+flag | 214 | Timed survey done: What is important
+flag | 215 | Head-count survey done: What is important
+flag | 216 | Timed survey done: Kinds of people
+flag | 217 | Head-count survey done: Kinds of people
+flag | 218 | Timed survey done: Seasons
+flag | 219 | Head-count survey done: Seasons
+flag | 220 | Timed survey done: Art
+flag | 221 | Head-count survey done: Art
+flag | 222 | Timed survey done: Music
+flag | 223 | Head-count survey done: Music
+flag | 224 | Timed survey done: TV and movies
+flag | 225 | Head-count survey done: TV and movies
+flag | 226 | Timed survey done: School
+flag | 227 | Head-count survey done: School
+flag | 228 | Timed survey done: Study
+flag | 229 | Head-count survey done: Study
+flag | 230 | Timed survey done: Sports
+flag | 231 | Head-count survey done: Sports
+flag | 232 | Timed survey done: Holidays
+flag | 233 | Head-count survey done: Holidays
+flag | 234 | Timed survey done: Dream jobs
+flag | 235 | Head-count survey done: Dream jobs
+flag | 236 | Timed survey done: Gym Leaders
+flag | 237 | Head-count survey done: Gym Leaders
+flag | 238 | Timed survey done: Fun of Pokémon
+flag | 239 | Head-count survey done: Fun of Pokémon
+flag | 240 | Questionnaire answered: Details about people
+flag | 241 | Questionnaire answered: Pokémon favorites
+flag | 242 | Questionnaire answered: Ideals and values
+flag | 243 | Questionnaire answered: Likable people
+flag | 244 | Questionnaire answered: Preferences
+flag | 245 | Questionnaire answered: Entertainment
+flag | 246 | Questionnaire answered: School life
+flag | 247 | Questionnaire answered: Sports and pastimes
+flag | 248 | Questionnaire answered: More about Pokémon
+flag | 249 | Turned down the battle, Opelucid City
+flag | 250 | Met the Pokédex collector, Icirrus City
+flag | 251 | Got the Exp. Share, Icirrus City
+flag | 252 | Got the Cleanse Tag, Icirrus City
+flag | 253 | Got the King's Rock, Icirrus City
+flag | 254 | Became a statistician, Passerby Analytics
+flag | 255 | Asked for a questionnaire, Passerby Analytics
+flag | 256 | Told a favorite greeting, Passerby Analytics
+flag | 257 | Got the Poké Ball, Passerby Analytics
+flag | 258 | Got TM42, Route 8
+flag | 259 | Got TM56, Route 9
+flag | 260 | Got TM43, Tubeline Bridge
+flag | 261 | Got the Shiny Stone, Route 6
+flag | 262 | Got the Thunderstone, Shopping Mall Nine
+flag | 263 | Got the Dusk Stone, Route 10
+flag | 264 | Got the Shell Bell, Driftveil City
+flag | 265 | Got TM44, Castelia City
+flag | 266 | Got the Quick and Timer Balls, Castelia City
+flag | 267 | Got TM49, Musical Theater
+flag | 268 | Got the Quick Claw, Castelia gate
+flag | 269 | Got the elemental stone, Castelia City
+flag | 270 | Got TM45, Castelia City
+flag | 271 | Got TM94, Pinwheel Forest
+flag | 272 | Got TM28, Route 4
+flag | 273 | Got the Sun Stone, Nimbasa City
+flag | 274 | Opened the wall on floor 3, Abyssal Ruins
+flag | 275 | Opened the wall on floor 2, Abyssal Ruins
+flag | 276 | Got the Soft Sand, Desert Resort
+flag | 277 | Visited Relic Castle
+flag | 278 | Keldeo event done, Moor of Icirrus
+flag | 279 | Met the treasure hunter, Route 13
+flag | 280 | Traded for Emolga, Driftveil City
+flag | 281 | Showed Whimsicott or Lilligant, Castelia City
+flag | 282 | Beat the first grunt, Cold Storage container
+flag | 283 | Beat the second grunt, Cold Storage container
+flag | 284 | Beat the third grunt, Cold Storage container
+flag | 285 | Beat the fourth grunt, Cold Storage container
+flag | 286 | Checked which game is on, Nimbasa stadiums
+flag | 287 | Got the Unova Pokédex award
+flag | 288 | Got the National Pokédex award
+flag | 289 | Told about the lost boy, Game Freak office
+flag | 290 | Got HM04, Nimbasa City
+flag | 291 | Talked to the suspicious woman, Lostlorn Forest
+flag | 292 | Met the Maid who buys mushrooms
+flag | 293 | Met the ore collector
+flag | 294 | Met the billionaire
+flag | 295 | Told about the cruise, Royal Unova
+flag | 300 | Finished the Dragonspiral Tower story
+flag | 301 | Got the type-boosting item, Nacrene City
+flag | 302 | Told about the Pokémon League entrance
+flag | 306 | Sold an item to the billionaire
+flag | 307 | Reshiram or Zekrom is gone for good
+flag | 308 | Opened the Lock Capsule
+flag | 310 | Got the Old Gateau from Cedric Juniper
+flag | 312 | Got the Destiny Knot, Opelucid City
+flag | 313 | Landorus is gone for good
+flag | 314 | Talked about the Egg, Route 18
+flag | 315 | Got the Larvesta Egg
+flag | 316 | Got the Rocky Helmet, Cold Storage
+flag | 317 | Saw Tornadus and Thundurus, Abundant Shrine
+flag | 318 | Got Gram 1, Route 13
+flag | 319 | Got Gram 3, Route 13
+flag | 320 | Found a Gram since the last talk with Wingull
+flag | 321 | Met Wingull, Route 13
+flag | 322 | Joined the Hip Waders, Village Bridge
+flag | 323 | Met the lost-and-found keeper, Anville Town
+flag | 324 | Got the Float Stone, Opelucid City
+flag | 325 | Got the Ring Target, Opelucid City
+flag | 326 | Talked to the musical's owner after a show
+flag | 327 | Took part in a musical
+flag | 328 | Got the Eviolite, Castelia City
+flag | 329 | Got the Gracidea, Lacunosa Town
+flag | 331 | Got the League box wallpapers
+flag | 332 | Got the Alder box wallpapers
+flag | 333 | Beat the rotation battler, Black City
+flag | 334 | Beat the Gentleman, Black City
+flag | 335 | Beat the School Kid, White Forest
+flag | 336 | Beat the parent, White Forest
+flag | 337 | Showed the Liberty Pass, Castelia City
+flag | 338 | Kyurem is gone for good
+flag | 339 | Bought the Magikarp, Marvelous Bridge
+flag | 340 | Juniper and Bianca are talking, Chargestone Cave
+flag | 341 | Met the stat item buyer
+flag | 342 | Met the Judge
+flag | 343 | Told about combo moves
+flag | 344 | Beat Zoroark, Lostlorn Forest
+flag | 345 | Greeted in another player's Entralink
+flag | 346 | Got HM06, Undella Town
+flag | 347 | Traded for Munchlax, Route 7
+flag | 348 | Volcarona is gone for good
+flag | 349 | Caught one Deerling form for the lab
+flag | 350 | Caught every Deerling form for the lab
+flag | 351 | Told about Bianca's work
+flag | 352 | Beat the trade partner, Driftveil City
+flag | 353 | Met Cheren in Victory Road
+flag | 355 | Trade partner is ready to battle, Nacrene City
+flag | 356 | Got the plate, Route 13
+flag | 357 | Entered the Pokémon League
+flag | 358 | Saw Cresselia vanish, Marvelous Bridge
+flag | 359 | Got the Prism Scale, Undella Town
+flag | 360 | Traded for Rotom, Route 15
+flag | 361 | Told about the globe, Castelia Center
+flag | 362 | Got the Ultra Ball, N's Castle
+flag | 363 | Talked about the train, Anville Town
+flag | 365 | Got the Expert Belt, Driftveil City
+flag | 366 | Got the Soothe Bell, Nimbasa City
+flag | 367 | Got the Macho Brace, Nimbasa gate
+flag | 368 | Talk with Looker waits, Nuvema Town
+flag | 369 | Got the mayor's prize money, Black City
+flag | 500 | Hide Cheren, your room
+flag | 501 | Hide Bianca, your room
+flag | 505 | Hide Juniper, her lab
+flag | 506 | Hide Cheren, Juniper's lab
+flag | 507 | Hide Bianca, Juniper's lab
+flag | 508 | Hide Juniper, Route 1
+flag | 511 | Hide Juniper, Accumula Center
+flag | 512 | Hide Bianca, her house
+flag | 513 | Hide Cheren, Nuvema Town
+flag | 514 | Hide Bianca, Nuvema Town
+flag | 515 | Hide Cheren and Bianca, Route 1
+flag | 517 | Hide the fleeing grunts and Cheren, Route 3
+flag | 518 | Hide Bianca, Accumula Center
+flag | 519 | Not used (519)
+flag | 520 | Hide Juniper, Accumula Town
+flag | 521 | Hide Cheren, Accumula Town
+flag | 522 | Hide the two speech guards, Accumula Town
+flag | 523 | Hide Ghetsis and his grunts, Accumula Town
+flag | 524 | Hide N, Accumula Town
+flag | 525 | Hide the speech crowd, Accumula Town
+flag | 528 | Hide Cheren in the crowd, Accumula Town
+flag | 529 | Not used (529)
+flag | 530 | Hide Chili and Cress, Striaton Gym
+flag | 531 | Hide the boy blocking the way, Dreamyard
+flag | 532 | Hide Bianca, Dreamyard
+flag | 533 | Hide Munna and the grunts, Dreamyard
+flag | 534 | Hide the Dream Mist, Dreamyard
+flag | 535 | Hide Cheren and Bianca, your house
+flag | 536 | Hide the first gym trainer, Nimbasa Gym
+flag | 537 | Hide the second gym trainer, Nimbasa Gym
+flag | 538 | Hide Clyde, Striaton City
+flag | 539 | Hide Cilan, Striaton City
+flag | 540 | Hide Fennel, Striaton City
+flag | 541 | Hide Fennel on the first floor, Striaton City
+flag | 542 | Hide Cheren, Striaton school
+flag | 543 | Hide the grunts and the Day-Care Man, Nimbasa City
+flag | 544 | Hide Cheren at the entrance, Cold Storage
+flag | 545 | Hide Cheren inside, Cold Storage
+flag | 546 | Hide the returned workers, Cold Storage
+flag | 547 | Hide Cheren and Bianca, Nacrene Museum
+flag | 548 | Hide Burgh, outer Pinwheel Forest
+flag | 549 | Hide the last grunts, Pinwheel Forest
+flag | 550 | Hide the hiding grunts, Pinwheel Forest
+flag | 551 | Hide Lenora, Pinwheel Forest
+flag | 552 | Hide Burgh, Pinwheel Forest
+flag | 553 | Hide N, Nimbasa amusement park
+flag | 554 | Hide Clay and Cheren at the bridge, Driftveil City
+flag | 555 | Hide Clay and Cheren, Driftveil City
+flag | 557 | Hide the caught Team Plasma, Driftveil City
+flag | 558 | Hide Cheren, outside Cold Storage
+flag | 559 | Hide the worker, outside Cold Storage
+flag | 560 | Hide the Clerk blocking the way, Driftveil City
+flag | 561 | Hide Bianca, Nimbasa City
+flag | 562 | Hide Lenora, Nacrene City
+flag | 563 | Hide Burgh, Cheren and Bianca, Nacrene City
+flag | 564 | Hide Lenora, Nacrene Gym
+flag | 565 | Hide Elesa, Nimbasa Gym
+flag | 566 | Hide Cheren, Route 5
+flag | 567 | Hide Elesa, Route 5
+flag | 568 | Hide Alder and the children, Route 5
+flag | 569 | Hide the Dragon Skull, Nacrene Museum
+flag | 570 | Hide the first hidden Harlequin, Castelia Gym
+flag | 571 | Hide the second hidden Harlequin, Castelia Gym
+flag | 572 | Hide the girl and Bianca, Route 3
+flag | 573 | Hide Cheren at the tall grass, Route 3
+flag | 574 | Hide Cheren and the grunts, Wellspring Cave
+flag | 575 | Hide Clay and Cheren, Twist Mountain
+flag | 576 | Hide Cheren, Icirrus City
+flag | 577 | Hide Bianca, Icirrus City
+flag | 578 | Hide Brycen and the Shadow Triad, Icirrus City
+flag | 579 | Hide Cedric Juniper, Icirrus City
+flag | 580 | Hide Brycen, Icirrus Gym
+flag | 581 | Hide Skyla and Cedric Juniper, Mistralton City
+flag | 582 | Hide Clay, Chargestone Cave
+flag | 583 | Hide the web, Chargestone Cave
+flag | 584 | Hide Bianca and Juniper, Chargestone Cave
+flag | 585 | Hide N, Chargestone Cave
+flag | 587 | Hide Cheren at the entrance, Desert Resort
+flag | 588 | Hide Cheren after the castle, Desert Resort
+flag | 589 | Hide Alder, Desert Resort
+flag | 590 | Hide the grunts, Relic Castle
+flag | 594 | Hide Cheren and Bianca, Route 10
+flag | 595 | Hide N, Champion's room
+flag | 596 | Hide Alder in the battle scene, Champion's room
+flag | 598 | Hide the traffic cone, Driftveil Gym
+flag | 599 | Hide Alder, Champion's room
+flag | 600 | Hide Cheren, Champion's room
+flag | 601 | Hide the Gym Leaders, N's Castle
+flag | 602 | Hide Cedric Juniper, Dragonspiral Tower
+flag | 603 | Hide Cheren, Dragonspiral Tower
+flag | 604 | Hide Bianca, Dragonspiral Tower
+flag | 605 | Hide Alder, Dragonspiral Tower
+flag | 606 | Hide Brycen, Dragonspiral Tower
+flag | 607 | Hide Brycen and Cedric Juniper, inside Dragonspiral Tower
+flag | 609 | Hide Cheren, Brycen and the grunts, Dragonspiral Tower
+flag | 611 | Hide the Sage and the grunts, Dragonspiral Tower
+flag | 612 | Hide N, top of Dragonspiral Tower
+flag | 613 | Hide Cheren and Brycen, top of Dragonspiral Tower
+flag | 614 | Hide Juniper, Cedric Juniper and Alder, Nacrene City
+flag | 615 | Hide the battle partner, Battle Subway
+flag | 616 | Hide the other battle partner, Battle Subway
+flag | 617 | Hide Ghetsis, Alder and Cheren, N's Castle
+flag | 618 | Not used (618)
+flag | 619 | Hide Team Plasma's speech and its crowd, Opelucid City
+flag | 620 | Hide the bodyguard, Opelucid City
+flag | 621 | Hide Drayden, his house
+flag | 622 | Hide Iris, Drayden's house
+flag | 623 | Hide the stone, Nacrene Museum
+flag | 624 | Hide the statues, Dragonspiral Tower
+flag | 625 | Hide the Day-Care Man, Route 3
+flag | 626 | Hide the grunts, Cold Storage
+flag | 627 | Hide the first visitors, Black City
+flag | 628 | Hide the second visitors, Black City
+flag | 629 | Hide the third visitors, Black City
+flag | 630 | Hide the fourth visitors, Black City
+flag | 631 | Hide the first visitors, White Forest
+flag | 632 | Hide the second visitors, White Forest
+flag | 633 | Hide the third visitors, White Forest
+flag | 634 | Hide the fourth visitors, White Forest
+flag | 635 | Hide Cheren at the cave, Route 3
+flag | 636 | Hide Gorm, Pinwheel Forest
+flag | 637 | Hide the two who talk after the speech, Accumula Town
+flag | 638 | Hide the people of the town, Accumula Town
+flag | 639 | Hide the theater owner, Nimbasa City
+flag | 640 | Hide Cheren, Route 4
+flag | 641 | Hide Burgh, Castelia City
+flag | 642 | Hide the first visitor, Unity Tower
+flag | 643 | Hide the second visitor, Unity Tower
+flag | 644 | Hide the third visitor, Unity Tower
+flag | 645 | Hide the fourth visitor, Unity Tower
+flag | 646 | Hide the fifth visitor, Unity Tower
+flag | 647 | Hide the old man, Castelia City
+flag | 648 | Hide the thieves, Nacrene Museum
+flag | 649 | Hide Cobalion
+flag | 650 | Hide Terrakion
+flag | 651 | Hide Virizion
+flag | 652 | Hide the boulder to Terrakion, Victory Road
+flag | 653 | Hide the boulders to Virizion, Pinwheel Forest
+flag | 654 | Hide the battle partner, Gear Station
+flag | 655 | Hide the Shadow Triad, Chargestone Cave
+flag | 656 | Hide Cedric Juniper, Juniper's lab
+flag | 657 | Hide the delivery men, Pokémon Centers
+flag | 658 | Hide Alder and Cheren, Twist Mountain
+flag | 659 | Hide the grunt, Dragonspiral Tower
+flag | 660 | Hide N's dragon, N's Castle
+flag | 661 | Hide your dragon, N's Castle
+flag | 662 | Hide the item ball, Mistralton City
+flag | 663 | Hide the first Darmanitan statue, Desert Resort
+flag | 664 | Hide the second Darmanitan statue, Desert Resort
+flag | 665 | Hide the third Darmanitan statue, Desert Resort
+flag | 666 | Hide the fourth Darmanitan statue, Desert Resort
+flag | 667 | Hide the fifth Darmanitan statue, Desert Resort
+flag | 668 | Hide the two children, Mistralton City
+flag | 669 | Hide the grunt, Pokémon League
+flag | 670 | Hide the first visitor, Musical Theater
+flag | 671 | Hide the second visitor, Musical Theater
+flag | 672 | Hide the third visitor, Musical Theater
+flag | 673 | Hide the fourth visitor, Musical Theater
+flag | 674 | Hide the fifth visitor, Musical Theater
+flag | 675 | Hide the Patrat for the lesson, Juniper's lab
+flag | 676 | Hide Skyla, Celestial Tower
+flag | 677 | Hide the grunt at the exit, Twist Mountain
+flag | 678 | Hide Cheren at the exit, Twist Mountain
+flag | 679 | Hide Mom, Nuvema Town
+flag | 680 | Hide the gift box, your room
+flag | 681 | Hide the Unova Pokédex award, your room
+flag | 682 | Hide the National Pokédex award, your room
+flag | 683 | Hide the first subway trophy, your room
+flag | 684 | Hide the second subway trophy, your room
+flag | 685 | Hide the third subway trophy, your room
+flag | 686 | Hide Clyde, Mistralton City
+flag | 687 | Hide the worker, Twist Mountain
+flag | 688 | Hide Ryoku, Relic Castle entrance
+flag | 689 | Hide the line for Casteliacones, Castelia City
+flag | 690 | Hide the short line for Casteliacones, Castelia City
+flag | 693 | Hide Cobalion, Moor of Icirrus
+flag | 694 | Hide Terrakion, Moor of Icirrus
+flag | 695 | Hide Virizion, Moor of Icirrus
+flag | 696 | Hide Keldeo, Moor of Icirrus
+flag | 697 | Hide Juniper and Cheren, Nimbasa gate
+flag | 698 | Hide the old man, Moor of Icirrus
+flag | 699 | Hide the grunts, Nimbasa amusement park
+flag | 700 | Hide the second dancer, Castelia back street
+flag | 701 | Hide the third dancer, Castelia pier
+flag | 702 | Hide the second dancer, dance team
+flag | 703 | Hide the third dancer, dance team
+flag | 705 | Hide Giallo, Route 14
+flag | 706 | Hide Bronius, Chargestone Cave
+flag | 707 | Hide Gorm, Dreamyard
+flag | 708 | Hide Rood, Route 18
+flag | 709 | Hide the first passerby, Passerby Analytics
+flag | 710 | Hide the second passerby, Passerby Analytics
+flag | 711 | Hide the third passerby, Passerby Analytics
+flag | 712 | Hide the fourth passerby, Passerby Analytics
+flag | 713 | Hide the fifth passerby, Passerby Analytics
+flag | 714 | Hide the sixth passerby, Passerby Analytics
+flag | 715 | Hide the seventh passerby, Passerby Analytics
+flag | 716 | Hide Zinzolin, Cold Storage
+flag | 717 | Hide the grunt, Driftveil City
+flag | 718 | Hide the rider, Gear Station
+flag | 719 | Hide the trainers no script shows, Nimbasa stadiums
+flag | 720 | Hide the player after the seventh Badge, Nimbasa stadiums
+flag | 721 | Hide the player after the League, Nimbasa stadiums
+flag | 722 | Hide the Backers after the fifth Badge, Nimbasa stadiums
+flag | 723 | Hide the Backers after the League, Nimbasa stadiums
+flag | 724 | Hide the fourth guest trainer, Nimbasa stadiums
+flag | 725 | Hide the fifth guest trainer, Nimbasa stadiums
+flag | 726 | Hide the sixth guest trainer, Nimbasa stadiums
+flag | 727 | Hide the boy, Entralink
+flag | 728 | Hide the guards, Nimbasa stadiums
+flag | 729 | Hide the Celebi boy, Game Freak office
+flag | 730 | Hide the Zorua boy, Game Freak office
+flag | 731 | Hide Zorua, Game Freak office
+flag | 732 | Hide the Scientist, P2 Laboratory
+flag | 733 | Hide the suspicious woman, Lostlorn Forest
+flag | 734 | Hide the lost girl, Lostlorn Forest
+flag | 735 | Hide the visitor, Nimbasa amusement park
+flag | 736 | Hide Looker, your house
+flag | 737 | Hide Iris, Opelucid City
+flag | 738 | Hide the grunts, Chargestone Cave
+flag | 739 | Hide the grunts, Route 8
+flag | 740 | Hide the workers, Route 16
+flag | 741 | Hide the first of the Riches, Undella Town
+flag | 742 | Hide the first of the Riches, their villa
+flag | 743 | Hide the second of the Riches, their villa
+flag | 744 | Hide the third of the Riches, their villa
+flag | 745 | Hide the fourth of the Riches, their villa
+flag | 746 | Hide the fifth of the Riches, their villa
+flag | 747 | Hide the sixth of the Riches, their villa
+flag | 748 | Hide Musharna, Dreamyard
+flag | 749 | Hide the children at the shrine, Abundant Shrine
+flag | 750 | Hide Landorus
+flag | 751 | Hide Bianca and Lenora, Nacrene City
+flag | 752 | Hide the sixth visitor, Musical Theater
+flag | 753 | Hide the seventh visitor, Musical Theater
+flag | 754 | Hide the eighth visitor, Musical Theater
+flag | 755 | Hide the ninth visitor, Musical Theater
+flag | 756 | Hide the tenth visitor, Musical Theater
+flag | 757 | Hide the Ghetsis illusions, Dreamyard
+flag | 758 | Hide the Veteran at the ledge, Victory Road
+flag | 759 | Hide the Veteran below the ledge, Victory Road
+flag | 760 | Hide the guard, Victory Road gate
+flag | 761 | Hide the matchday crowd, Nimbasa stadiums
+flag | 762 | Hide the letter, Route 13
+flag | 763 | Hide Gram 2, Route 13
+flag | 764 | Hide the White version trainer, Opelucid City
+flag | 765 | Hide the Black version trainer, Opelucid City
+flag | 766 | Hide Reshiram or Zekrom, Dragonspiral Tower
+flag | 767 | Hide the first fake item ball, Route 6
+flag | 768 | Hide the second fake item ball, Route 6
+flag | 769 | Hide the first big fake item ball, Route 10
+flag | 770 | Hide the second big fake item ball, Route 10
+flag | 771 | Hide the first fake item ball, Route 10
+flag | 772 | Hide the second fake item ball, Route 10
+flag | 777 | Hide the Black Emperor gang, Tubeline Bridge
+flag | 778 | Hide the daytime people, Tubeline Bridge
+flag | 779 | Hide Victini
+flag | 780 | Hide Alder, Celestial Tower
+flag | 781 | Hide the people by day, Lacunosa Town
+flag | 782 | Hide the first family at home, Lacunosa Town
+flag | 783 | Hide the first child, Lacunosa Town
+flag | 784 | Hide the fisherman, Lacunosa Town
+flag | 785 | Hide the bald man, Lacunosa Town
+flag | 786 | Hide the policeman, Lacunosa Town
+flag | 787 | Hide the big man, Lacunosa Town
+flag | 788 | Hide Minccino, Lacunosa Town
+flag | 789 | Hide the working father, Lacunosa Town
+flag | 790 | Hide the rescued visitors, Liberty Garden
+flag | 791 | Hide the grunts, Liberty Garden
+flag | 792 | Hide the guard, Liberty Garden
+flag | 793 | Hide the guard, Liberty Garden lighthouse
+flag | 794 | Hide the grunt, Liberty Garden basement
+flag | 795 | Hide the fleeing grunts, Liberty Garden
+flag | 796 | Hide the grunts, Castelia pier
+flag | 797 | Hide Bianca and Iris, Castelia pier
+flag | 798 | Hide Iris and Bianca, Castelia back street
+flag | 799 | Hide Ghetsis and the Sages, Castelia building
+flag | 800 | Hide Burgh, Castelia back street
+flag | 801 | Hide Kyurem
+flag | 802 | Hide the summer visitors, Undella Town
+flag | 803 | Hide Ghetsis, throne hallway
+flag | 804 | Hide N, Mistralton City
+flag | 805 | Hide Cheren, Cold Storage container
+flag | 806 | Hide Ghetsis, Tubeline Bridge
+flag | 808 | Hide the first grunt, deep Relic Castle
+flag | 809 | Hide Ryoku and his grunt, deep Relic Castle
+flag | 810 | Hide Volcarona
+flag | 811 | Hide the Spring Form Deerling, Route 6 lab
+flag | 812 | Hide the Summer Form Deerling, Route 6 lab
+flag | 813 | Hide the Autumn Form Deerling, Route 6 lab
+flag | 814 | Hide the Winter Form Deerling, Route 6 lab
+flag | 815 | Hide Cheren, Route 5 after the League
+flag | 816 | Hide Cheren, Victory Road
+flag | 817 | Hide Bianca, Juniper's lab after the League
+flag | 818 | Hide the weekday passengers, Anville Town
+flag | 819 | Hide the weekend crowd, Anville Town
+flag | 820 | Hide the traffic cone, Dreamyard
+flag | 821 | Hide the fossil digger, Twist Mountain
+flag | 822 | Hide Cynthia, her villa
+flag | 823 | Hide Caitlin, Cynthia's villa
+flag | 824 | Hide Shauntal, Cynthia's villa
+flag | 825 | Hide Iris, Cynthia's villa
+flag | 826 | Hide Skyla, Cynthia's villa
+flag | 827 | Hide Elesa, Cynthia's villa
+flag | 828 | Hide Lenora, Cynthia's villa
+flag | 829 | Hide the Shadow Triad, Marvelous Bridge
+flag | 830 | Hide the White version trainer, upstairs in Opelucid City
+flag | 831 | Hide the Black version trainer, upstairs in Opelucid City
+flag | 832 | Hide the first trainer of the version pair, Route 7
+flag | 833 | Hide the second trainer of the version pair, Route 7
+flag | 834 | Hide the girl on the bridge, Marvelous Bridge
+flag | 835 | Hide the Patrat show, Marvelous Bridge
+flag | 836 | Hide the Patrat show, Village Bridge
+flag | 837 | Hide the guests, Village Bridge
+flag | 838 | Hide the Shadow Triad, Tubeline Bridge
+flag | 839 | Hide the grunts with Bronius, Chargestone Cave
+flag | 840 | Hide the winter obstacles, Twist Mountain
+flag | 841 | Hide the old man, Pinwheel Forest
+flag | 842 | Hide the Vs. Recorder woman, Nimbasa City
+flag | 843 | Hide the Smoke Ball, Castelia building
+flag | 2400 | Entered the Hall of Fame
+flag | 2401 | Got the first Pokémon
+flag | 2402 | Got the Pokédex
+flag | 2403 | Can run
+flag | 2404 | Strength is in use
+flag | 2406 | Continue from another place
+flag | 2409 | Beat Shauntal
+flag | 2410 | Beat Grimsley
+flag | 2411 | Beat Marshal
+flag | 2412 | Beat Caitlin
+flag | 2413 | Met Amanita
+flag | 2415 | Storm over Route 7
+flag | 2416 | Music of the Dragon Skull theft
+flag | 2417 | Beat the Striaton Gym
+flag | 2418 | Beat the Nacrene Gym
+flag | 2419 | Beat the Castelia Gym
+flag | 2420 | Beat the Nimbasa Gym
+flag | 2421 | Beat the Driftveil Gym
+flag | 2422 | Beat the Mistralton Gym
+flag | 2423 | Beat the Icirrus Gym
+flag | 2424 | Beat the Opelucid Gym, Black
+flag | 2425 | Beat the Opelucid Gym, White
+flag | 2427 | Beat Alder
+flag | 2428 | Music of N at the League
+flag | 2429 | Music of Icirrus City with Cheren
+flag | 2430 | Music of Juniper's lab
+flag | 2431 | Got the first Entralink mission
+flag | 2432 | Finished the first Entralink mission
+flag | 2433 | Got the first Pass Power
+flag | 2434 | Music of the first battle
+flag | 2435 | Music of the Game Freak composer
+flag | 2436 | Music of Team Plasma in Wellspring Cave
+flag | 2480 | Visited Nuvema Town
+flag | 2481 | Visited Accumula Town
+flag | 2482 | Visited Striaton City
+flag | 2483 | Visited Nacrene City
+flag | 2484 | Visited Castelia City
+flag | 2485 | Visited Nimbasa City
+flag | 2486 | Visited Driftveil City
+flag | 2487 | Visited Mistralton City
+flag | 2488 | Visited Icirrus City
+flag | 2489 | Visited Opelucid City
+flag | 2490 | Visited Lacunosa Town
+flag | 2491 | Visited the Pokémon League
+flag | 2492 | Visited Black City or White Forest
+flag | 2493 | Visited Undella Town
+flag | 2494 | Visited Unity Tower
+flag | 2495 | Visited Victory Road
+flag | 2730 | Today: got the Berry, White Forest
+flag | 2731 | Today: got the musical Prop, Opelucid City
+flag | 2732 | Today: artist picked a type, Castelia City
+flag | 2733 | Today: got the Berry from the artist, Castelia City
+flag | 2734 | Today: got a massage, Castelia City
+flag | 2735 | Today: bought a Casteliacone, Castelia City
+flag | 2736 | Today: got the Soda Pop, Nacrene City
+flag | 2737 | Today: smashed the challenge rock, Pinwheel Forest
+flag | 2739 | Today: move request picked, Driftveil City
+flag | 2740 | Today: got the Heart Scale, Driftveil City
+flag | 2741 | Today: visited the Icirrus Center
+flag | 2742 | Today: got the treasure, Route 13
+flag | 2743 | Today: beat the programmer, Game Freak office
+flag | 2744 | Today: took the Ferris wheel partner, Nimbasa City
+flag | 2745 | Today: stadium game picked, Nimbasa City
+flag | 2747 | Today: beat the first of the Riches, Undella Town
+flag | 2748 | Today: battled Musharna, Dreamyard
+flag | 2749 | Today: fish of the day picked, Village Bridge
+flag | 2751 | Today: version trainers reset, Opelucid City
+flag | 2752 | Today: beat the gang leader, Tubeline Bridge
+flag | 2753 | Today: got the Berry, Lacunosa Town
+flag | 2754 | Today: sailed on the Royal Unova
+flag | 2755 | Today: worked at the sandwich shop, Village Bridge
+flag | 2756 | Today: talked to Cheren, Victory Road
+flag | 2757 | Today: talked about work with Bianca
+flag | 2758 | Today: battled Bianca
+flag | 2759 | Today: beat Cynthia
+flag | 2760 | Today: villa guest picked, Undella Town
+flag | 2761 | Today: saw the Patrat show, Marvelous Bridge
+flag | 2762 | Today: got the Fossil, Twist Mountain
+flag | 2763 | Today: talked to Cynthia
+flag | 2764 | Today: got the rock, Route 8
+flag | 36:1 | Answered the first book question
+flag | 36:2 | Answered the second book question
+flag | 36:3 | Answered the third book question
+flag | 152:1 | Prize given
+flag | 194:10 | Elevator 1 is down
+flag | 194:11 | Elevator 2 is down
+flag | 194:12 | Elevator 3 is down
+flag | 194:13 | Elevator 4 is down
+flag | 194:14 | Elevator 5 is down
+flag | 194:15 | Elevator 6 is down
+flag | 403:1 | Hide the child
+flag | 510:1 | Working at the sandwich shop
+flag | 510:2 | Took the girl's order
+flag | 510:3 | Took the man's order
+flag | 510:4 | Took the big man's order
+flag | 510:5 | Took the boy's order
+flag | 510:6 | Sandwiches are ready
+flag | 510:7 | Served the girl
+flag | 510:8 | Served the man
+flag | 510:9 | Served the big man
+flag | 510:10 | Served the boy
+flag | 510:11 | Girl got the wrong sandwich
+flag | 510:12 | Man got the wrong sandwich
+flag | 510:13 | Big man got the wrong sandwich
+flag | 510:14 | Boy got the wrong sandwich
+flag | 638:16 | Watched the ledge jump, Route 2
+flag | 859:1 | Greeted by the Move Deleter
+
+variable | 4020 | look_1 | The look of characters that have look 162
+variable | 4021 | look_2 | The look of characters that have look 163
+variable | 4022 | look_3 | The look of characters that have look 164
+variable | 4023 | look_4 | The look of characters that have look 165
+variable | 4024 | look_5 | The look of characters that have look 166
+variable | 4025 | look_6 | The look of characters that have look 167
+variable | 4026 | look_7 | The look of characters that have look 168
+variable | 4027 | look_8 | The look of characters that have look 169
+variable | 4028 | look_9 | The look of characters that have look 170
+variable | 4029 | look_10 | The look of characters that have look 171
+variable | 402a | look_11 | The look of characters that have look 172
+variable | 402b | look_12 | The look of characters that have look 173
+variable | 402c | look_13 | The look of characters that have look 174
+variable | 402d | look_14 | The look of characters that have look 175
+variable | 402e | look_15 | The look of characters that have look 176
+variable | 402f | look_16 | The look of characters that have look 177
+variable | 4030 | starter | 0 Snivy, 1 Tepig, 2 Oshawott
+variable | 4031 | nacrene_museum_map | Set while the Dragon Skull is gone
+variable | 4032 | champion_room_map | Set while N's Castle stands at the League
+variable | 4033 | entralink_map | Set in another player's Entralink
+variable | 4034 | throne_room_map | Set once the wall of the throne room is broken
+variable | 4035 | dragonspiral_map | Set once Dragonspiral Tower is broken
+variable | 4036 | relic_castle_map | Set once the way to B6F is open
+variable | 4037 | player_room_map | Set while the player's room is a mess
+variable | 4038 | lostlorn_map | Set once the illusion is gone
+variable | 4039 | map_change_9 | Which version of a changing map part shows
+variable | 403a | map_change_10 | Which version of a changing map part shows
+variable | 4041 | return_to_center | 1 when the game goes back to the Pokémon Center's upper floor
+variable | 4077 | sage_statues_talk | 1 after the Hall of Fame, 2 after the talk at the Desert Resort
+variable | 4078 | bianca_house_story | 1 after the talk at Bianca's house
+variable | 4079 | juniper_lab_story | 1 after the professor gave the Pokédex
+variable | 407a | accumula_story | 1 the speech begins, 2 it is over, 3 N was battled
+variable | 407b | accumula_center_story | 1 Juniper shows the Center, 2 the party was healed, 3 the talk is over
+variable | 407c | route1_story | 1 the first catch was shown, 2 the catching contest is over
+variable | 407d | route2_story | 1 Mom's call is over, 2 Bianca was battled
+variable | 407e | route3_story | 1 the two children were battled, 2 Cheren told about the dark grass
+variable | 407f | first_departure | 1 after the talk with Mom, 2 after leaving the house
+variable | 4080 | nuvema_story | 1 the town map scene, 2 and 3 at the edge of the town, 4 Looker left, 5 done
+variable | 4081 | bedroom_story | 1 the gift box is open, 2 everybody chose a Pokémon
+variable | 4082 | striaton_gym_story | 1 to 4 the curtains, 5 the Leader came out
+variable | 4083 | dreamyard_boy_story | 1 after the boy's question, 2 after Pansage, Pansear or Panpour
+variable | 4084 | museum_story | 1 Hawes showed the museum, 2 the Dragon Skull is stolen, 3 done
+variable | 4085 | home_story | 1 after the first talk with Mom, 2 in the Hall of Fame, 3 Looker left
+variable | 4086 | fennel_story | 1 Fennel asked for the Dream Mist, 2 the C-Gear works
+variable | 4087 | fennel_stairs | 1 Fennel waits downstairs, 2 she went up
+variable | 4088 | striaton_city_story | 1 the Badge is won, 2 Fennel showed the way, 3 the Dream Mist is found
+variable | 4089 | nimbasa_story | 1 the Day-Care Man is safe, 2 Bianca saw the musical, 3 her father left
+variable | 408a | library_story | 1 to 6 the books found, 7 the stairs are open
+variable | 408b | cold_storage_story | 1 and 2 looking with Cheren, 3 to 7 the grunts beaten, 8 done
+variable | 408c | outer_pinwheel_story | 1 Burgh waits, 2 he showed the way
+variable | 408d | pinwheel_story | 1 and 2 the way in, 3 the Dragon Skull is back
+variable | 408e | amusement_park_story | 1 after the Ferris wheel with N
+variable | 408f | driftveil_story | 1 Clay at the bridge, 2 Cold Storage is free, 3 Team Plasma left, 4 the Badge is won, 5 Bianca was battled
+variable | 4090 | cold_storage_entrance | 1 after Cheren went in
+variable | 4091 | liberty_garden_story | 0 not visited, 1 to 4 Team Plasma is there, 5 Team Plasma is gone, 6 the player came back
+variable | 4092 | nacrene_story | 1 Cheren was battled, 2 the museum was seen, 3 and 4 the Dragon Skull, 5 it is back, 6 and 7 the dragon's stone
+variable | 4093 | route5_story | 1 the Nimbasa Badge is won, 2 Alder spoke, 3 Elesa opened the bridge
+variable | 4094 | dreamyard_story | 1 Fennel asked for the Dream Mist, 2 Bianca came, 3 the grunts, 4 the mist is found, 5 it was given
+variable | 4095 | plasma_chase_story | 1 to 4 chasing the grunts on Route 3, 5 the Pokémon is back
+variable | 4096 | twist_mountain_clay | 1 after the talk with Clay
+variable | 4097 | icirrus_story | 1 and 2 in front of the city, 3 the Badge is won, 4 and 5 to Dragonspiral Tower
+variable | 4099 | mistralton_story | 1 Skyla flew off, 2 the Badge is won, 3 N spoke
+variable | 409a | chargestone_entrance | 1 the Driftveil Badge is won, 2 Clay opened the cave
+variable | 409b | chargestone_story | 1 to 4 on the way to N, 5 N was battled
+variable | 409c | route4_story | 1 the Castelia Badge is won, 2 Cheren was battled
+variable | 409d | desert_resort_story | 1 the tower story is over, 2 Cheren waited at the entrance
+variable | 409e | relic_castle_entrance | 1 the sand is cleared
+variable | 409f | relic_castle_story | 1 Alder and Ghetsis were there
+variable | 40a1 | league_entrance | 1 after the guide's words
+variable | 40a2 | champion_story | 1 N beat Alder, 2 N was battled, 3 in the Hall of Fame
+variable | 40a4 | tubeline_story | 1 Ghetsis was there
+variable | 40a5 | castle_gym_leaders | 1 the Gym Leaders came
+variable | 40a6 | castle_rest_room | 1 after the words of Anthea and Concordia
+variable | 40a7 | dragonspiral_story | 1 the way in is open, 2 to 8 the floors, 9 N left
+variable | 40a8 | opelucid_story | 1 to 3 walking with Iris, 4 Drayden spoke
+variable | 40a9 | opelucid_gym_story | 1 the Badge is won
+variable | 40aa | pinwheel_grunts | How many grunts in the forest were beaten, 4 the Dragon Skull is back
+variable | 40ab | musical_prop | How many Props the fan gave
+variable | 40ac | castelia_gate_bianca | 1 the Castelia Badge is won, 2 Bianca was battled
+variable | 40ad | plasma_building_hint | 1 looking for Team Plasma, 2 Burgh showed the way
+variable | 40ae | transfer_lab_greeting | 1 after the greeting
+variable | 40af | castelia_pier_story | 1 Burgh asked for help, 2 he showed the way, 3 the grunts fled, 4 the Badge is won, 5 Bianca called
+variable | 40b0 | unity_tower_visits | 0 to 2 how well the guide knows the player
+variable | 40b1 | castelia_old_man | 1 after he walked by
+variable | 40b2 | building_guard | 1 the guard checked the player
+variable | 40b3 | musical_story | 1 after Bianca and the owner
+variable | 40b4 | twist_mountain_entrance | 1 the Mistralton Badge is won, 2 Cheren lost to Alder
+variable | 40b6 | throne_room_story | 1 to 3 the dragon came, 4 and 5 N was battled, 6 Ghetsis was battled
+variable | 40b7 | guidance_chamber_story | 1 after the words on the wall
+variable | 40b8 | master_ball_story | 1 the Opelucid Badge is won, 2 Juniper gave the Master Ball, 3 the call about the storm, 4 on Route 10
+variable | 40b9 | keldeo_story | 1 the old man waits, 2 and 3 Keldeo came
+variable | 40ba | celestial_tower_story | 1 Skyla at the bell, 2 it was rung
+variable | 40bb | twist_mountain_exit | 1 the grunt at the exit left
+variable | 40bc | loblolly_visit | 1 after Loblolly's question
+variable | 40bd | relic_castle_ryoku | 1 Ryoku spoke
+variable | 40be | hidden_maid | 1 she was found
+variable | 40bf | casteliacone_line | 0 the line is long, 1 bought today, 2 not the day for it
+variable | 40c0 | storm_story | 1 the storm on Route 7, 2 the woman told about it, 3 it flew away
+variable | 40c2 | nimbasa_gate_story | 1 after Juniper and Cheren
+variable | 40c3 | entralink_greeting | 1 after the first words
+variable | 40c4 | dance_team_story | 0 to 4 looking for the dancers
+variable | 40c5 | transfer_result | 1 back from the Poké Transfer
+variable | 40c6 | mall_entrance | 1 after the TM was thrown
+variable | 40c7 | zorua_story | 1 the boy was told, 3 Zorua joined
+variable | 40c8 | analytics_greeting | 1 the lady waits with the questionnaire
+variable | 40c9 | zoroark_story | 1 the fight began, 2 it is over
+variable | 40ca | p2_lab_story | 1 to 3 how far the Scientist was battled
+variable | 40cb | route8_story | 1 after Bianca
+variable | 40cc | sages_found | How many of the Seven Sages were found
+variable | 40cd | riches_beaten | How many of the Riches were beaten, 7 all
+variable | 40ce | landorus_story | 1 to 4 from the children's song to Landorus
+variable | 40cf | victory_road_ledge | 1 the Veteran jumped
+variable | 40d0 | victory_gate_story | 1 after the Hall of Fame
+variable | 40d1 | grams_found | How many Grams were found
+variable | 40d2 | celestial_alder | 1 Alder waits after the Hall of Fame, 2 he spoke
+variable | 40d3 | munna_theft | 1 Munna was stolen, 2 Burgh left
+variable | 40d4 | castle_seven_sages | 1 the Sages spoke
+variable | 40d5 | castle_n_room | 1 after N's room
+variable | 40d6 | vs_recorder_story | 1 the Vs. Recorder was given
+variable | 40d7 | burgh_away | 1 Burgh is back in the Gym
+variable | 40d8 | kyurem_story | 1 Kyurem roared, 2 it was battled
+variable | 40d9 | plasma_building_story | 1 Bianca asked to come, 2 Munna is back
+variable | 40da | undella_trade | 1 the trade partner is ready, 2 battled
+variable | 40db | black_emperors | 1 the gang is here, 2 its leader was battled
+variable | 40dc | ghetsis_hallway | 1 Ghetsis spoke
+variable | 40dd | abyssal_ruins_floor1 | 1 the wall is open
+variable | 40de | abyssal_ruins_floor2 | 1 a switch was pressed
+variable | 40df | abyssal_ruins_floor3 | 1 a switch was pressed
+variable | 40e0 | relic_castle_first_grunt | 1 battled
+variable | 40e1 | relic_castle_second_grunt | 1 battled
+variable | 40e2 | dreamyard_gorm | 1 Looker took Gorm away
+variable | 40e3 | charles_story | 0 not met, 1 met, 2 battled
+variable | 40e4 | cynthia_story | 1 met, 2 battled
+variable | 40e5 | marvelous_bridge_triad | 1 the Shadow Triad spoke
+variable | 40e6 | cresselia_girl | 1 the girl is on the bridge, 2 she vanished
+variable | 40e7 | route7_call | 1 after the call
+variable | 4110 | stadium_game | 0 none, 1 and 2 training, 3 a game
+variable | 4111 | not_used_4111 | No script changes it
+variable | 4112 | train_of_the_day | Which train is at Anville Town, 0 none
+variable | 4113 | fish_of_the_day | The Pokémon the Hip Waders ask for
+variable | 4114 | gang_pokemon | The Pokémon the gang leader asks for
+variable | 4115 | lost_item | The item the keeper has
+variable | 4116 | lost_item_count | How many of it, up to 10
+variable | 4118 | cynthia_line | What Cynthia says today
+variable | 4119 | caitlin_line | What Caitlin says today
+variable | 411a | shauntal_line | What Shauntal says today
+variable | 411b | iris_line | What Iris says today
+variable | 411c | skyla_line | What Skyla says today
+variable | 411d | elesa_line | What Elesa says today
+variable | 411e | lenora_line | What Lenora says today
+variable | 411f | stadium_trainer_1 | Today's guest trainer
+variable | 4120 | stadium_trainer_2 | Today's guest trainer
+variable | 4121 | stadium_trainer_3 | Today's guest trainer
+variable | 4122 | stadium_trainer_4 | Today's guest trainer
+variable | 4123 | stadium_trainer_5 | Today's guest trainer
+variable | 4124 | stadium_trainer_6 | Today's guest trainer
+variable | 4125 | ferris_wheel_season | The season the Ferris wheel partner was picked in
+variable | 4130 | subway_return | What the Gear Station shows when the player comes back
+variable | 4132 | subway_challenge | 1 a challenge begins, 2 it goes on with a friend
+variable | 4133 | subway_battle | 1 after a battle, 2 and 3 resting
+variable | 4134 | fossil_waiting | The Fossil at the museum
+variable | 4135 | cruise_result | 0 not at sea, 1 the cruise is over, 2 every trainer was beaten
+variable | 4136 | gear_station_first | 1 right after arriving in Nimbasa City
+variable | 4137 | artist_type | The type the artist asks for today
+variable | 4138 | unity_tower_lift | 1 coming out of the elevator
+variable | 4139 | daycare_man_calls | 1 the Day-Care Man has an Egg
+variable | 413b | requested_move | The move the man wants to see
+variable | 46:400a | trade_offer | 1 after the offer
+variable | 50:4000 | asking_starter | 1 while the question is open
+variable | 58:4000 | honey_wall_1 | 1 when it was walked through
+variable | 58:4001 | honey_wall_2 | 1 when it was walked through
+variable | 58:4002 | honey_wall_3 | 1 when it was walked through
+variable | 58:4003 | honey_wall_4 | 1 when it was walked through
+variable | 58:4004 | honey_wall_5 | 1 when it was walked through
+variable | 58:4005 | honey_wall_6 | 1 when it was walked through
+variable | 58:4006 | honey_wall_7 | 1 when it was walked through
+variable | 58:4007 | honey_wall_8 | 1 when it was walked through
+variable | 58:4008 | hidden_switch_1 | 1 when it was pressed
+variable | 58:4009 | hidden_switch_2 | 1 when it was pressed
+variable | 60:400a | dance_asked | 1 after the question
+variable | 76:4001 | grunts_here | 1 while they are here
+variable | 80:4000 | asking_monkey | 1 while the question is open
+variable | 80:4001 | talked_twice | 1 after the first talk
+variable | 82:4001 | globe_told | 1 after the talk about the globe
+variable | 96:400a | award_shown | 1 after the award
+variable | 104:4000 | hint_given | Which hint was given
+variable | 108:400a | massage_luck | Drawn from 0 to 99. 5 and lower is the best massage
+variable | 150:4000 | friend_answer | What the friend chose
+variable | 152:4000 | friend_answer | What the friend chose
+variable | 202:400f | traded_now | 99 right after the trade
+variable | 216:400a | first_direction | Where the player looked on entering
+variable | 228:4001 | ice_switch_1 | 1 when it was pressed
+variable | 228:4002 | ice_switch_2 | 1 when it was pressed
+variable | 228:4003 | ice_switch_3 | 1 when it was pressed
+variable | 234:4000 | first_visit_today | 1 on the first visit of the day
+variable | 272:400a | entered_by_door | 111 after the entrance
+variable | 280:4000 | lights_on | 1 when the room's lights are on
+variable | 280:400a | after_battle | 555 after the battle
+variable | 282:4000 | lights_on | 1 when the room's lights are on
+variable | 282:4001 | room_moving | 1 while the room moves
+variable | 282:400a | after_battle | 555 after the battle
+variable | 284:4000 | lights_on | 1 when the room's lights are on
+variable | 284:4001 | room_moving | 1 while the room moves
+variable | 284:400a | after_battle | 555 after the battle
+variable | 286:4000 | lights_on | 1 when the room's lights are on
+variable | 286:400a | after_battle | 555 after the battle
+variable | 296:4001 | visitors_told | 1 after the number of visitors
+variable | 296:4002 | guide_line | What the guide says
+variable | 298:4000 | floor_greeting | What the floor says
+variable | 404:400f | fossil_luck | Which Fossil, 0 to 6
+variable | 508:4000 | weekday | 5 is Friday
+variable | 508:4001 | time_of_day | 2 and 3 are night
+variable | 510:4000 | shift_running | 1 while the player works
+variable | 510:4001 | girl_order | The sandwich they asked for
+variable | 510:4002 | man_order | The sandwich they asked for
+variable | 510:4003 | big_man_order | The sandwich they asked for
+variable | 510:4004 | boy_order | The sandwich they asked for
+variable | 510:4005 | girl_sandwich | The sandwich they got
+variable | 510:4006 | man_sandwich | The sandwich they got
+variable | 510:4007 | big_man_sandwich | The sandwich they got
+variable | 510:4008 | boy_sandwich | The sandwich they got
+variable | 510:4009 | shift_step | 1 taking orders, 2 serving
+variable | 510:400a | derleth_plays | 1 while he plays
+variable | 510:400b | aickman_plays | 1 while he plays
+variable | 510:400c | russo_plays | 1 while he plays
+variable | 510:400d | koontz_plays | 1 while he plays
+variable | 520:4000 | house_visitor | Which visitor is here
+variable | 522:4000 | party_healed | 1 after the rest
+variable | 526:400a | patrat_show_on | 1 during the show
+variable | 526:400b | patrat_scene | The scene of the show
+variable | 558:4000 | helper_look | The look of the helper
+variable | 644:4001 | party_healed | 1 after the rest
+variable | 654:4001 | party_healed | 1 after the rest
+variable | 664:4000 | deerling_asked | 1 after the question
+variable | 664:4001 | reward_told | 1 after the thanks
+variable | 664:4002 | board_season | The season on the board
+variable | 664:4003 | board_temperature | The temperature on the board
+variable | 672:4000 | party_healed | 1 after the rest
+variable | 688:4001 | party_healed | 1 after the rest
+variable | 688:400f | landorus_told | 1 after the story of Landorus
+variable | 712:4000 | gate_seen | 1 after the gate opened
+variable | 714:4000 | gate_seen | 1 after the gate opened
+variable | 716:4000 | gate_seen | 1 after the gate opened
+variable | 718:4000 | gate_seen | 1 after the gate opened
+variable | 720:4000 | gate_seen | 1 after the gate opened
+variable | 722:4000 | gate_seen | 1 after the gate opened
+variable | 724:4000 | gate_seen | 1 after the gate opened
+variable | 726:4000 | gate_seen | 1 after the gate opened
+variable | 770:4000 | in_the_camper | 1 inside the camper
+variable | 776:400f | party_healed | 999 after the rest
+variable | 780:400f | mom_healed | 333 and 999 after the rest
+variable | 792:400b | bianca_battle_asked | 111 after the question
+variable | 822:400f | berry_luck | Which Berry, 0 to 3
+variable | 834:400f | cynthia_beaten_now | 1 right after the battle
+variable | 836:400b | first_collector_asked | 111 after the trade
+variable | 836:400c | second_collector_asked | 111 after the trade
+variable | 836:400d | third_collector_asked | 111 after the trade
+variable | 852:400f | berry_luck | Which Berry, 0 to 4
+variable | 878:4000 | transfer_score | The score of the Poké Transfer
+variable | 882:4000 | friend_answer | What the friend chose
+
+character | 634:240 | Bianca
+character | 634:250 | Cheren
+
+look | 0 | Invisible block
+look | 1 | Hilbert
+look | 2 | Hilbert on a bicycle
+look | 3 | Hilbert surfing
+look | 4 | Hilda
+look | 5 | Hilda on a bicycle
+look | 6 | Hilda surfing
+look | 7 | Cheren
+look | 8 | Little boy
+look | 9 | Little girl
+look | 10 | Boy in blue
+look | 11 | Youngster
+look | 12 | School Kid, boy
+look | 13 | Rich Boy
+look | 14 | Girl in red
+look | 15 | Lass
+look | 16 | School Kid, girl
+look | 17 | Lady
+look | 18 | Young man
+look | 19 | Young man in purple
+look | 20 | Man in orange
+look | 21 | Man in green
+look | 22 | Young woman
+look | 23 | Woman in yellow
+look | 24 | Pokéfan, man
+look | 25 | Big man
+look | 26 | Pokéfan, woman
+look | 27 | Older woman
+look | 28 | Old man
+look | 29 | Old woman
+look | 30 | Ace Trainer, man
+look | 31 | Ace Trainer, woman
+look | 32 | Veteran, man
+look | 33 | Veteran, woman
+look | 34 | Pokémon Breeder, man
+look | 35 | Pokémon Breeder, woman
+look | 36 | Pokémon Ranger, man
+look | 37 | Pokémon Ranger, woman
+look | 38 | Cyclist, man
+look | 39 | Cyclist, woman
+look | 40 | Swimmer, man
+look | 41 | Swimmer, woman
+look | 42 | Waiter
+look | 43 | Waitress
+look | 44 | Gentleman
+look | 45 | Socialite
+look | 46 | Black Belt
+look | 47 | Battle Girl
+look | 48 | Backpacker, man
+look | 49 | Backpacker, woman
+look | 50 | Doctor
+look | 51 | Nurse
+look | 52 | Clerk, man
+look | 53 | Clerk, woman
+look | 54 | Harlequin
+look | 55 | Dancer
+look | 56 | Guitarist
+look | 57 | Infielder
+look | 58 | Striker
+look | 59 | Linebacker
+look | 60 | Smasher
+look | 61 | Roughneck
+look | 62 | Biker
+look | 63 | Fisherman
+look | 64 | Hiker
+look | 65 | Maid
+look | 66 | Baker
+look | 67 | Worker
+look | 68 | Guard
+look | 69 | Janitor
+look | 70 | Delivery man
+look | 71 | Pilot
+look | 72 | Policeman
+look | 73 | Scientist, man
+look | 74 | Scientist, woman
+look | 75 | Guide, man
+look | 76 | Guide, woman
+look | 77 | Shop clerk
+look | 78 | Pokémon Center nurse
+look | 79 | Receptionist
+look | 80 | Union Room receptionist
+look | 81 | Receptionist, man
+look | 82 | Receptionist, man
+look | 83 | Man in black
+look | 84 | Parasol Lady
+look | 85 | Cilan
+look | 86 | Lenora
+look | 87 | Burgh
+look | 88 | Elesa
+look | 89 | Clay
+look | 90 | Skyla
+look | 91 | Brycen
+look | 92 | Iris
+look | 93 | Shauntal
+look | 94 | Grimsley
+look | 95 | Marshal
+look | 96 | Caitlin
+look | 97 | Alder
+look | 98 | Team Plasma Grunt, man
+look | 99 | Team Plasma Grunt, woman
+look | 100 | Ghetsis
+look | 101 | Giallo
+look | 102 | Anthea
+look | 103 | N
+look | 104 | Cedric Juniper
+look | 105 | Professor Juniper
+look | 106 | Looker
+look | 107 | Subway Boss Emmet
+look | 108 | Tree
+look | 110 | Item ball
+look | 111 | Pikachu
+look | 113 | Tornadus
+look | 114 | Thundurus
+look | 115 | Cobalion
+look | 116 | Terrakion
+look | 117 | Virizion
+look | 120 | Landorus
+look | 121 | Kyurem
+look | 122 | Keldeo
+look | 123 | Meloetta
+look | 124 | Volcarona
+look | 125 | Victini
+look | 126 | Munna
+look | 127 | Musharna
+look | 128 | Patrat
+look | 129 | Pansage
+look | 130 | Minccino
+look | 131 | Dwebble
+look | 132 | Accordion player
+look | 133 | Hoopster
+look | 134 | Bianca
+look | 143 | Dark Stone
+look | 144 | Light Stone
+look | 147 | Mom
+look | 148 | Web
+look | 149 | Flute player
+look | 150 | Harmonica player
+look | 151 | Banjo player
+look | 152 | Guitar player
+look | 153 | Preschooler, boy
+look | 154 | Preschooler, girl
+look | 155 | Worker with a helmet
+look | 162 | Person with look_1
+look | 163 | Person with look_2
+look | 164 | Person with look_3
+look | 165 | Person with look_4
+look | 166 | Look from look_5
+look | 167 | Look from look_6
+look | 168 | Look from look_7
+look | 169 | Look from look_8
+look | 170 | Look from look_9
+look | 171 | Look from look_10
+look | 172 | Look from look_11
+look | 173 | Look from look_12
+look | 174 | Look from look_13
+look | 175 | Look from look_14
+look | 176 | Look from look_15
+look | 177 | Look from look_16
+look | 178 | Cress
+look | 179 | Chili
+look | 180 | Drayden
+look | 181 | Traffic cone
+look | 182 | Shadow Triad
+look | 183 | Psychic, man
+look | 184 | Psychic, woman
+look | 185 | Invisible block
+look | 186 | Darmanitan statue
+look | 187 | Clyde
+look | 188 | Bronius
+look | 189 | Ryoku
+look | 190 | Gorm
+look | 191 | Rood
+look | 192 | Zinzolin
+look | 193 | Concordia
+look | 195 | Zorua
+look | 197 | First subway trophy
+look | 198 | Second subway trophy
+look | 199 | Third subway trophy
+look | 200 | Unova Pokédex award
+look | 201 | National Pokédex award
+look | 204 | Water dispenser
+look | 205 | Bassist
+look | 206 | Boulder
+look | 207 | Subway Boss Ingo
+look | 208 | Gift box
+look | 209 | Cottonee
+look | 210 | Item ball
+look | 211 | Reshiram, flying
+look | 213 | Zekrom, flying
+look | 215 | Cynthia
+look | 216 | Item ball
+look | 217 | Deerling, Spring Form
+look | 218 | Deerling, Summer Form
+look | 219 | Deerling, Autumn Form
+look | 220 | Deerling, Winter Form
+look | 4380 | Celebi
+look | 4407 | Wingull
+look | 8195 | Strength boulder
+look | 8197 | Strength boulder, cave
+look | 8198 | Dragon Skull
+look | 8199 | Grass over a trainer
+look | 8200 | Ground over a trainer
+look | 8201 | Ruins wall
+
+sound | 1000 | Nothing
+sound | 1001 | Silence, outside
+sound | 1002 | Silence, inside
+sound | 1003 | Title screen
+sound | 1004 | Title screen, again
+sound | 1005 | Title screen opens, Black
+sound | 1006 | Title screen opens, White
+sound | 1007 | Pokémon theme
+sound | 1008 | Game start
+sound | 1009 | Game start, again
+sound | 1010 | Evolution, music
+sound | 1011 | Trade
+sound | 1012 | Bicycle
+sound | 1013 | Surfing
+sound | 1014 | Abyssal Ruins
+sound | 1015 | Hall of Fame
+sound | 1016 | Credits
+sound | 1017 | Credits, again
+sound | 1018 | Nuvema Town
+sound | 1019 | Accumula Town
+sound | 1020 | Anville Town
+sound | 1021 | Lacunosa Town
+sound | 1022 | Undella Town, spring
+sound | 1023 | Undella Town, summer
+sound | 1024 | Undella Town, autumn
+sound | 1025 | Undella Town, winter
+sound | 1026 | Striaton City
+sound | 1027 | Nacrene City
+sound | 1028 | Castelia City
+sound | 1029 | Nimbasa City
+sound | 1030 | Driftveil City
+sound | 1031 | Mistralton City
+sound | 1032 | Icirrus City
+sound | 1033 | Opelucid City, Black
+sound | 1034 | Opelucid City, White
+sound | 1035 | Black City
+sound | 1036 | White Forest
+sound | 1037 | Route 1
+sound | 1038 | Routes 2 and 3, spring
+sound | 1039 | Routes 2 and 3, summer
+sound | 1040 | Routes 2 and 3, autumn
+sound | 1041 | Routes 2 and 3, winter
+sound | 1042 | Routes 4 and 5, spring
+sound | 1043 | Routes 4 and 5, summer
+sound | 1044 | Routes 4 and 5, autumn
+sound | 1045 | Routes 4 and 5, winter
+sound | 1046 | Routes 6 and 7, spring
+sound | 1047 | Routes 6 and 7, summer
+sound | 1048 | Routes 6 and 7, autumn
+sound | 1049 | Routes 6 and 7, winter
+sound | 1050 | Routes 11 to 15, spring
+sound | 1051 | Routes 11 to 15, summer
+sound | 1052 | Routes 11 to 15, autumn
+sound | 1053 | Routes 11 to 15, winter
+sound | 1054 | Route 10
+sound | 1055 | Skyarrow Bridge
+sound | 1056 | Driftveil Drawbridge
+sound | 1057 | Tubeline Bridge
+sound | 1058 | Village Bridge
+sound | 1059 | Marvelous Bridge
+sound | 1060 | Pokémon Center
+sound | 1061 | Shopping Mall Nine
+sound | 1062 | Gym
+sound | 1063 | Driftveil Gym
+sound | 1064 | Juniper's lab
+sound | 1065 | Gatehouse
+sound | 1066 | Gear Station
+sound | 1067 | Battle Subway
+sound | 1068 | Poké Transfer Lab
+sound | 1069 | Royal Unova
+sound | 1070 | Entree Forest
+sound | 1071 | Entralink, other cities
+sound | 1072 | Unity Tower
+sound | 1073 | Pokémon League
+sound | 1074 | Pokémon League, again
+sound | 1075 | Bridge to N's Castle
+sound | 1076 | N's Castle
+sound | 1077 | Dreamyard and forests
+sound | 1078 | Caves
+sound | 1079 | Twist Mountain and Cold Storage
+sound | 1080 | Relic Castle
+sound | 1081 | Towers and Giant Chasm
+sound | 1082 | Abundant Shrine
+sound | 1083 | Dragonspiral Tower, top
+sound | 1084 | Victory Road
+sound | 1085 | Follow me
+sound | 1086 | Follow me, again
+sound | 1087 | Rival
+sound | 1088 | Cheren and Bianca
+sound | 1089 | Professor Juniper
+sound | 1090 | Professor Juniper, again
+sound | 1091 | Team Plasma
+sound | 1092 | N
+sound | 1093 | Seven Sages
+sound | 1094 | Ghetsis
+sound | 1095 | Entralink
+sound | 1096 | Legend
+sound | 1097 | Emotion
+sound | 1098 | Trouble
+sound | 1099 | The end
+sound | 1100 | Looker
+sound | 1101 | Alder
+sound | 1102 | Opening scene
+sound | 1103 | Ferris wheel
+sound | 1104 | N's Castle rises
+sound | 1105 | Legendary dragon awakens, Black
+sound | 1106 | Legendary dragon awakens, White
+sound | 1107 | Musical Theater
+sound | 1108 | Musical dress-up
+sound | 1109 | Before a Musical
+sound | 1110 | Musical 1
+sound | 1111 | Musical 2
+sound | 1112 | Musical 3
+sound | 1113 | Musical 4
+sound | 1114 | Trainer sees the player 1
+sound | 1115 | Trainer sees the player 2
+sound | 1116 | Trainer sees the player 3
+sound | 1117 | Trainer sees the player 4
+sound | 1118 | Trainer sees the player 5
+sound | 1119 | Trainer sees the player 6
+sound | 1120 | Trainer sees the player 7
+sound | 1121 | Trainer sees the player 8
+sound | 1122 | Trainer sees the player 9
+sound | 1123 | Trainer sees the player 10
+sound | 1124 | Trainer sees the player 11
+sound | 1125 | Trainer sees the player 12
+sound | 1126 | Trainer sees the player 13
+sound | 1127 | Team Plasma Grunt sees the player
+sound | 1128 | Battle, wild Pokémon
+sound | 1129 | Battle, strong wild Pokémon
+sound | 1130 | Battle, Trainer
+sound | 1131 | Battle, subway Trainer
+sound | 1132 | Battle, Gym Leader
+sound | 1133 | Battle, rival
+sound | 1134 | Battle, Team Plasma
+sound | 1135 | Battle, Elite Four
+sound | 1136 | Battle, Champion
+sound | 1137 | Battle, N
+sound | 1138 | Battle, N, last
+sound | 1139 | Battle, Ghetsis
+sound | 1140 | Battle, Reshiram
+sound | 1141 | Battle, Zekrom
+sound | 1142 | Battle, Kyurem
+sound | 1143 | Battle, Tornadus, Thundurus and Landorus
+sound | 1144 | Battle, Cobalion and other legends
+sound | 1145 | Battle, Cynthia
+sound | 1146 | Battle, low HP
+sound | 1147 | Battle, Gym Leader's last Pokémon
+sound | 1148 | Victory 1
+sound | 1149 | Victory 2
+sound | 1150 | Victory 3
+sound | 1151 | Victory 4
+sound | 1152 | Victory 5
+sound | 1153 | Wi-Fi connection
+sound | 1154 | Mystery Gift
+sound | 1155 | Game Sync
+sound | 1156 | Global Terminal
+sound | 1157 | Spin Trade
+sound | 1158 | GTS
+sound | 1159 | World Championships
+sound | 1160 | Cynthia
+sound | 1161 | Friends
+sound | 1162 | Sound designer
+sound | 1163 | Battle, Trainer, M
+sound | 1164 | Battle, Trainer, S
+sound | 1165 | Battle, World Championships
+sound | 1166 | Legendary dragon comes, Black
+sound | 1167 | Legendary dragon comes, White
+sound | 1168 | Battle, Trainer over Wi-Fi
+sound | 1169 | Victory 6
+sound | 1170 | N's room
+sound | 1171 | Epilogue, Black
+sound | 1172 | Epilogue, White
+sound | 1173 | Game Freak logo
+sound | 1174 | Downloaded Musical 1
+sound | 1175 | Downloaded Musical 2
+sound | 1176 | Downloaded Musical 3
+sound | 1177 | Downloaded Musical 4
+sound | 1178 | Last music number
+sound | 1300 | Morning
+sound | 1301 | Level up
+sound | 1302 | Item
+sound | 1303 | Key item
+sound | 1304 | Pokémon caught
+sound | 1305 | Evolution
+sound | 1306 | Badge
+sound | 1307 | Move learned
+sound | 1308 | Prop received
+sound | 1309 | Move forgotten
+sound | 1310 | Berry
+sound | 1311 | Rating 1
+sound | 1312 | Rating 2
+sound | 1313 | Rating 3
+sound | 1314 | Rating 4
+sound | 1315 | Rating 5
+sound | 1316 | Rating 6
+sound | 1317 | Egg received
+sound | 1318 | BP received
+sound | 1319 | Compatibility high
+sound | 1320 | Compatibility medium
+sound | 1321 | Compatibility low
+sound | 1322 | Compatibility starts
+sound | 1323 | Mission starts
+sound | 1324 | Mission cleared
+sound | 1325 | Mission failed
+sound | 1326 | Mystery Gift item
+sound | 1327 | Xtransceiver call
+sound | 1328 | Quiz
+sound | 1329 | Pass Power
+sound | 1330 | Jingle 2
+sound | 1331 | Last jingle number
+sound | 1350 | No sound
+sound | 1351 | Message
+sound | 1352 | Select 1
+sound | 1353 | Select 2
+sound | 1354 | Select 3
+sound | 1355 | Select 4
+sound | 1356 | Decide 1
+sound | 1357 | Decide 2
+sound | 1358 | Confirm
+sound | 1359 | Decide 4
+sound | 1360 | Decide 5
+sound | 1361 | Cancel 1
+sound | 1362 | Cancel 2
+sound | 1363 | Cancel 3
+sound | 1364 | Open 1
+sound | 1365 | Open 2
+sound | 1366 | Close
+sound | 1367 | Beep
+sound | 1368 | Save
+sound | 1369 | Stairs
+sound | 1370 | Bump into a wall
+sound | 1371 | PC turns on
+sound | 1372 | PC starts
+sound | 1373 | PC logs off
+sound | 1374 | Ledge jump
+sound | 1375 | Bicycle, effect
+sound | 1379 | Super effective hit
+sound | 1380 | Hit
+sound | 1381 | Weak hit
+sound | 1382 | Throw
+sound | 1386 | Run away
+sound | 1388 | Faint
+sound | 1389 | Exp. bar
+sound | 1390 | Exp. bar is full
+sound | 1391 | Healing machine
+sound | 1397 | Low HP alarm
+sound | 1438 | Wing beat
+sound | 1621 | Purchase
+sound | 1651 | Cut
+sound | 1653 | Kick
+sound | 1655 | Vending machine
+sound | 1659 | Item ball is made
+sound | 1666 | Fall
+sound | 1671 | Door of the wireless room
+sound | 1672 | Lift arrives, Unity Tower
+sound | 1685 | Bookshelf moves, Nacrene Gym
+sound | 1690 | Right button, Striaton Gym
+sound | 1691 | Wrong button, Striaton Gym
+sound | 1692 | Curtain opens, Striaton Gym
+sound | 1693 | Button goes down, Striaton Gym
+sound | 1734 | Switch, Castelia Gym
+sound | 1735 | Honey wall opens, Castelia Gym
+sound | 1737 | Walk through honey, Castelia Gym
+sound | 1739 | Elite Four room opens
+sound | 1740 | Elevator switch, Driftveil Gym
+sound | 1743 | Ice switch, Icirrus Gym
+sound | 1747 | Ruins, level 1
+sound | 1757 | Royal Unova announcement
+sound | 1766 | Level up, effect
+sound | 1768 | Elevator runs
+sound | 1774 | Gate opens
+sound | 1775 | Gate stops
+sound | 1853 | Elesa turns
+sound | 1854 | Elesa poses
+sound | 1855 | Elite Four floor moves
+sound | 1858 | Caitlin's room opens
+sound | 1860 | Marshal's room opens
+sound | 1880 | Statue moves, Pokémon League
+sound | 1892 | Lift door, Unity Tower
+sound | 1893 | Machine of the transfer lab
+sound | 1894 | Wall of the ruins moves
+sound | 1896 | Old machine
+sound | 1898 | Survey is sent
+sound | 1900 | Survey rank goes up
+sound | 1909 | Gift received
+sound | 1923 | Something appears
+sound | 1924 | Dragonspiral Tower shakes
+sound | 1938 | Flash of light
+sound | 1969 | Bell, Celestial Tower
+sound | 1971 | Train door
+sound | 1972 | Train leaves
+sound | 1973 | Train in the tunnel
+sound | 1974 | Train slows down
+sound | 1986 | Ruins, level 2
+sound | 1987 | Ruins, level 3
+sound | 1988 | Ruins, level 4
+sound | 1989 | Ruins, level 5
+sound | 1991 | Zorua changes back
+sound | 1992 | Storm begins
+sound | 1993 | Landorus comes
+sound | 1994 | Landorus lands
+sound | 2008 | Ship horn
+sound | 2018 | Dragon Skull
+sound | 2024 | Dragon flies away
+sound | 2030 | Battle with N begins
+sound | 2032 | Stone awakens
+sound | 2060 | Reshiram or Zekrom heals the party
+
+script | 2001 | Wake up at the Pokémon Center
+script | 2003 | Save the game
+script | 2004 | End communication
+script | 2005 | Say wireless is off
+script | 2105 | Enter the wireless room
+script | 2106 | Leave the wireless room
+script | 2280 | Teach Draco Meteor
+script | 2284 | Teach a move
+script | 2800 | Give an item once
+script | 2801 | Give an item, the Bag has room
+script | 2802 | Give an item, the Bag has room, and wait
+script | 2803 | Say the Bag is full
+script | 2804 | Say the Bag is full and wait
+script | 2805 | Give an item
+script | 2806 | Give an item and wait
+script | 2807 | Find an item and wait
+script | 2808 | Play the item jingle
+script | 2809 | Hold the item up
+script | 2810 | Put the item down
+script | 2811 | Find an item and set a flag
+script | 2814 | Find an item
+script | 10110 | Open a shop
+script | 10260 | Say the battle rules
+script | 10295 | Step out of the Poké Transfer machine
+script | 10334 | Resume the subway challenge
+script | 10335 | End the unsaved subway challenge
+script | 10336 | Return from the subway
+script | 10337 | Return from the subway and save
+script | 10339 | Set the subway train signs
+script | 10344 | Send the subway results
+script | 10345 | Check the party for the subway
+script | 10346 | Choose Pokémon for the subway
+script | 10347 | Choose the subway partner's style
+script | 10348 | Say the Pokémon both chose
+script | 10380 | Rate the Unova Pokédex
+script | 10381 | Rate the Pokémon seen
+script | 10382 | Rate the Pokédex over the PC
+script | 10395 | Place the delivery man
+script | 10396 | Place the delivery man after a restart
+script | 10436 | Talk about Wi-Fi friends
+script | 10456 | Give a Musical Prop
+
+event | 2000 | Do nothing
+event | 2002 | Open the save screen
+event | 2006 | Say how the save went
+event | 2100 | Talk to the Pokémon Center nurse
+event | 2101 | Talk to the Union Room attendant
+event | 2102 | Empty 1, Pokémon Center file
+event | 2103 | Empty 2, Pokémon Center file
+event | 2104 | Empty 3, Pokémon Center file
+event | 2107 | Step out of the wireless room
+event | 2108 | Look at the Pass By records
+event | 2200 | Talk to the Day-Care Man
+event | 2201 | Talk to the Day-Care Lady
+event | 2225 | Talk to the Name Rater
+event | 2250 | Hatch an Egg
+event | 2260 | Talk to the Move Deleter
+event | 2261 | Talk to the Move Reminder
+event | 2281 | Teach an ultimate move
+event | 2282 | Teach a Pledge move
+event | 2283 | Read the ultimate move tutor's note
+event | 2500 | Look at the picture books
+event | 2501 | Look at the books for Pokémon
+event | 2502 | Look at the photo collections
+event | 2503 | Look at the Pokémon magazines
+event | 2504 | Look in the trash can
+event | 2505 | Look at the shelves of Pokémon goods
+event | 2506 | Look in the cabinet of Pokémon goods
+event | 2507 | Look at the tidy shelves
+event | 2812 | Pick up a hidden item
+event | 2813 | Pick up an item ball
+event | 3615 | Talk to a trainer
+event | 3616 | A trainer spots the player
+event | 7306 | Give the item of the ball
+event | 9600 | Start a new game
+event | 9601 | Continue after the credits
+event | 9602 | Start a debug game
+event | 10000 | Look at a boulder
+event | 10001 | Use Strength
+event | 10002 | Look at deep water
+event | 10003 | Use Surf
+event | 10004 | Look at a small tree
+event | 10005 | Use Cut
+event | 10006 | Look at a waterfall
+event | 10007 | Use Waterfall
+event | 10008 | Use Flash
+event | 10009 | Use Teleport
+event | 10010 | Use Dig
+event | 10011 | Look at a dive spot
+event | 10012 | Use Dive
+event | 10013 | Use Flash, Abyssal Ruins
+event | 10014 | Use Strength, Abyssal Ruins
+event | 10015 | Go up the waterfall
+event | 10090 | Use the PC
+event | 10100 | Talk to the Wi-Fi Club attendant
+event | 10105 | Talk to the Global Terminal attendant
+event | 10130 | Say the Repel wore off
+event | 10131 | Say nothing is here
+event | 10132 | Say the sweet scent faded
+event | 10133 | Find the item of the Dowsing Machine
+event | 10134 | Say a Pokémon bit
+event | 10135 | Say nothing bit
+event | 10136 | Say the Rod came in too early
+event | 10137 | Say the Rod came in too late
+event | 10138 | Warp to the Entralink
+event | 10139 | Warp to an Entralink mission
+event | 10140 | Say the Entralink is out of reach here
+event | 10141 | Say an Entralink mission is on
+event | 10142 | Say a connection blocks the Entralink
+event | 10143 | Say the connection is lost
+event | 10200 | Empty, unused file 1
+event | 10250 | Empty, unused file 2
+event | 10270 | Touch the Deoxys meteor
+event | 10280 | Talk to the Fossil reviver
+event | 10290 | Talk to the Poké Transfer scientist
+event | 10291 | Enter the Poké Transfer Lab
+event | 10292 | Talk about held items, Poké Transfer Lab
+event | 10293 | Talk about the research, Poké Transfer Lab
+event | 10294 | Talk about the monitoring, Poké Transfer Lab
+event | 10310 | Talk to the Judge
+event | 10315 | Look at Rotom's boxes
+event | 10325 | Talk to the trade counter
+event | 10330 | Set up a subway platform
+event | 10331 | Set up a subway platform after a restart
+event | 10332 | Walk up to the subway attendant
+event | 10333 | Talk to the subway attendant
+event | 10338 | Empty, Battle Subway file
+event | 10340 | Talk to the Anville Town attendant
+event | 10341 | Walk up to the Anville Town attendant
+event | 10342 | Walk in from the train
+event | 10343 | Board the subway train
+event | 10350 | Crowd, everybody goes their own way
+event | 10351 | Crowd, people from different countries
+event | 10352 | Crowd, a battle called a job
+event | 10353 | Crowd, business card
+event | 10354 | Crowd, going home early
+event | 10355 | Crowd, keeps walking
+event | 10356 | Crowd, big customer
+event | 10357 | Crowd, good at dodging
+event | 10358 | Crowd, time is money
+event | 10359 | Crowd, shoes that recharge
+event | 10360 | Crowd, battle with Burgh
+event | 10361 | Crowd, business in Kanto
+event | 10362 | Crowd, good luck
+event | 10363 | Crowd, baseball game
+event | 10364 | Crowd, all-out loafing
+event | 10365 | Crowd, greeting
+event | 10366 | Motorbike, watch out
+event | 10367 | Motorbike, when you grow up
+event | 10368 | Motorbike, cold night wind
+event | 10369 | Motorbike, shout
+event | 10370 | Crowd, no travel for a long time
+event | 10371 | Crowd, so many people
+event | 10372 | Crowd, counts the pedestrians
+event | 10373 | Crowd, sleepless city
+event | 10374 | Crowd, walks fast
+event | 10375 | Crowd, Dress Up
+event | 10376 | Crowd, professional walkers
+event | 10377 | Crowd, do not lose sight of yourself
+event | 10390 | Show the boy with gifts, Entralink
+event | 10391 | Give a Dream Remnant, Entralink
+event | 10397 | Talk to the delivery man
+event | 10400 | Use a vending machine
+event | 10405 | Elevator, Battle Company, left door
+event | 10412 | Elevator, Battle Company, right door
+event | 10406 | Elevator, Game Freak, left door
+event | 10413 | Elevator, Game Freak, right door
+event | 10407 | Elevator, Name Rater's building, left door
+event | 10414 | Elevator, Name Rater's building, right door
+event | 10408 | Elevator, massage building, left door
+event | 10415 | Elevator, massage building, right door
+event | 10409 | Elevator, Team Plasma's building, left door
+event | 10416 | Elevator, Team Plasma's building, right door
+event | 10410 | Elevator, Pokémon fanatic's building, left door
+event | 10417 | Elevator, Pokémon fanatic's building, right door
+event | 10411 | Elevator, party building, left door
+event | 10418 | Elevator, party building, right door
+event | 10425 | Use a Pass Power
+event | 10426 | Say the Pass Power wore off
+event | 10430 | Take the Battle Test
+event | 10431 | Look at the Battle Test results
+event | 10435 | Talk to Loblolly
+event | 10440 | Talk to the Musical receptionist
+event | 10441 | Perform a Musical with others
+event | 10442 | Talk to the dressing room attendant
+event | 10443 | Choose a show to hear about
+event | 10444 | Set up the theater after a show
+event | 10445 | Set up the theater after a show with others
+event | 10446 | Talk to Musical fan 1
+event | 10447 | Talk to Musical fan 2
+event | 10448 | Talk to Musical fan 3
+event | 10449 | Talk to Musical fan 4
+event | 10450 | Talk to Musical fan 5
+event | 10451 | Talk to Musical fan 6
+event | 10452 | Talk to Musical fan 7
+event | 10453 | Talk to Musical fan 8
+event | 10454 | Talk to Musical fan 9
+event | 10455 | Talk to Musical fan 10
+event | 10460 | Empty, Abyssal Ruins file
+event | 10461 | Press the switch that resets the walls
+event | 10462 | Step on a tile, far away sound
+event | 10463 | Step on a tile, echo
+event | 10464 | Step on a tile, close sound
+event | 10465 | The water washes the player out
+event | 10466 | Open the wall on floor 2
+event | 10467 | Open the wall on floor 3
+event | 10470 | Sell mushrooms to the Maid
+event | 10471 | Sell ores to the ore collector
+event | 10472 | Sell relics to the billionaire
+event | 10473 | Sell feathers and vitamins
+event | 10480 | Talk to a dream Pokémon
+event | 10481 | Empty 1, Entree Forest file
+event | 10482 | Load the forest
+event | 10483 | Empty 2, Entree Forest file
+event | 10484 | Walk deeper, up
+event | 10485 | Walk deeper, down
+event | 10486 | Walk deeper, left
+event | 10487 | Walk deeper, right
+event | 10500 | Ride the Ferris wheel
+event | 10510 | Touch a Foongus
+event | 10511 | Touch an Amoonguss
+event | 10520 | Watch TV
+
+file | 2000 | Saving and waking up
+file | 2100 | Pokémon Center
+file | 2200 | Pokémon Day Care
+file | 2225 | Name Rater
+file | 2250 | Egg hatching
+file | 2260 | Move Deleter and Move Reminder
+file | 2280 | Move tutors
+file | 2500 | Shelves and trash cans
+file | 2800 | Giving items
+file | 3000 | Trainers
+file | 7000 | Item balls
+file | 8000 | Hidden items
+file | 9600 | New game and after the credits
+file | 10000 | Field moves
+file | 10090 | PC
+file | 10100 | Pokémon Wi-Fi Club
+file | 10105 | Global Terminal
+file | 10110 | Shops
+file | 10130 | Repel, Rod, Sweet Scent and Entralink
+file | 10200 | Unused file 1
+file | 10250 | Unused file 2
+file | 10260 | Battle rules
+file | 10270 | Deoxys meteor
+file | 10280 | Fossil revival
+file | 10290 | Poké Transfer Lab
+file | 10310 | The Judge
+file | 10315 | Rotom's boxes
+file | 10325 | Trade counter
+file | 10330 | Battle Subway
+file | 10350 | Castelia City crowd
+file | 10380 | Pokédex rating
+file | 10390 | Entralink gifts
+file | 10395 | Mystery Gift delivery
+file | 10400 | Vending machine
+file | 10405 | Elevators
+file | 10425 | Pass Powers
+file | 10430 | Battle Test
+file | 10435 | Loblolly
+file | 10440 | Pokémon Musical
+file | 10460 | Abyssal Ruins
+file | 10470 | Item buyers
+file | 10480 | Entree Forest
+file | 10500 | Ferris wheel
+file | 10510 | Fake item balls
+file | 10520 | TV
+
+subway | 0 | Get the chosen train
+subway | 1 | Reset system
+subway | 2 | Clear challenge
+subway | 3 | Get challenge state
+subway | 4 | Set the return place here
+subway | 5 | Clear the return place
+subway | 6 | Get the best streak
+subway | 7 | Begin a challenge
+subway | 8 | Get the saved next round
+subway | 11 | Get the next round
+subway | 12 | Get the player's look
+subway | 13 | Turn a person
+subway | 14 | Get score flag
+subway | 15 | Set score flag
+subway | 16 | Get score flag clear
+subway | 17 | Set score flag clear
+subway | 18 | Show the train signs
+subway | 19 | Set train door state
+subway | 20 | Set train door state other
+subway | 21 | Get the saved train
+subway | 22 | Is it a Multi Train
+subway | 23 | Lock a person in place
+subway | 24 | Unlock a person
+subway | 25 | Is a person there
+subway | 26 | Get person train state
+subway | 27 | Get the rank
+subway | 28 | Lower the rank
+subway | 29 | Raise the rank
+subway | 30 | Get the round of the score
+subway | 31 | Get the partner's look
+subway | 32 | Is battle video saved
+subway | 33 | Give 0 (33)
+subway | 34 | Show the usual train signs
+subway | 35 | Set a person's pose
+subway | 36 | Reset a person's pose
+subway | 37 | Start person task
+subway | 38 | Is the train cleared
+subway | 39 | Is person available
+subway | 40 | Get a person's first number
+subway | 41 | Get a person's second number
+subway | 42 | Get a person's third number
+subway | 43 | Get Wi-Fi record count
+subway | 44 | Start screen task
+subway | 45 | Set return location from table
+subway | 100 | Set score flag first
+subway | 101 | Get score flag first
+subway | 102 | Do nothing (102)
+subway | 103 | Start Wi-Fi screen A
+subway | 104 | Start Wi-Fi screen B
+subway | 105 | Start Wi-Fi screen C
+subway | 106 | Get Wi-Fi field 101
+subway | 107 | Get Wi-Fi field fe
+subway | 108 | Set challenge byte 11
+subway | 109 | Get challenge byte 11
+subway | 110 | Get Wi-Fi field ff
+subway | 111 | Start party task
+subway | 112 | Get Wi-Fi field 103
+subway | 113 | Get Wi-Fi field 102
+subway | 200 | Give 0 (200)
+subway | 201 | Do nothing (201)
+subway | 202 | Do nothing (202)
+subway | 203 | Give 0 (203)
+subway | 300 | Start party select
+subway | 301 | Set selected members
+subway | 302 | Give 0 (302)
+subway | 303 | Is the streak at its highest
+subway | 304 | Save the score of a loss
+subway | 305 | Save the score of a win
+subway | 306 | Save rest challenge
+subway | 307 | Choose the round's trainers
+subway | 308 | Get a trainer's look
+subway | 309 | Start the battle
+subway | 310 | Get the train
+subway | 311 | Set fixed BP mode
+subway | 312 | Get fixed BP mode
+subway | 313 | Get the Battle Points
+subway | 314 | Set the partner
+subway | 315 | Get the partner
+subway | 316 | Draw the trainers
+subway | 317 | Get a chosen Pokémon's place
+subway | 319 | Clear link data
+subway | 320 | Start partner step A
+subway | 321 | Save challenge members
+subway | 322 | Set return location from mode
+subway | 323 | Load members
+subway | 324 | Set challenge byte 10
+subway | 325 | Change link multi mode
+subway | 326 | Is upper play mode
+subway | 329 | Spawn field objects
+subway | 330 | Set state flag 8
+subway | 331 | Get state flag 8
+subway | 332 | Was the battle won
+subway | 333 | Clear state bits
+subway | 334 | Set progress records
+subway | 335 | Make the partners
+subway | 336 | Get a chosen Pokémon's species
+subway | 337 | Set link mode
+subway | 338 | Get link mode
+subway | 339 | Check the party rules
+subway | 340 | Load party copy
+subway | 341 | Get the rule number
+subway | 342 | Get the number of Pokémon
+subway | 343 | Check the Battle Video place
+subway | 344 | Is there a Battle Video
+subway | 345 | Keep the Battle Video
+subway | 346 | Start result message
+subway | 347 | Free battle setup
+subway | 348 | Start battle video screen
+subway | 349 | Commit mode clear
+subway | 350 | Release train sign
+subway | 351 | Get a trainer's number
+subway | 352 | Start partner step B
+subway | 353 | Add battle tally
+subway | 354 | Set state flag 12
+subway | 355 | Get state flag 12
+subway | 356 | Get challenge byte 10
+subway | 357 | Go to the next round
+subway | 358 | Get the streak
+subway | 359 | Commit first clear
+subway | 400 | Start the link
+subway | 401 | Close the link
+subway | 402 | Wait for the friend
+subway | 403 | Start link check A
+subway | 404 | Start link check B
+subway | 405 | Send to the friend
+subway | 406 | Receive from the friend
+subway | 407 | Get the player's link number
+subway | 408 | Start Wi-Fi screen
+subway | 409 | Get Wi-Fi screen result
+subway | 410 | Set partner profile id
+subway | 411 | Get the first look
+subway | 412 | Get the second look
+subway | 413 | Clear system flag
+subway | 414 | Set system mode
+subway | 415 | Is system flag set
+subway | 416 | Can the battle be a video
+subway | 501 | Do nothing (501)
+
+sub | 3155dfd1cf75e210 | place_leaders
+sub | f9a4bb8be7997067 | player_steps_back
+sub | 1c9ad21644812096 | explain_c_gear
+sub | 2299712313eb8f0d | cheren_turns_to_player
+sub | 0d663f6f524ca0c6 | battle_cheren
+sub | 0d28a231b9984d6d | battle_cheren
+sub | b85bec854e7811c7 | battle_lenora
+sub | aae974a961522801 | hawes_runs_in
+sub | fcc1e5760ef576fe | battle_burgh
+sub | 929d4b26c1010d59 | press_switch
+sub | e01a76707df90a9f | open_honey_wall
+sub | 0059fee2c3632bab | show_honey_wall
+sub | accfa77cc0ebb872 | battle_grunt
+sub | 97fe9df8ba040a84 | enter_plasma_building
+sub | 077780cd8ff8c5e3 | line_moves_up
+sub | e6f0bf98a2ca6401 | buy_casteliacone
+sub | 9e426b5b92303661 | battle_grunt
+sub | d509e19be1e1f686 | has_liberty_gift
+sub | 26673c6ced8c3ba0 | board_ship
+sub | ade9e44b48d39c22 | board_ship
+sub | 291b3f669ae88c46 | battle_bianca
+sub | 961387c6279256b2 | board_ship
+sub | 4df20eac56056d1e | say_goodbye
+sub | b73e044ae307eba9 | say_no_favorite
+sub | 9462d4923946ae5e | guess_favorite
+sub | 6c1fa0355465b33d | ask_yes_no
+sub | 423901746dcc6e61 | lady_waits
+sub | 5341892a6b02f260 | lady_is_done
+sub | c5646be53e797c06 | main_menu
+sub | 950295bc67690bfc | accept_request
+sub | ff513b502ce9eef2 | report_result
+sub | 8815605c3aa6ae03 | choose_survey
+sub | 9bd543dca46a392f | finish_survey
+sub | 1f8b3fbd7eac5cf0 | give_reward
+sub | aebef94f07a33579 | give_rare_candy
+sub | 8efdf6ed8b5bd800 | start_survey
+sub | 1d514975204af681 | finish_mission
+sub | bde92a6b97da3597 | mark_survey_done
+sub | 82112e890790bc57 | count_surveys_done
+sub | 4b527e9e456a0fcc | get_surveys_to_next_rank
+sub | cbaea52f0d08b7f7 | get_survey_questions
+sub | 4d244d913b8a0614 | get_reward_item
+sub | 812c169af4ba3a53 | are_all_surveys_done
+sub | beaa00361bfd7c89 | has_survey
+sub | 40e9da29da823c88 | open_main_menu
+sub | 46cb30bb158d5c3b | open_method_menu
+sub | 5f7b94b869a29ee3 | open_survey_menu
+sub | 285071485ab73804 | say_survey_reported
+sub | ef64e3e1d0290ba4 | say_survey_accepted
+sub | 0070008d3a64b5fc | say_new_rank
+sub | ad27e0dff94b4738 | welcome_statistician
+sub | 15160b5f4105fc57 | greet_statistician
+sub | 730d767073001655 | greet_finished_statistician
+sub | b7460fc8340438cc | ask_to_drop_survey
+sub | 1f1b1739b7f4fe7a | say_no_survey_yet
+sub | 4539faefbd750afc | say_goodbye
+sub | 5cb5c05ebf6253e5 | ask_survey_method
+sub | edfe4dc5afd4f0c2 | ask_which_survey
+sub | 56087045b64299b1 | ask_to_accept_survey
+sub | 4b0bdcd96ace42eb | ask_for_another_survey
+sub | e4ab378fc6374fe8 | say_declined
+sub | f18eecb3bb80f045 | say_survey_dropped
+sub | 879dbc4b7d1f8de3 | say_report_when_done
+sub | 6b7efc20007de264 | say_keep_going
+sub | ee6609689ca2ce52 | say_survey_is_done
+sub | c6512e415c6a30d4 | thank_for_survey
+sub | ea429008d780e36d | say_all_surveys_done
+sub | dde96306ea1e559b | say_survey_what_you_like
+sub | 643b45328a154e74 | say_next_survey
+sub | 568f9d7eadc91ce6 | say_head_count_survey
+sub | 286fce8df08dcac7 | say_timed_survey
+sub | b2da8528f5a1eb83 | say_data_is_there
+sub | 7c33c7603b82812b | say_passed_enough_people
+sub | 9155862446a5d437 | congratulate_on_rank
+sub | a3aaed08917d7181 | say_surveys_to_next_rank
+sub | 290a7ae3498bf349 | explain_survey
+sub | 79e5ac98fe1fbb90 | explain_current_survey
+sub | c8b954ef7457ed95 | show_survey_result
+sub | d4e478bb22d9f6c3 | show_survey_progress
+sub | 9295c391df1de481 | talk_to_lady
+sub | f0c296150053aa65 | choose_questionnaire
+sub | 290b83c51e876469 | ask_first_question
+sub | 120e8adf99147405 | ask_second_question
+sub | 7f45143ee214138e | ask_third_question
+sub | 9b3dd062031d2b47 | give_questionnaire_gift
+sub | c35687763c2dd260 | mark_questionnaire_done
+sub | cc4a19efab1b1f89 | open_questionnaire_menu
+sub | a1fa527738c40f7a | open_answer_menu
+sub | 6f64f8945fe03437 | are_all_questionnaires_done
+sub | 85237b6a5b9c93b6 | is_questionnaire_done
+sub | 06a4618cbe8c3051 | count_questionnaires_left
+sub | f8db84e2fbe7dac6 | get_first_questionnaire_left
+sub | a8bc0d8b4283b4a5 | get_questions
+sub | d4eecac2c6a9a3cb | get_answers
+sub | 1b2e1738778d0290 | say_added_to_radar
+sub | fd1140df4b61e77a | say_speak_to_leader
+sub | 9bd2b93aa7dad104 | lady_greets_statistician
+sub | 674ca29ccd86a8ff | ask_for_favor
+sub | a9694ffabb5163fd | ask_for_questionnaire
+sub | 8e0eca51c73680f5 | say_maybe_later
+sub | d05b6f749804b1b3 | ask_to_answer_again
+sub | baa2f2330e1d9d05 | ask_which_questionnaire
+sub | 92c794c79ef23742 | ask_if_this_one
+sub | c14ab602366587cc | say_answer_any_time
+sub | 8d90b444ed0ddd40 | say_questionnaire_starts
+sub | a745af7460f17185 | say_first_question
+sub | d8fad8ba0186cbae | say_second_question
+sub | 46a72781bbcbacf3 | say_third_question
+sub | 5cbcbeb602dae393 | say_next_question
+sub | 843f0056cad40e7e | thank_for_questionnaire
+sub | 0618be5073629e13 | give_questionnaire_sheet
+sub | 2a0907e05c03e981 | say_thank_you_gift
+sub | a29512a60280818a | say_last_questionnaire
+sub | ebfd5d6fbbdfc8b5 | say_answers_can_change
+sub | 31e5c9d0dd34ac82 | say_questionnaires_left
+sub | 9a280769959d226f | say_come_again
+sub | 6bd989ddfd352aee | call_new_statistician
+sub | 86c940016e2511b9 | ask_for_more_questionnaires
+sub | 8a48ae4730fc528e | step_back_for_celebi
+sub | c4738d02145495cf | step_back_for_zorua
+sub | 9d7e730f8229945d | celebi_comes_out
+sub | 8adb45c9cea7e3e5 | celebi_goes_back
+sub | 758c7a626e1e9ec3 | zorua_goes_back
+sub | f91aad8d7e84f243 | boy_turns_into_zorua
+sub | 29c3d7db561df860 | offer_zorua
+sub | fe1a6d4ad76fd27f | say_take_care
+sub | 24d4bbc48d6d4609 | say_party_is_full
+sub | 5f3605ebe6678d69 | ask_password
+sub | 0d96a68ec04f9cac | has_lock_capsule
+sub | 7fa3f60548167185 | clown_spins
+sub | 9c8a064a3a7ce609 | passenger_talks
+sub | 941679c27634f9ba | battle_passenger
+sub | 3fec3932fc583af8 | say_hint
+sub | 57287f2a3b602764 | say_two_hints
+sub | 3a9197d35e8abf5d | leave_ship
+sub | c26b5a682652c62f | greet
+sub | 5a6ecb4f4c59cc11 | player_steps_back
+sub | 997df6812001ccb3 | ask_for_singer
+sub | 49a23ef3f6182bfd | singer_comes_out
+sub | 04b568222048b938 | singer_goes_back
+sub | 7d2fbfaf53216cea | man_turns_to_player
+sub | 077f3c6130ab65c1 | man_steps_aside
+sub | 77ce441ecb2573ce | man_turns_back
+sub | 0f5fc527bed928c2 | enter_ferris_wheel
+sub | 184af96d6b80a41f | battle_elesa
+sub | 8012e666089fe669 | show_first_trainer
+sub | 6099e0151dfefac0 | show_second_trainer
+sub | 87dd63fcbf06212e | say_switch_pressed
+sub | 9bd7281b6fa7620c | first_trainer_speaks
+sub | 47e6e44cb4de99b8 | second_trainer_speaks
+sub | d27048c48084d6b0 | battle_first_trainer
+sub | ccff5c70f6cca534 | battle_second_trainer
+sub | 0236cf25c908edfb | ask_about_trains
+sub | 5cfc9c8afe6d327f | show_single_opponent
+sub | df092492bf73c074 | show_multi_opponents
+sub | 67f7585b55fb55ea | show_opponent_teams
+sub | c5517339bed61942 | get_trainer_look
+sub | 0de21504f16dc720 | do_nothing
+sub | 9901d97c7f8379c2 | opponent_comes_in
+sub | 043913bec8886419 | two_opponents_come_in
+sub | 135564beb9487863 | battle_and_go_on
+sub | 772199a302808b47 | after_win
+sub | 9303be5409c467c2 | leave_after_last_win
+sub | c9bec2e49508d51b | walk_out_alone
+sub | c769f8d5c9644d59 | walk_out_with_partner
+sub | 20d36ed955629045 | go_to_next_car
+sub | 7dc7202b69493396 | ask_to_go_on
+sub | 2895826ba1c53078 | ask_both_to_go_on
+sub | a52f372e49632cfe | walk_to_next_car
+sub | 404fc4ae27d198fc | walk_to_next_car_with_partner
+sub | ede5e1610328e9fa | stay_alone
+sub | b04d2dad25e6e51d | stay_with_partner
+sub | 025e51a40da83fdb | fight_single
+sub | 270d68dd9165890c | fight_multi
+sub | f9deb0678ba4a858 | fight_with_friend
+sub | ac63eba7478393e0 | end_connection
+sub | 2da153bc8e4b1b2b | end_connection_together
+sub | 23fe43a5ec7a4e9d | end_connection_alone
+sub | c7cba7d8f41e5bef | after_loss
+sub | 62fa5a5455d3461a | return_to_station
+sub | ceac3eb17e2c4020 | warp_to_platform
+sub | aa8c785169799584 | quit_and_return
+sub | 590d0e4711c99300 | quit_without_friend
+sub | 814d03eff1ad0066 | save_battle_video
+sub | 60d2826854e1ab6e | offer_battle_video
+sub | 2866c28fac022f79 | offer_lost_battle_video
+sub | b5ab51e0c4e80e34 | is_special_round
+sub | 2924a2c30edbf2a7 | step_up
+sub | 1474cb29f1abe4a5 | step_up_with_partner
+sub | 7e23d110de46fdab | continue_challenge
+sub | d2976627921019a9 | ask_to_ride_on
+sub | 32d9ec04289413cf | walk_to_attendant
+sub | a9b12ffc4922a7fe | ask_friend_to_ride_on
+sub | 6069acd259ac9b57 | end_for_friend
+sub | 505d2a6c64393bd4 | ask_both_to_ride_on
+sub | a55e80b4b29aaac2 | go_back_to_station
+sub | c5ede3a9494eacb1 | ask_to_return
+sub | 850f7d3bb3bf5268 | ask_friend_to_return
+sub | a5b0bd9563b7ad77 | give_prize
+sub | f323b580048f9704 | set_up_car
+sub | 6d091650dc34ecbe | place_player_and_partner
+sub | 68584a9875c850df | end_connection_together
+sub | 03d21c8f8fb91afd | warp_to_platform
+sub | 0a7335f837da3eae | show_pokemon
+sub | 571c5947235ad2dd | judge_show
+sub | ae2b7554bc27ddb8 | fan_walks_to_seat
+sub | abc23ed0ffe2a67c | talk_to_next_fan
+sub | 7a63d2f58e6649ae | pick_game_of_the_day
+sub | 46eaca68e4c8dc20 | pick_game_of_the_day
+sub | 1fe685b3d5213037 | battle_first_miner
+sub | f1149920f7e715e0 | battle_second_miner
+sub | 3a7888eddf09482f | pick_move_of_the_day
+sub | 2bee16de18e3cbd5 | cheren_turns_around
+sub | 0bc1b2cb8b588e14 | juniper_turns_around
+sub | e3b3f55dd4dcdf3d | tell_hidden_power
+sub | f017ca08d387c23c | trade_sweet_hearts
+sub | 7be199fd82763614 | show_dragon_head
+sub | 0aaf901a999becdc | move_camera_to_head
+sub | 4f96e3fe26289dca | move_camera_along_neck
+sub | ab8e70049acbc24e | say_triple_no
+sub | c187cf2ebb44c7ca | say_rotation_no
+sub | 2f7c1d29dee771f7 | judge_shown_pokemon
+sub | e94e0a447cee2e38 | ride_elevator_up
+sub | 635fcd08fe7bd468 | leave_elevator
+sub | ede62b5aa442e0fe | say_guide_greeting
+sub | 082328ffd11ad6e2 | choose_floor
+sub | 36152ce619a385ad | greet_visitor
+sub | befb9e3c8eceb833 | leave_elevator
+sub | f90d209811766f51 | enter_elevator
+sub | 148dfa9728e42059 | get_starter_monkey
+sub | c4a7404e98d6bd51 | smash_rock
+sub | c64e573af128ffa1 | check_all_statues_awake
+sub | 55b39c82eecb4113 | pick_statue_effect
+sub | 8c1e769d8e3ce1e5 | battle_grunt
+sub | 467472f5dafef0f7 | cheren_comes_closer
+sub | 27c7f11b6be61bc8 | grunts_are_found
+sub | c65ab86a2c2345c0 | grunt_looks_around
+sub | 098f07aabbb81a2b | grunt_turns_to_player
+sub | 061ae41ca3411b1f | battle_bianca
+sub | 1dcbaed95653cd44 | battle_first_grunt
+sub | 54550b83e252fe6e | battle_second_grunt
+sub | 231472371b1387f3 | battle_first_grunt
+sub | 63ed23d0c5a51808 | battle_second_grunt
+sub | 5101f58d9d5436bd | battle_third_grunt
+sub | 2972dcf9780c1dfb | battle_fourth_grunt
+sub | 648995c4ae42d44e | open_kyurem_cave
+sub | c996b383e19b03f2 | close_kyurem_cave
+sub | 90d162f2688a3909 | scientist_speaks
+sub | 3a77bc89e60ac74c | battle_scientist
+sub | 9616fea77b92953d | place_after_battle
+sub | f0c04b1aa5c0dfa0 | open_wall
+sub | 099d7657c01e818c | pick_people_by_time
+sub | 08148cced6bffabd | ask_for_order
+sub | e3693dc6c0a820fd | say_fish_of_the_day
+sub | 8b5e4c2ea17ba361 | judge_fish
+sub | db7f4f97a5782482 | check_girl_spot
+sub | 024a7daae774d90d | hide_girl
+sub | d6e9c516dbedb29a | buy_magikarp
+sub | 4a27e4c7a8a3c724 | patrat_show
+sub | ed064a6dba5a8f2a | patrat_run_around
+sub | 0799b46f8187d4d4 | guess_was_right
+sub | e13cd3d34215ce8a | guess_was_wrong
+sub | b4a6ac900d17aaa8 | pick_dragon_looks
+sub | f8d9de216104b050 | place_people
+sub | 32591570dfd6f1f0 | player_walks_to_n
+sub | 7f87a14e033fd622 | stone_awakens
+sub | 68c08b84f789a461 | battle_dragon
+sub | f92bd0a8594678b8 | walk_to_dragon
+sub | 19892ca0d2b1afd3 | n_calls_his_dragon
+sub | 51987933a6393cfe | battle_n
+sub | 6429ce5be9dff3d3 | n_dragon_cries
+sub | 31cf011650720b67 | player_dragon_cries
+sub | be7b7622a19e69ea | take_dragon_to_party
+sub | cce8fb2d39062059 | make_room_in_party
+sub | c614301e6f20733f | can_take_dragon
+sub | ee83c1b0d13fb408 | player_dragon_appears
+sub | aa51a041ad2a0410 | ask_the_tree
+sub | af8aabfc497f8052 | check_whose_world
+sub | 5b6da4880b0f3698 | battle_bianca
+sub | 2175827f8a426d62 | battle_twins
+sub | 5764daf1501b025e | thank_for_rescue
+sub | 556718d33a7d5cce | place_cheren
+sub | cdcc6e44080e8092 | cheren_speaks
+sub | 47bcdcd939b1926f | judge_deerling
+sub | 848b8d054eff7043 | ryoku_comes_when_awake
+sub | 3bfd147e1d1eb6cd | ryoku_comes_when_calm
+sub | 1fa7db1ad648cdcc | ryoku_walks_in
+sub | 07c681f37b147ba5 | ring_the_bell
+sub | 8b616d9ad78d0374 | battle_bianca
+sub | 277014e3ffb15512 | let_keldeo_out
+sub | 44187c00ea81eb01 | swords_teach_keldeo
+sub | 35e0f0ec2f467883 | keldeo_visits_each
+sub | 899736a42707366e | player_steps_back
+sub | b788bc0d50e7d091 | pokemon_appears
+sub | 1e04f2068a0b0616 | pokemon_leaves
+sub | 8889a0ebc0aed570 | check_badge
+sub | 5b23b539eefd0ef8 | open_gate
+sub | 9b2d024e60e130db | check_badge
+sub | 39f965dde5630066 | check_badge
+sub | c249b52aed548ae9 | check_badge
+sub | 1d94b4ec764e752c | check_badge
+sub | 5a826d3e09f883a7 | check_badge
+sub | c79978d0ff0c7332 | check_badge
+sub | f7119ea12655d985 | check_badge
+sub | 9317ce68ebc4ff78 | give_random_berry
+sub | 2927c0ed282d3878 | landorus_appears
+sub | 1c63231203f4c62c | zoroark_fight
+sub | 3603510aab02ca70 | line_up_player
+sub | a3b08ae60b252c52 | find_beast_pokemon
+sub | 5f22c86323543faa | girl_speaks
+sub | d15d43720b242ee1 | hiker_comes
+sub | 48c98974ad2dd16c | talk_to_mom
+sub | 2f199265d9f788ff | heal_party
+sub | cc6c655788f1d803 | choose_starter
+sub | ea60358a63cc0e42 | place_juniper
+sub | c90e8019d0685992 | place_cedric_juniper
+sub | 579fcd994be6051c | choose_starter_again
+sub | f798f2d6cf373551 | talk_about_work
+sub | f027dff1fe363623 | say_work_of_the_day
+sub | a35b5167204d759e | ask_for_battle
+sub | c97ec0bd61b67d67 | cheren_leads_way
+sub | 8505e4ef7d6e6621 | plasma_speech
+sub | d5313d76417d969b | ask_about_gyms
+sub | 84e8aeb9df7188ab | cynthia_leads_home
+sub | f07e7352211ea4b2 | second_comes_in
+sub | a0218453a2a24170 | third_comes_in
+sub | a8f37946bf68aaaa | fourth_comes_in
+sub | 5675844803b24b9b | fifth_comes_in
+sub | f263f1387417a035 | sixth_comes_in
+sub | d0b730ba5dda3c82 | first_calls_second
+sub | ab3e8652ad0394f0 | second_is_beaten
+sub | 286bc75ffcb891a4 | second_calls_third
+sub | 8dfca3652705922c | third_is_beaten
+sub | 62cd5b79977fd59c | third_calls_fourth
+sub | 514c7f8b4cb29562 | fourth_is_beaten
+sub | 52c0b2d838875ac5 | fourth_calls_fifth
+sub | c8803b55986b683d | fifth_is_beaten
+sub | 877c8379a6f6db7d | fifth_calls_sixth
+sub | b9a6aaed7e856bd3 | sixth_is_beaten
+sub | 2821ed84c2f2cf30 | sixth_says_goodbye
+sub | cdb112e5573700d8 | battle_first
+sub | a4c0d90dfd23a0fc | battle_second
+sub | 3ab15a429e7db807 | battle_third
+sub | 47d38934eb5518f2 | battle_fourth
+sub | c0b941c533a0f3e4 | battle_fifth
+sub | 6435fb0d4282661f | battle_sixth
+sub | f31c524b6f39602b | battle_cynthia
+sub | c5a82daa6860e069 | show_train
+sub | b8cdb42a6efe768b | trade_items
+sub | 0a77d025f9f0716b | say_items_traded
+sub | e4520fc51ddaf54c | give_lost_item
+sub | de2bfcc4507257da | nurse_heals_party
+sub | 969acc33a62e42ae | save_game
+sub | 499ea07f6492a592 | end_communication
+sub | e082c85d9b00f3fa | say_welcome
+sub | cecdd04eb3deae5f | say_goodbye
+sub | a978b3df53c405f3 | greet_rare_trainer_card
+sub | faa0bf6cbdd5d1c2 | greet_on_birthday
+sub | 073b5e4bc0f73cd1 | nurse_heals_party
+sub | b4e73c70ff469b2b | enter_wireless_room
+sub | 453931e5a425f43c | leave_wireless_room
+sub | 494dcd67a2c48184 | count_daycare_pokemon
+sub | f5fca6214d21bc3d | count_party
+sub | 0edd37623cc0382d | say_how_they_get_along
+sub | dda1d488b7d19c6d | choose_pokemon_to_leave
+sub | d7428be1e089ca40 | leave_pokemon
+sub | 980e54eb68f73f7a | choose_pokemon_to_take
+sub | 68c8a307162e4af8 | take_back_pokemon
+sub | eee7e8ca231dca7e | choose_pokemon
+sub | 4ac150874cee3c05 | judge_nickname
+sub | 65d96be88a6b1f64 | give_new_nickname
+sub | 1881ab84ef0a7fcc | say_message
+sub | 84b1b14d84b44f4a | say_come_again
+sub | ba3c91ed3edd62e4 | forget_move
+sub | b341ac6882f3e763 | choose_pokemon
+sub | 6e26d3572d0ae4c7 | teach_draco_meteor
+sub | 1ef197f6f858b43f | teach_ultimate_move
+sub | 185a6042c40637b1 | teach_combo_move
+sub | b494a4fe6a217824 | teach_move
+sub | 7f854b850505b780 | give_up_move
+sub | dc8d5a79b5cf0bae | replace_move
+sub | e10292887ce3267c | give_item_and_wait
+sub | 3721f64b8db69958 | find_item_and_wait
+sub | f22152be1a9788ac | find_item
+sub | 19c6e7cb49c86e41 | say_bag_full
+sub | e8d94c3855f3c71c | say_bag_full_and_wait
+sub | 9eeeacb97192129b | pick_up_item
+sub | 5165b0352b31d783 | get_item
+sub | 2c335e1e168b19fe | say_item_obtained
+sub | 016a7f6f055b53cf | say_item_found
+sub | 129bacdf4a3dabda | say_item_put_away_and_wait
+sub | c2915f3e0b8733c9 | say_item_put_away
+sub | d9dea425db1ea604 | play_item_jingle
+sub | cfb32a61a75efe7c | hold_item_up
+sub | 12d23e4da05bb5fd | end_pose
+sub | e3e3bf0e3f72779a | battle_trainer
+sub | e7c93a2fe5be4e05 | say_after_battle
+sub | 2739b2f5eb8f07f5 | say_after_double_battle
+sub | ddd148156f6e0e30 | say_lost_line
+sub | 484080a99c038d5a | heal_party
+sub | bdea4df163d624d1 | give_prize
+sub | 1f1982fb8f3f89aa | say_after_prize
+sub | b392ce8e33c9a87b | turn_still_trainer
+sub | 4477c64f85e5ea04 | turn_to_player
+sub | ab7d7ddd00eb8154 | trainer_spots_player
+sub | e968189b190d476d | two_trainers_spot_player
+sub | 1b773cd204596984 | double_trainers_spot_player
+sub | 05341f95da9030ba | put_item_away
+sub | 0f7c8fd6cc75f900 | say_machine_found
+sub | f554af5cff45df90 | say_item_found
+sub | ffc9dcb4f52d3ac7 | say_bag_full
+sub | 43cea0d9569623da | set_start_flags
+sub | 46e59376fc949ed7 | set_survey_answers
+sub | d2d6ff22e5d4beb0 | set_hall_of_fame_flags
+sub | e9014db77401cc10 | set_after_alder_flags
+sub | 772300001b880ca9 | call_pokemon_pose
+sub | 0dfb18fbda679b9b | say_boulders_can_move
+sub | af1c21af721591ba | say_strength_could_help
+sub | 8ba398507b1cbbb3 | use_strength
+sub | 8ecc59f667a310dd | say_no_surf_together
+sub | 474e0b1171f84e94 | use_surf
+sub | 40b76f24dea03870 | say_tree_can_be_cut
+sub | 2c9776949a1c8783 | use_cut
+sub | 196cfac9f7d8358b | say_waterfall
+sub | 1e0f8cbf56c806a6 | use_waterfall
+sub | 2df6ffdfe29e0a45 | use_dive
+sub | f39a0d47e07c0217 | open_storage_system
+sub | 8189f0abb353941b | open_player_pc
+sub | ce3572a7ded1df07 | open_juniper_pc
+sub | 634dabfdbac10539 | open_record_system
+sub | 32017a2040b6e6ff | open_help_system
+sub | 03758acfbf9cec13 | check_wireless
+sub | 382e902e4464f706 | reception
+sub | ffce861faf436fa7 | choose_service
+sub | 6b4a0653b0b15a47 | enter_wifi_club
+sub | 53047adeeac8b9cd | connect_to_wifi
+sub | 6c4142a10b19c0fb | reception
+sub | ab2f0af0086a0334 | choose_service
+sub | 00e9a1129a83137a | random_matchup
+sub | 039bb977a5cfa476 | choose_matchup_action
+sub | b901e1adf3eac9a4 | explain_matchup
+sub | 73613eec17583ae3 | choose_battle_kind
+sub | 307fee992b44df46 | ask_to_battle
+sub | f0c96968aeba9d0b | enter_matchup
+sub | 9cd80a397aeae54f | global_trade
+sub | 6b3148b6852de79c | choose_trade_kind
+sub | 1d0e95d340513e6b | gts
+sub | 4d63f966011e74df | choose_gts_action
+sub | a2240f84ad181efa | explain_gts
+sub | a47439f572edd624 | enter_gts
+sub | aebec48aeaaf0db0 | gts_negotiations
+sub | 5f2f7386a1d6b767 | choose_negotiation_action
+sub | 8dcf565a67b109c3 | explain_negotiations
+sub | 883a5dc82d625862 | enter_negotiations
+sub | f76f5c08f762dd7d | musical_photos
+sub | fa4abe72419abab1 | battle_videos
+sub | 93e4d9f97dac58d7 | enter_video_service
+sub | 20e492b84e35e853 | lead_player_in
+sub | ea9ed6042e6f61ae | lead_player_out
+sub | 2c89ba015f43c015 | shop_menu
+sub | c604ae1c04d934e6 | point_shop
+sub | 25663ae5c3442c80 | choose_shop_action
+sub | 42310edcca6cd90f | buy
+sub | 2433ea5c3c6156b0 | sell
+sub | e7bfde391c2d2d01 | touch_meteorite
+sub | a10415b1f463b790 | change_deoxys_form
+sub | dc9b08f6f1b427f3 | say_message
+sub | 1bff92aba0ed480d | say_message
+sub | b73f2399143a2c3c | offer_to_revive
+sub | 54dbd3dc70a61ddf | choose_fossil
+sub | 9f92845f438b7d37 | take_fossil
+sub | aa696a0b6fb5fdd3 | give_revived_pokemon
+sub | 2d3203a6b2968430 | give_waiting_pokemon
+sub | 41cb8dee80d001b5 | count_fossils
+sub | d3993e113e2d2cb3 | get_fossil_pokemon
+sub | 0f79a12aba964d4b | transfer_lab
+sub | e34280648c7e962c | say_message
+sub | 2e8d9c61bf7cfd2f | say_come_again
+sub | 9e06feccd339639b | check_party_and_save
+sub | 8889883579d6f2ff | play_transfer
+sub | 33b05ce3b21b3af1 | say_connection_lost
+sub | 5ca046a3e45eb52b | say_result
+sub | 4571afa7817fb98d | enter_machine
+sub | 0d2e041f1b4c994b | leave_machine
+sub | 58b38bd665671fdf | step_out_of_machine
+sub | b886762d9e0ac382 | scientist_comes_over
+sub | 0fbe94e39e734453 | judge_potential
+sub | 8342897d170dba50 | say_message
+sub | a1d9da8eddced08d | say_message_with_jingle
+sub | 8c0d160ec9a0e22a | check_pokemon_is_rotom
+sub | f6fae070a11529ae | choose_motor
+sub | ae61250525158a10 | get_motor_move
+sub | b91fced00a965cd9 | forget_motor_move
+sub | bc33766acf8e119e | learn_motor_move
+sub | 2d30360439e60aea | replace_move
+sub | f96a6d42f8bf175a | choose_move_to_forget
+sub | 839329b5c52007e5 | ask_to_give_up_move
+sub | 9a200462c568b773 | count_trades
+sub | 73a8ad962566b8c6 | give_trade_prizes
+sub | b866164e2111e2c3 | give_trade_prize
+sub | 5024429c704502d3 | reception
+sub | 79ccb3c468412172 | normal_train_menu
+sub | 0feb774927024dd4 | wifi_train_menu
+sub | 645fb51d3b3188dc | send_results
+sub | acfd1485f11777b4 | download_data
+sub | 65c6356bb1fea513 | board_menu
+sub | 426bf0b649896498 | wifi_board_menu
+sub | a80997b6f75fe308 | start_challenge
+sub | 58b7c9c5eb7441e3 | start_single_challenge
+sub | 6022a5fdf28f49d0 | start_multi_challenge
+sub | 3d31e68e5dfd0b2e | choose_partner
+sub | 1943f8b81bce4f53 | find_friend
+sub | b48c0d8c01ea58e2 | compare_parties
+sub | 8ac2d8444f575f46 | compare_trains
+sub | 1ed9e83558cd5043 | start_wifi_challenge
+sub | eb71675a9ba4f281 | say_welcome
+sub | 9023060d43af655c | ask_to_board
+sub | f753745f4cf25197 | explain_train
+sub | 72dab58fc71c3b8c | say_please_board
+sub | 36430377b119165e | clear_challenge
+sub | 4a199ce2617544af | begin_challenge
+sub | 6b7040f22b703370 | continue_challenge
+sub | 2d6d778301a01988 | face_attendant
+sub | 89e2137341a8332a | leave_counter
+sub | 2e17e697e1cfb69f | partner_walks_in
+sub | a4a30e6855373cb3 | face_partner
+sub | e5cc4572fd6c09cd | board_train
+sub | d6d4828e4918ac69 | get_off_train
+sub | cc868f39e9d4d3c7 | say_goodbye
+sub | 5d277ff1849c2316 | leave_without_goodbye
+sub | ed884e9d5ca68e08 | end_connection_together
+sub | e2391f2ab7cd3636 | end_connection_alone
+sub | a5f2eb659051cab5 | end_unsaved_challenge
+sub | 6799dea175c4e98a | warp_to_train
+sub | 53af1dafd4950eb2 | choose_pokemon
+sub | 595a1d81765fe3f1 | choose_pokemon_with_attendant
+sub | 9221d1c8f9c98c16 | say_best_streaks
+sub | 539650c752414213 | save_game
+sub | 699479a9acad6303 | save_at_counter
+sub | ee6ba876d43796b5 | write_save
+sub | 96671b2ab009e41b | get_attendant
+sub | 798a128bfeb8246c | get_partner
+sub | d04157d06fc06b37 | partner_says
+sub | 1e9799681aac0a96 | show_partner
+sub | 3a046887d164c94d | hide_partner
+sub | e778c018480bb730 | check_party_rules
+sub | 0895ba49e1693f4c | attendant_says
+sub | 65ef01fabef2492f | get_player_side
+sub | d8969b3b23ca63a3 | connect_to_wifi
+sub | c7dc55cfdd7f88d3 | upload_results
+sub | 0fc56a61fe6fb3e1 | animate_attendant
+sub | 0aaba628646d9119 | ask_to_visit_anville
+sub | cc846dfc2c5fd030 | board_anville_train
+sub | 1b83573adf877252 | rate_unova_pokedex
+sub | 37eb419d2185b93c | rate_national_pokedex
+sub | a06a5d3b9c0cbc4e | play_unova_rating_jingle
+sub | 4af64aabce0d5bbb | play_national_rating_jingle
+sub | 2cf9dc03e597d4c7 | play_rating_jingle
+sub | 346d9270516b0315 | play_seen_rating_jingle
+sub | ea28316750b984dc | check_rating_gifts
+sub | fa663d55cd914040 | give_rating_gifts
+sub | 04a9923b045160dd | give_wifi_gift
+sub | 2432bb97b55cf0d1 | place_delivery_man
+sub | f983649d673e0d6b | delivery_man_steps_aside
+sub | fa3297ce8200ac0b | give_mystery_gift
+sub | b97cbee7905e181c | say_gift_received
+sub | 26901ec018651e80 | choose_floor
+sub | 6de0dd09f8f51f0f | enter_elevator
+sub | 72f1b0aba238d64a | leave_elevator
+sub | cb2c78cdcc38353c | battle_test
+sub | 2c8544ef6fd9a3a4 | say_rules
+sub | e30562abe79ddcfc | take_test
+sub | 6e5d5291184b0ebc | fight_all_opponents
+sub | b121dce38732f068 | heal_between_battles
+sub | 3bd9db220fe731c9 | download_test
+sub | 145dd3cff1656c61 | connect_to_wifi
+sub | d3fd30a58d552b2b | perform_with_others
+sub | 0d8c080ef6ca292c | host_group
+sub | 39c7c0c5e45b33ad | join_group
+sub | 0403a221ac9f7620 | wait_for_members
+sub | 66a622d7286c3757 | check_members
+sub | db16744fabf41f61 | close_group
+sub | d545b58cd374fea8 | end_connection
+sub | 125e1d4dc3c90b4d | ask_to_join
+sub | 1dc8548b78fd24a3 | choose_pokemon
+sub | d113f1dbf182f246 | choose_show
+sub | 237ac4e90c7ba59f | lead_backstage
+sub | 25592e25f88a3510 | lead_to_link_stage
+sub | 62228d09707fa58f | return_from_stage
+sub | 6f477e8de98b9829 | place_after_stage
+sub | 58a325457a252f7c | tell_about_show
+sub | 006f11b7b5a7afcb | sell_to_billionaire
+sub | 757f75f013c47816 | talk_to_dream_pokemon
+sub | d8d4e129000ee186 | move_to_forest_clearing
+sub | a104ea1482f5828c | pokemon_leaves
+sub | cec20f27d7251c6f | show_pokemon

@@ -41,6 +41,8 @@ const TRAINER_EVENT_PAIR: u16 = 5000;
 pub struct Zone {
     pub id: usize,
     pub place: String,
+    /// The map's own name: "Castelia City, Pokémon Center".
+    pub name: String,
     pub place_id: u16,
     pub matrix: u16,
     pub event_data: u16,
@@ -73,6 +75,24 @@ fn rd32(b: &[u8], at: usize) -> Option<u32> {
         .map(|x| u32::from_le_bytes(x.try_into().unwrap()))
 }
 
+/// What each map is, read from who is in it, what they say and its doors.
+const MAP_NAMES: &str = include_str!("map_names.txt");
+
+/// What a map is behind the name of its place. A name after `=` stands alone.
+fn map_name(id: usize, place: &str) -> String {
+    let given = MAP_NAMES
+        .lines()
+        .filter_map(|l| l.split_once(" | "))
+        .find(|(n, _)| n.parse() == Ok(id));
+    match given {
+        Some((_, name)) => match name.strip_prefix("= ") {
+            Some(alone) => alone.into(),
+            None => format!("{place}, {name}"),
+        },
+        None => place.into(),
+    }
+}
+
 /// Every zone with its place name.
 pub fn zones(bridge: &Bridge) -> Result<Arc<Vec<Zone>>, Error> {
     bridge.cached("zones", || {
@@ -88,13 +108,15 @@ pub fn zones(bridge: &Bridge) -> Result<Arc<Vec<Zone>>, Error> {
             .map(|(id, r)| {
                 let place_id = (rd16(r, 0x1A).unwrap_or(0) & 0x3FF) as usize;
                 let encounters = rd16(r, 0x14).filter(|&e| e != 0xFFFF);
+                let place = names
+                    .get(place_id)
+                    .filter(|n| !n.is_empty())
+                    .cloned()
+                    .unwrap_or_else(|| format!("Zone {id}"));
                 Zone {
                     id,
-                    place: names
-                        .get(place_id)
-                        .filter(|n| !n.is_empty())
-                        .cloned()
-                        .unwrap_or_else(|| format!("Zone {id}")),
+                    name: map_name(id, &place),
+                    place,
                     place_id: place_id as u16,
                     matrix: rd16(r, 0x04).unwrap_or(0),
                     event_data: rd16(r, 0x16).unwrap_or(0),

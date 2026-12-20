@@ -8,8 +8,10 @@
   import { FLAG_BLOCKED, kindName, tileCss, tileLabel, tileRgb } from "../lib/terrain";
   import TableEditor from "./TableEditor.svelte";
   import WildEditor from "./WildEditor.svelte";
+  import ScriptEditor from "./ScriptEditor.svelte";
+  import { STARTS, type NewScript } from "../lib/script/doc.svelte";
   import SearchSelect from "morphe/SearchSelect.svelte";
-  import { openMenu, type MenuItem } from "morphe/menu.svelte";
+  import { openMenu, toast, type MenuItem } from "morphe/menu.svelte";
   import { copyText, guarded, savePng } from "../lib/exporter";
   import { itemIcon, loadIcons, trainerIcon } from "../lib/icons.svelte";
   import { fromEditText, toEditText } from "../lib/msgtokens";
@@ -44,9 +46,10 @@
   }
   interface ZoneInfo {
     id: number;
-    place: string;
+    name: string;
     encounters: number | null;
     music: number[];
+    textBank?: number;
   }
   interface ZoneMap {
     zone: ZoneInfo;
@@ -644,6 +647,7 @@
     tableEntries("items").then((t) => (items = t)).catch(() => {});
     tableEntries("species").then((t) => (species = t)).catch(() => {});
     invoke<ZoneInfo[]>("zones").then((z) => (allZones = z)).catch(() => {});
+    invoke<Record<number, string>>("script_titles").then((t) => (scriptTitles = t)).catch(() => {});
     once("objsprites", () => invoke<({ tex: number; frames: number } | null)[]>("object_sprites"))
       .then((t) => (objTex = t))
       .catch(() => {});
@@ -1199,6 +1203,62 @@
     }
   }
 
+  // The script editor, over the map: on one event's script, or on the map's
+  // own file.
+  let scriptOpen = $state<{ file: number; script: number | null; title: string; kind: Kind | null; index: number } | null>(null);
+  async function locate(id: number, title: string, kind: Kind | null, index: number) {
+    const at = await invoke<[number, number, number] | null>("locate_script", { zone: current, id });
+    if (at) scriptOpen = { file: at[0], script: at[2] + 1, title, kind, index };
+  }
+  const scriptTitle = (ev: MapEvent) => `${map?.zone.name ?? ""}: ${eventLabel(ev)}`;
+  async function editScript(ev: MapEvent) {
+    try {
+      let id = itemScript(ev);
+      if (id === 0) {
+        const s = STARTS[ev.kind];
+        const bank = allZones.find((z) => z.id === current)?.textBank;
+        if (readOnly || !s || bank === undefined) return;
+        const strings = await textBank(3, bank);
+        await saveTextBank(3, bank, [...strings, s.message]);
+        const made = await invoke<NewScript>("add_script", { zone: current, text: s.text.replace("#", String(strings.length)) });
+        id = made.id;
+        await save(ev, { [ev.kind === "npc" ? "eventId" : "scriptId"]: id });
+      }
+      await locate(id, scriptTitle(ev), ev.kind, ev.index);
+      if (scriptOpen) play("decide");
+    } catch (err) {
+      error = String(err);
+      play("cancel");
+    }
+  }
+  async function zoneScripts() {
+    play("decide");
+    await locate(1, map?.zone.name ?? "", null, 0);
+    if (scriptOpen) scriptOpen.script = null;
+  }
+  // Gives an event a copy of its script in the map's own file.
+  async function ownScript() {
+    const ev = map?.events.find((e) => e.kind === scriptOpen?.kind && e.index === scriptOpen?.index);
+    if (!ev) return;
+    busy = true;
+    try {
+      const made = await invoke<NewScript>("copy_script", { zone: current, id: itemScript(ev) });
+      // A trainer's script id names the trainer: with another one, nothing
+      // may look for the trainer any more.
+      const values = { [ev.kind === "npc" ? "eventId" : "scriptId"]: made.id, ...(made.trainer !== null ? { eventType: 0 } : {}) };
+      const title = scriptTitle(ev);
+      await save(ev, values);
+      await locate(made.id, title, ev.kind, ev.index);
+      if (made.trainer !== null) toast("The battle now starts only when the player talks to this trainer.");
+      else if (made.loose > 0) toast(`${made.loose} messages are chosen while playing. They now come from this map's text.`);
+    } catch (err) {
+      error = String(err);
+      play("cancel");
+    } finally {
+      busy = false;
+    }
+  }
+
   const NO_HIDDEN_ROOM = "All 177 hidden item places of the game are in use. Change an existing hidden item instead.";
 
   // Makes an item ball or a hidden item give another item or amount. The
@@ -1414,6 +1474,8 @@
   // ---- keys ----
 
   function onKey(e: KeyboardEvent) {
+    // The script editor over the map has its own keys.
+    if (scriptOpen) return;
     // Letting go of space always ends panning, wherever the focus is.
     if (e.type === "keyup" && e.key === " ") space = false;
     if ((e.target as HTMLElement).closest("input, select, textarea, [contenteditable], .monaco-editor")) return;
@@ -1496,10 +1558,16 @@
   // ---- labels ----
 
   const trainerName = (id: number) => trainers[id]?.name || `Trainer ${id}`;
+  // What the scripts that every map can run do.
+  let scriptTitles = $state.raw<Record<number, string>>({});
+  const scriptName = (id: number) => {
+    const kind = scriptKind(id);
+    return kind.startsWith("Shared") && scriptTitles[id] ? `${kind}: ${scriptTitles[id]}` : kind;
+  };
   const itemName = (id: number) => items[id]?.name || `Item ${id}`;
   const zoneName = (id: number) => {
     const z = allZones[id];
-    return z ? `${z.place} (${id})` : `Map ${id}`;
+    return z ? z.name : `Map ${id}`;
   };
   // "Plays sound Select", "Plays music Pokecen", "Plays jingle Item".
   const soundText = (seq: number) => {
@@ -1594,7 +1662,7 @@
     e.preventDefault();
     if (!map || tool !== "select") return;
     const p = at(e as PointerEvent);
-    const place = map.zone.place;
+    const place = map.zone.name;
     const items: MenuItem[] = [];
     if (inside(p) && terrain[p.z * map.width + p.x] >= 0) {
       const i = p.z * map.width + p.x;
@@ -1689,7 +1757,7 @@
     [-1, "Nobody"],
     ...trainers.filter((t) => t.index > 0).map((t) => [t.index, `${t.name || `Trainer ${t.index}`} (${t.index})`] as [number, string]),
   ]);
-  const zoneOptions = $derived(allZones.map((z) => [z.id, `${z.place} (${z.id})`] as [number, string]));
+  const zoneOptions = $derived(allZones.map((z) => [z.id, z.name] as [number, string]));
   const itemOptions = $derived(items.map((it) => [it.index, it.name || `Item ${it.index}`] as [number, string]));
   const musicOptions = $derived(music.map((m) => [m.index, m.name] as [number, string]));
   const hoverIndex = $derived(hover && map ? hover.z * map.width + hover.x : -1);
@@ -1727,10 +1795,37 @@
 
 <svelte:window onkeydown={onKey} onkeyup={onKey} onblur={() => (space = false)} />
 
-<div class="zone-editor">
+{#if scriptOpen}
+  <div class="script-over">
+    <ScriptEditor
+      file={scriptOpen.file}
+      script={scriptOpen.script}
+      title={scriptOpen.title}
+      mine={scriptOpen.kind ? { kind: scriptOpen.kind, zone: current, index: scriptOpen.index } : null}
+      {readOnly}
+      onBack={() => {
+        play("cancel");
+        scriptOpen = null;
+        loadScripts();
+      }}
+      {onSaved}
+    >
+      {#snippet notice(others, text, dirty)}
+        {#if scriptOpen?.kind}
+          <span>Also run by {text}. Changes show there too.</span>
+          {#if !readOnly}
+            <button disabled={busy || dirty} title={dirty ? "Save or discard your edits first" : `${others.length} others keep this script`} onclick={ownScript}>Make a copy for this {KIND_LABEL[scriptOpen.kind].toLowerCase()}</button>
+          {/if}
+        {/if}
+      {/snippet}
+    </ScriptEditor>
+  </div>
+{/if}
+<div class="zone-editor" class:covered={!!scriptOpen}>
   <header class="bar">
     <button onclick={() => (play("cancel"), onBack())}>World map</button>
-    <h2>{map?.zone.place ?? ""}</h2>
+    <button onclick={zoneScripts}>Scripts</button>
+    <h2>{map?.zone.name ?? ""}</h2>
     {#if zones.length > 1}
       <select value={current} onchange={(e) => switchZone(Number((e.currentTarget as HTMLSelectElement).value))} aria-label="Map">
         {#each zones as z}<option value={z.id}>{z.label}</option>{/each}
@@ -2135,9 +2230,14 @@
         </div>
         {#if !readOnly}
           <div class="row">
+            {#if ev.kind !== "warp"}
+              <button onclick={() => editScript(ev)} disabled={busy}>{itemScript(ev) ? "Edit script" : "Add script"}</button>
+            {/if}
             <button onclick={() => duplicate(ev)} disabled={busy} title="Ctrl+D">Duplicate</button>
             <button onclick={() => remove(ev)} disabled={busy} title="Delete">Delete</button>
           </div>
+        {:else if ev.kind !== "warp" && itemScript(ev)}
+          <div class="row"><button onclick={() => editScript(ev)}>Show script</button></div>
         {/if}
 
         {@const tabs = [
@@ -2394,7 +2494,7 @@
                       oninput={(e) => (edits[v.key] = Number((e.currentTarget as HTMLInputElement).value))}
                     />
                     <span class="muted small">
-                      {scriptKind(cur)}{itemOf(ev) ? `: ${itemName(itemOf(ev)!.item)}` : ""}
+                      {scriptName(cur)}{itemOf(ev) ? `: ${itemName(itemOf(ev)!.item)}` : ""}
                       {#if scriptOf(ev) || ev.trainer !== null}
                         <button class="link" onclick={() => (ptab = "says")}>See what it says</button>
                       {/if}
@@ -2467,7 +2567,7 @@
         {/if}
       {:else if map}
         <div class="head">
-          <div class="title"><strong>{map.zone.place}</strong><span class="muted">Map {map.zone.id}, {map.width} x {map.height} tiles</span></div>
+          <div class="title"><strong>{map.zone.name}</strong><span class="muted">Map {map.zone.id}, {map.width} x {map.height} tiles</span></div>
         </div>
         <div class="ptabs" role="tablist">
           {#each [["main", "On this map"], ["music", "Music"], ["wild", "Wild Pokemon"]] as [id, label]}
@@ -2524,6 +2624,13 @@
 </div>
 
 <style>
+  .script-over {
+    height: 100%;
+    min-height: 0;
+  }
+  .covered {
+    display: none !important;
+  }
   /* Bars keep their size; the body takes the rest, whatever is shown. */
   .zone-editor {
     display: flex;

@@ -16,10 +16,12 @@ import "monaco-editor/editor/contrib/folding/browser/folding";
 import "monaco-editor/editor/contrib/gotoError/browser/gotoError";
 import "monaco-editor/editor/contrib/hover/browser/hoverContribution";
 import "monaco-editor/editor/contrib/indentation/browser/indentation";
+import "monaco-editor/editor/contrib/inlayHints/browser/inlayHintsContribution";
 import "monaco-editor/editor/contrib/linesOperations/browser/linesOperations";
 import "monaco-editor/editor/contrib/multicursor/browser/multicursor";
 import "monaco-editor/editor/contrib/readOnlyMessage/browser/contribution";
 import "monaco-editor/editor/contrib/smartSelect/browser/smartSelect";
+import "monaco-editor/editor/contrib/snippet/browser/snippetController2";
 import "monaco-editor/editor/contrib/suggest/browser/suggestController";
 import "monaco-editor/editor/contrib/wordHighlighter/browser/wordHighlighter";
 import "monaco-editor/editor/contrib/wordOperations/browser/wordOperations";
@@ -27,6 +29,7 @@ import "monaco-editor/editor/browser/coreCommands";
 import "monaco-editor/editor/common/standaloneStrings";
 import "../../../node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.css";
 import { EFFECT_LANGUAGE, HOOK_LANGUAGE, RULE_LANGUAGE, TABLE_LANGUAGE, completions } from "./monaco";
+import { registerScript } from "./script/language";
 import effectDocsJson from "./effectDocs.json";
 
 const effectDocs = effectDocsJson as EffectDoc[];
@@ -478,6 +481,7 @@ export function ensureMonaco() {
   registerTable();
   registerHooks();
   registerEffect();
+  registerScript(monaco);
   applyTheme();
   new MutationObserver(applyTheme).observe(document.documentElement, {
     attributes: true,

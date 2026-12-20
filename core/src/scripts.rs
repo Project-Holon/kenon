@@ -1290,6 +1290,59 @@ fn event_ids(file: &[u8]) -> Vec<(String, usize, Option<u16>)> {
     out
 }
 
+/// A person of a map.
+pub(crate) struct Person {
+    pub id: u16,
+    pub look: u16,
+    /// Hides them while it is set.
+    pub flag: u16,
+    pub script: u16,
+}
+
+/// The records of one kind of event of a zone, as `field name -> value`.
+fn event_fields<const N: usize>(
+    bridge: &Bridge,
+    zone: usize,
+    kind: &str,
+    names: [&str; N],
+) -> Result<Vec<[u16; N]>, Error> {
+    let file = event_file(bridge, zone)?;
+    let arrays = tables::table("eventData")?.arrays.as_deref().unwrap_or(&[]);
+    let mut at = 8;
+    for (i, a) in arrays.iter().enumerate() {
+        let count = file.get(4 + i).copied().unwrap_or(0) as usize;
+        if a.name == kind {
+            let field = |base: usize, name: &str| {
+                let f = a.fields.iter().find(|f| f.name == name);
+                let value = f.and_then(|f| tables::read_field(&file, base, f));
+                value.unwrap_or(0) as u16
+            };
+            let record = |n: usize| names.map(|name| field(at + n * a.record_size, name));
+            return Ok((0..count).map(record).collect());
+        }
+        at += count * a.record_size;
+    }
+    Ok(Vec::new())
+}
+
+pub(crate) fn people(bridge: &Bridge, zone: usize) -> Result<Vec<Person>, Error> {
+    let fields = ["objId", "objCode", "eventFlag", "eventId"];
+    let rows = event_fields(bridge, zone, "npc", fields)?;
+    let person = |[id, look, flag, script]: [u16; 4]| Person {
+        id,
+        look,
+        flag,
+        script,
+    };
+    Ok(rows.into_iter().map(person).collect())
+}
+
+/// The script ids of a map's signs. Hidden items are signs too.
+pub(crate) fn sign_scripts(bridge: &Bridge, zone: usize) -> Vec<u16> {
+    let rows = event_fields(bridge, zone, "bg", ["scriptId"]).unwrap_or_default();
+    rows.into_iter().map(|[id]| id).collect()
+}
+
 pub(crate) fn trainer_of(event_id: u16) -> Option<u16> {
     match event_id {
         3000..=4999 => Some(event_id - 3000),
@@ -1351,6 +1404,9 @@ pub struct ScriptUse {
     pub zone: usize,
     /// The place in the zone's list, for an event.
     pub index: usize,
+    /// The number that scripts know the person by.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub person: Option<u16>,
 }
 
 /// Where each shared script range lies: file, text bank, and the first and
@@ -1376,11 +1432,14 @@ pub fn script_uses(bridge: &Bridge) -> Result<std::sync::Arc<Vec<ScriptUse>>, Er
                 .into_iter()
                 .filter_map(|(kind, index, id)| Some((kind, index, id?)))
                 .collect();
+            let people = people(bridge, zone).unwrap_or_default();
             let map = map_scripts(&mut ctx, bridge, zone).unwrap_or_default();
             ids.extend(map.into_iter().map(|m| (m.kind, 0, m.script_id)));
             for (kind, index, id) in ids {
                 if let Some(loc) = ctx.locate(id) {
+                    let person = people.get(index).filter(|_| kind == "npc");
                     out.push(ScriptUse {
+                        person: person.map(|p| p.id),
                         file: loc.file,
                         script: loc.index,
                         kind,

@@ -27,7 +27,7 @@
   }
   interface Zone {
     id: number;
-    place: string;
+    name: string;
     encounters: number | null;
     music: number[];
     trainers: [number, [number, number] | null][];
@@ -161,7 +161,7 @@
     stopMusic();
     editing = {
       zone,
-      zones: zones.map((z, i) => ({ id: z.id, label: i === 0 ? z.place : `${z.place} (map ${z.id})` })),
+      zones: zones.map((z) => ({ id: z.id, label: z.name })),
     };
   }
 
@@ -254,7 +254,7 @@
         {#each zones as z (z.id)}
           <div class="window zone">
             <div class="zone-head">
-              <strong>Map {z.id}</strong>
+              <strong title="Map {z.id}">{z.name}</strong>
               <button class="quiet" onclick={() => edit(z.id)}>Edit map</button>
               {#if z.encounters !== null}
                 <button class="quiet" onclick={() => onOpen("encounters", z.encounters!)}>Wild encounters</button>

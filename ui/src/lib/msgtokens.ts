@@ -194,6 +194,16 @@ export function fromTokens(text: string): string {
   return out;
 }
 
+/// A message to read in one line: its words and slots, without the codes for
+/// colours, places and pauses.
+export function toLine(display: string): string {
+  return toTokens(display.replace(/\{(?:FF|B[DE])[0-9A-F]{2}[^}]*\}/g, " "))
+    .replace(/\\n/g, " ")
+    .replace(/\\(.)/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /// Text for a multi-line editor: tokens, and real line breaks for `\n`.
 export function toEditText(display: string): string {
   return toTokens(display).replace(/\\(.)/g, (m, c) => (c === "n" ? "\n" : m));

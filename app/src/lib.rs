@@ -1487,26 +1487,75 @@ async fn open_script_file(
 #[tauri::command]
 async fn check_script(
     state: State<'_, AppState>,
-    bank: u16,
+    file: u16,
     text: String,
 ) -> Result<kenon_core::scriptfiles::Checked, String> {
     let bridge = state.need_bridge()?;
-    kenon_core::scriptfiles::check(&bridge, bank, &text).map_err(|e| e.to_string())
+    kenon_core::scriptfiles::check(&bridge, file, &text).map_err(|e| e.to_string())
 }
 
 /// Does changes of the block view on the text, all or none.
 #[tauri::command]
 async fn edit_script(
     state: State<'_, AppState>,
+    file: u16,
     text: String,
     edits: Vec<kenon_core::scriptview::Edit>,
 ) -> Result<kenon_core::scriptview::Edited, String> {
     let bridge = state.need_bridge()?;
     let mut done = kenon_core::scriptview::Edited { text, select: None };
     for edit in &edits {
-        done = kenon_core::scriptfiles::edit(&bridge, &done.text, edit)?;
+        done = kenon_core::scriptfiles::edit(&bridge, file, &done.text, edit)?;
     }
     Ok(done)
+}
+
+/// What the scripts that every map can run do, by their number.
+#[tauri::command]
+async fn script_titles(
+    state: State<'_, AppState>,
+) -> Result<std::collections::BTreeMap<u16, String>, String> {
+    let bridge = state.need_bridge()?;
+    let titles = kenon_core::scriptnames::script_titles(&bridge).map_err(|e| e.to_string())?;
+    Ok((*titles).clone())
+}
+
+/// The flags, variables and people that a script file has names for.
+#[tauri::command]
+async fn script_names(
+    state: State<'_, AppState>,
+    file: u16,
+) -> Result<kenon_core::scriptnames::NameLists, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::scriptnames::lists(&bridge, file).map_err(|e| e.to_string())
+}
+
+/// Names a flag or variable, and gives the open scripts with the new name.
+/// An empty name gives the game's name back.
+#[tauri::command]
+async fn set_script_name(
+    state: State<'_, AppState>,
+    file: u16,
+    meaning: String,
+    number: u32,
+    name: String,
+    texts: Vec<(u16, String)>,
+) -> Result<Vec<String>, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::scriptnames::rename(&bridge, file, &meaning, number, &name, texts)
+        .map_err(|e| e.to_string())
+}
+
+/// Where a flag or variable is used.
+#[tauri::command]
+async fn script_name_uses(
+    state: State<'_, AppState>,
+    file: u16,
+    meaning: String,
+    number: u32,
+) -> Result<Vec<kenon_core::scriptnames::NameUse>, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::scriptnames::uses(&bridge, file, &meaning, number).map_err(|e| e.to_string())
 }
 
 /// Saves a script file, and the messages changed with it.
@@ -3480,6 +3529,10 @@ pub fn run() {
             open_script_file,
             check_script,
             edit_script,
+            script_names,
+            script_titles,
+            set_script_name,
+            script_name_uses,
             save_script,
             locate_script,
             copy_script,

@@ -6,8 +6,9 @@
 //! names. The kept text has numbers where the editor shows item, Pokémon and
 //! move names, so a new name in the mod does not change a script.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::rc::Rc;
 
 use serde::Serialize;
 
@@ -15,6 +16,7 @@ use crate::bridge::{Bridge, Error, Member};
 use crate::fieldscript::{self, ARCHIVE};
 use crate::project::SCRIPT_TEXT;
 use crate::scripthelp::{self, ArgHelp, Help};
+use crate::scriptnames::{self, names};
 use crate::scripts::{self, ScriptUse};
 use crate::scripttext::{self, Names};
 use crate::scripttree::{self, Part, Stmt, Tree, Value, What, OWN_TEXT};
@@ -38,6 +40,8 @@ pub struct ScriptFile {
     pub zones: Vec<usize>,
     /// The first and last ids of a file that every zone can run.
     pub shared: Vec<(u16, u16)>,
+    /// What a file that every zone can run is for.
+    pub name: Option<String>,
     /// The mod changes it.
     pub changed: bool,
 }
@@ -56,6 +60,9 @@ pub struct Opened {
     pub messages: Vec<String>,
     /// Who runs the scripts of the file.
     pub uses: Vec<ScriptUse>,
+    /// What a script does, by its number in the file, when every zone can run
+    /// the file.
+    pub titles: BTreeMap<u16, String>,
 }
 
 /// What the text of the editor gives.
@@ -91,17 +98,6 @@ fn member(file: u16) -> Member {
     }
 }
 
-/// The names that text can have in place of numbers.
-pub fn names(bridge: &Bridge) -> Result<Arc<Names>, Error> {
-    bridge.cached("script-names", || {
-        let mut names = Names::default();
-        for meaning in ["item", "species", "move"] {
-            names.add(meaning, tables::enum_values(bridge, meaning)?.to_vec());
-        }
-        Ok(names)
-    })
-}
-
 /// Every script file, the zones' own first.
 pub fn list(bridge: &Bridge) -> Result<Vec<ScriptFile>, Error> {
     let mut files: BTreeMap<u16, ScriptFile> = BTreeMap::new();
@@ -116,6 +112,7 @@ pub fn list(bridge: &Bridge) -> Result<Vec<ScriptFile>, Error> {
             bank,
             zones: Vec::new(),
             shared: Vec::new(),
+            name: None,
             changed: changed(file),
         });
         about.zones.push(zone.id);
@@ -131,6 +128,7 @@ pub fn list(bridge: &Bridge) -> Result<Vec<ScriptFile>, Error> {
             bank,
             zones: Vec::new(),
             shared: vec![(first, last)],
+            name: scriptnames::file_title(first),
             changed: changed(file),
         });
     }
@@ -172,18 +170,33 @@ pub fn open(bridge: &Bridge, file: u16) -> Result<Opened, Error> {
         None => scripttree::read(&bytes).map_err(Error::Format)?,
     };
     let uses = scripts::script_uses(bridge)?;
+    let mut titles = BTreeMap::new();
+    for (first, last) in &about.shared {
+        let named = scriptnames::script_titles(bridge)?;
+        let named = named.range(first..=last);
+        for (id, name) in named {
+            titles.entry(id - first + 1).or_insert_with(|| name.clone());
+        }
+    }
     Ok(Opened {
-        text: scripttext::print(&tree, &*names(bridge)?).text,
+        titles,
+        text: scripttext::print(&tree, &*names(bridge, file)?).text,
         foreign,
         messages: catalog::text_bank(bridge, STORY_TEXT, about.bank.into()).unwrap_or_default(),
-        uses: uses.iter().filter(|u| u.file == file).cloned().collect(),
+        uses: uses
+            .iter()
+            .chain(scriptnames::arrivals(bridge)?.iter())
+            .filter(|u| u.file == file)
+            .cloned()
+            .collect(),
         about,
     })
 }
 
 /// Reads text for both views: the blocks, or the first problem.
-pub fn check(bridge: &Bridge, bank: u16, text: &str) -> Result<Checked, Error> {
-    let names = names(bridge)?;
+pub fn check(bridge: &Bridge, file: u16, text: &str) -> Result<Checked, Error> {
+    let names = names(bridge, file)?;
+    let bank = about(bridge, file)?.bank;
     let fail = |error| Checked {
         parts: Vec::new(),
         error: Some(error),
@@ -199,6 +212,14 @@ pub fn check(bridge: &Bridge, bank: u16, text: &str) -> Result<Checked, Error> {
     };
     let zones = world::zones(bridge)?;
     let trainers = tables::entries(bridge, "trainers")?;
+    let own = about(bridge, file).ok();
+    let known = RefCell::new(BTreeMap::new());
+    let answers = |var: u32| {
+        let mut known = known.borrow_mut();
+        let all = known.entry(var);
+        all.or_insert_with(|| scriptnames::variable_answers(file, var).map(Rc::new))
+            .clone()
+    };
     let look = |meaning: &str, n: u32, text_bank: Option<u32>| -> Option<String> {
         let i = n as usize;
         match meaning {
@@ -214,8 +235,20 @@ pub fn check(bridge: &Bridge, bank: u16, text: &str) -> Result<Checked, Error> {
                 .iter()
                 .find(|t| t.index == i)
                 .map(|t| t.name.clone()),
-            "zone" => zones.get(i).map(|z| z.place.clone()),
+            // Here the second number is the variable's value.
+            "variable" => answers(n)?.get(&text_bank?).cloned(),
+            "zone" => zones.get(i).map(|z| z.name.clone()),
             "script" => scripthelp::shared(n as u16).map(|h| h.help.clone()),
+            // A shared script, or one of the map that the warp goes to. Without
+            // a warp the same map opens again.
+            "arrival" => match scriptnames::script_titles(bridge).ok()?.get(&(n as u16)) {
+                Some(title) => Some(title.clone()),
+                None => {
+                    let own = || own.as_ref()?.zones.first().copied();
+                    let zone = zones.get(text_bank.map(|z| z as usize).or_else(own)?)?;
+                    Some(format!("Script {n} of {}", zone.name))
+                }
+            },
             _ => None,
         }
     };
@@ -228,8 +261,8 @@ pub fn check(bridge: &Bridge, bank: u16, text: &str) -> Result<Checked, Error> {
 }
 
 /// Does a change of the block view on the text.
-pub fn edit(bridge: &Bridge, text: &str, edit: &Edit) -> Result<Edited, String> {
-    let names = names(bridge).map_err(|e| e.to_string())?;
+pub fn edit(bridge: &Bridge, file: u16, text: &str, edit: &Edit) -> Result<Edited, String> {
+    let names = names(bridge, file).map_err(|e| e.to_string())?;
     scriptview::edit(text, &names, edit).map_err(|e| {
         if e.line == 0 {
             e.message
@@ -247,10 +280,10 @@ pub fn save(
     text: &str,
     lines: &[(usize, usize, String)],
 ) -> Result<(), Error> {
-    let wrong = |e: scripttext::Error| Error::BadPath(format!("Line {}: {}", e.line, e.message));
-    let (tree, _) = scripttext::parse(text, &*names(bridge)?).map_err(wrong)?;
+    let wrong = |e: scripttext::Error| Error::Refused(format!("Line {}: {}", e.line, e.message));
+    let (tree, _) = scripttext::parse(text, &*names(bridge, file)?).map_err(wrong)?;
     // Nothing is written when the script has a problem.
-    scripttree::write(&tree).map_err(Error::BadPath)?;
+    scripttree::write(&tree).map_err(Error::Refused)?;
     if !lines.is_empty() {
         catalog::set_text_lines(bridge, STORY_TEXT, lines)?;
     }
@@ -258,14 +291,14 @@ pub fn save(
 }
 
 fn save_tree(bridge: &Bridge, file: u16, tree: &Tree) -> Result<(), Error> {
-    let bytes = scripttree::write(tree).map_err(Error::BadPath)?;
+    let bytes = scripttree::write(tree).map_err(Error::Refused)?;
     catalog::write_member(bridge, member(file), &bytes)?;
     // The text the script itself gives has nothing to keep.
     let plain = scripttree::read(&bytes).is_ok_and(|read| read == *tree);
     let text = scripttext::print(tree, &Names::default()).text;
     let project = bridge
         .project()
-        .ok_or_else(|| Error::BadPath("no project is open".into()))?;
+        .ok_or_else(|| Error::Refused("No project is open".into()))?;
     project
         .write_side_text(
             ARCHIVE,
@@ -309,7 +342,7 @@ fn own_file(bridge: &Bridge, zone: usize) -> Result<(u16, u16, Tree, u16), Error
     Ok((file, bank, tree, next))
 }
 
-fn tree_of(bridge: &Bridge, file: u16) -> Result<Tree, Error> {
+pub(crate) fn tree_of(bridge: &Bridge, file: u16) -> Result<Tree, Error> {
     let bytes = bridge.member(member(file))?;
     match kept(bridge, file, &bytes) {
         Some(tree) => Ok(tree),
@@ -327,9 +360,9 @@ fn add_parts(tree: &mut Tree, parts: Vec<Part>) {
 /// Adds a script to a zone's file. `text` is what is inside its braces.
 pub fn add_script(bridge: &Bridge, zone: usize, text: &str) -> Result<NewScript, Error> {
     let (file, _, mut tree, id) = own_file(bridge, zone)?;
-    let wrong = |e: scripttext::Error| Error::BadPath(e.message);
+    let wrong = |e: scripttext::Error| Error::Refused(e.message);
     let text = format!("script {id} {{\n{text}\n}}\n");
-    let (piece, _) = scripttext::parse_piece(&text, &*names(bridge)?).map_err(wrong)?;
+    let (piece, _) = scripttext::parse_piece(&text, &*names(bridge, file)?).map_err(wrong)?;
     add_parts(&mut tree, piece.parts);
     save_tree(bridge, file, &tree)?;
     Ok(NewScript {
@@ -363,10 +396,7 @@ pub fn copy_script(bridge: &Bridge, zone: usize, id: u16) -> Result<NewScript, E
             continue;
         };
         for name in uses(body) {
-            let at = source
-                .parts
-                .iter()
-                .position(|p| part_name(p) == Some(&name));
+            let at = source.parts.iter().position(|p| p.name() == Some(&name));
             wanted.extend(at.filter(|at| !wanted.contains(at)));
         }
     }
@@ -376,12 +406,12 @@ pub fn copy_script(bridge: &Bridge, zone: usize, id: u16) -> Result<NewScript, E
     let mut taken: Vec<String> = tree
         .parts
         .iter()
-        .filter_map(part_name)
+        .filter_map(Part::name)
         .map(String::from)
         .collect();
     let mut new_names = BTreeMap::new();
     for &part in &wanted {
-        if let Some(name) = part_name(&source.parts[part]) {
+        if let Some(name) = source.parts[part].name() {
             // A script without a name of its own is named by its number.
             let wish = match &source.parts[part] {
                 Part::Code { numbers, .. } if is_plain(name, numbers) => {
@@ -460,15 +490,6 @@ pub fn copy_script(bridge: &Bridge, zone: usize, id: u16) -> Result<NewScript, E
     })
 }
 
-fn part_name(part: &Part) -> Option<&str> {
-    match part {
-        Part::Code { name, .. } | Part::Moves { name, .. } | Part::Warps { name, .. } => {
-            Some(name.as_str())
-        }
-        _ => None,
-    }
-}
-
 fn is_plain(name: &str, numbers: &[u16]) -> bool {
     numbers
         .first()
@@ -541,7 +562,7 @@ impl Mover<'_> {
             return;
         };
         // The game works this out from the script id.
-        if let (Some(trainer), "GetScriptTrainerId") = (self.trainer, help.name.as_str()) {
+        if let (Some(trainer), "GetOwnTrainer") = (self.trainer, help.name.as_str()) {
             *op = scripttext::OP_SET_NUMBER;
             *args = vec![args[0].clone(), Value::Num(trainer.into())];
             return;

@@ -6,9 +6,10 @@ use kenon_core::fieldscript::{self, Arg, Item, Script, ARCHIVE};
 use kenon_core::project::Project;
 use kenon_core::rom::Rom;
 use kenon_core::scriptfiles;
+use kenon_core::scriptnames;
 use kenon_core::scripttext::{self, Names};
 use kenon_core::scripttree::{self, Case, Part, Side, Stmt, Test, Tree, Value, What};
-use kenon_core::scriptview::{self, Edit, Node};
+use kenon_core::scriptview::{self, Edit, Node, TestItem};
 
 /// Every script file, by member number.
 fn files() -> Option<Vec<(usize, Vec<u8>)>> {
@@ -397,12 +398,12 @@ fn blocks_and_text_agree() {
         return;
     };
     let bridge = Bridge::new(Rom::open(path.as_ref()).unwrap());
-    let names = scriptfiles::names(&bridge).unwrap();
     let mut dice = Dice(11);
     let (mut wrong, mut edits, mut blocks) = (Vec::new(), 0, 0);
     let list = scriptfiles::list(&bridge).unwrap();
     for about in &list {
         let file = about.file;
+        let names = scriptnames::names(&bridge, file).unwrap();
         let opened = scriptfiles::open(&bridge, file).unwrap();
         let text = &opened.text;
         let bytes = bridge
@@ -415,7 +416,7 @@ fn blocks_and_text_agree() {
         if scripttree::write(&tree).unwrap() != *bytes {
             wrong.push(format!("file {file}: other bytes with names"));
         }
-        let checked = scriptfiles::check(&bridge, about.bank, text).unwrap();
+        let checked = scriptfiles::check(&bridge, file, text).unwrap();
         if let Some(e) = checked.error {
             wrong.push(format!("file {file}, line {}: {}", e.line, e.message));
             continue;
@@ -496,6 +497,177 @@ fn blocks_and_text_agree() {
     );
 }
 
+/// Every flag, saved variable, sub and shared script that the game's scripts
+/// use has a name, and a file has no name twice.
+#[test]
+fn everything_has_a_name() {
+    let Some(path) = std::env::var_os("KENON_ROM") else {
+        return;
+    };
+    let bridge = Bridge::new(Rom::open(path.as_ref()).unwrap());
+    let out = std::env::var_os("KENON_SCRIPT_NAMES").map(std::path::PathBuf::from);
+    let (mut missing, mut people, mut unknown) = (Vec::new(), 0, 0);
+    let (mut compared, mut told) = (0, 0);
+    let mut bare = std::collections::BTreeMap::new();
+    let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
+    for about in scriptfiles::list(&bridge).unwrap() {
+        let file = about.file;
+        let text = scriptfiles::open(&bridge, file).unwrap().text;
+        if let Some(dir) = &out {
+            std::fs::write(dir.join(format!("{file}.txt")), &text).unwrap();
+        }
+        for part in scriptfiles::check(&bridge, file, &text).unwrap().parts {
+            if part.kind == "sub" && part.head.strip_prefix("sub_").is_some_and(digits) {
+                missing.push(format!("file {file}: {}", part.head));
+            }
+            let mut nodes = Vec::new();
+            all_nodes(std::slice::from_ref(&part), &mut nodes);
+            for n in nodes {
+                let fields = n.fields.iter().filter(|f| f.number.is_some());
+                for f in fields {
+                    let number = digits(&f.text);
+                    match f.meaning.as_str() {
+                        "character" if number => unknown += 1,
+                        "character" => people += 1,
+                        "flag" | "script" | "subway" | "look" | "music" | "sound"
+                            if number && f.text != "0" =>
+                        {
+                            missing.push(format!("file {file}: {} {}", f.meaning, f.text));
+                        }
+                        _ => {}
+                    }
+                }
+                if let Some(test) = &n.test {
+                    for t in &test.items {
+                        match t {
+                            TestItem::Flag { flag, .. } if digits(flag) => {
+                                missing.push(format!("file {file}: flag {flag}"));
+                            }
+                            TestItem::Compare {
+                                right, means, left, ..
+                            } if digits(right) => {
+                                compared += 1;
+                                if means.is_some() {
+                                    told += 1;
+                                } else {
+                                    bare.entry(format!("{left} {right}")).or_insert(file);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+        for at in text.match_indices("save_").map(|m| m.0) {
+            let word: String = text[at..].chars().take(9).collect();
+            if word[5..].chars().all(|c| c.is_ascii_hexdigit()) {
+                missing.push(format!("file {file}: {word}"));
+            }
+        }
+    }
+    missing.sort();
+    missing.dedup();
+    println!("{people} people with a name, {unknown} without");
+    println!("{compared} compared numbers, {told} with what they stand for");
+    if out.is_some() {
+        println!("{bare:#?}");
+    }
+    assert!(told > 1650);
+    assert!(missing.is_empty(), "{}", missing.join("\n"));
+}
+
+/// A number that picks from a short list has its words, and a script that
+/// another map starts says from where.
+#[test]
+fn picked_numbers_have_words() {
+    let Some(path) = std::env::var_os("KENON_ROM") else {
+        return;
+    };
+    let bridge = Bridge::new(Rom::open(path.as_ref()).unwrap());
+    let (mut words, mut arrivals) = (0, 0);
+    let mut missing = std::collections::BTreeMap::new();
+    for about in scriptfiles::list(&bridge).unwrap() {
+        let open = scriptfiles::open(&bridge, about.file).unwrap();
+        arrivals += open.uses.iter().filter(|u| u.kind == "arrival").count();
+        let seen = scriptfiles::check(&bridge, about.file, &open.text).unwrap();
+        let mut nodes = Vec::new();
+        all_nodes(&seen.parts, &mut nodes);
+        for n in nodes {
+            for f in &n.fields {
+                let arrival = f.meaning == "arrival" && f.number != Some(0);
+                if f.number.is_none() || (f.options.is_empty() && !arrival) {
+                    continue;
+                }
+                words += 1;
+                if f.shown.is_none() {
+                    let what = format!("{} {}", f.label, f.text);
+                    let at = format!("{}:{}", about.file, n.lines[0]);
+                    missing.entry(what).or_insert(at);
+                }
+            }
+        }
+    }
+    println!("{words} picked numbers, {arrivals} arrivals");
+    assert!(missing.is_empty(), "{missing:#?}");
+}
+
+/// The names the modder gives are in the text, and only there.
+#[test]
+fn own_names_are_kept() {
+    let Some(path) = std::env::var_os("KENON_ROM") else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::create(&dir.path().join("mod"), "Mod", None).unwrap();
+    let rom = Rom::open(path.as_ref()).unwrap();
+    let bridge = Bridge::new(rom).with_project(Some(project.into()));
+    let file = 72;
+    let lists = scriptnames::lists(&bridge, file).unwrap();
+    let (flag, var) = (lists.free_flags[0], lists.free_variables[0]);
+    let before = scriptfiles::open(&bridge, file).unwrap().text;
+    scriptnames::set_name(&bridge, file, "flag", flag, "Met the sailor").unwrap();
+    scriptnames::set_name(&bridge, file, "variable", var, "sailor_story").unwrap();
+    scriptnames::set_name(&bridge, file, "flag", 5, "Here only").unwrap();
+    for (meaning, n, name) in [
+        ("flag", 2501, "met the sailor"),
+        ("flag", 2501, "a \"b\""),
+        ("variable", var, "temp0"),
+        ("variable", var, "Story"),
+        ("variable", var, "while"),
+    ] {
+        assert!(scriptnames::set_name(&bridge, file, meaning, n, name).is_err());
+    }
+    let lines =
+        "    SetFlag(\"Met the sailor\")\n    SetFlag(\"Here only\")\n    sailor_story = 3\n";
+    let text = before.replacen("{\n", &format!("{{\n{lines}"), 1);
+    scriptfiles::save(&bridge, file, &text, &[]).unwrap();
+    assert_eq!(scriptfiles::open(&bridge, file).unwrap().text, text);
+    let uses = scriptnames::uses(&bridge, file, "flag", flag).unwrap();
+    assert_eq!(uses.len(), 1);
+    let free = scriptnames::lists(&bridge, file).unwrap().free_flags;
+    assert!(!free.contains(&flag));
+    let other = scriptnames::names(&bridge, 74).unwrap();
+    assert_eq!(other.name("flag", flag), Some("Met the sailor"));
+    assert_eq!(other.name("flag", 5), None);
+
+    // Open scripts follow a new name, and one that does not read stays.
+    let open = vec![(file, text.clone()), (74, "SetFlag(\"Met".to_string())];
+    let open = scriptnames::rename(&bridge, file, "flag", flag, "Saw the sailor", open).unwrap();
+    assert_eq!(open[0], text.replace("Met the sailor", "Saw the sailor"));
+    assert_eq!(open[1], "SetFlag(\"Met");
+
+    // Without the names the script is still the same one.
+    for (meaning, n) in [("flag", flag), ("variable", var), ("flag", 5)] {
+        scriptnames::set_name(&bridge, file, meaning, n, "").unwrap();
+    }
+    assert!(bridge.project().unwrap().script_names().is_none());
+    let opened = scriptfiles::open(&bridge, file).unwrap();
+    assert!(!opened.foreign);
+    let plain = format!("    SetFlag({flag})\n    SetFlag(5)\n    save_{var:04x} = 3\n");
+    assert_eq!(opened.text, text.replacen(lines, &plain, 1));
+}
+
 /// Saving keeps comments and names, and a script put back as the game has it
 /// is no change.
 #[test]
@@ -528,11 +700,15 @@ fn saved_scripts_open_again() {
 
 /// The messages a script shows with a fixed number, as text, in order.
 fn said(bridge: &Bridge, about: &scriptfiles::ScriptFile, text: &str, script: u16) -> Vec<String> {
-    let checked = scriptfiles::check(bridge, about.bank, text).unwrap();
+    let checked = scriptfiles::check(bridge, about.file, text).unwrap();
     assert_eq!(checked.error, None);
     let is = |n: &&Node| {
         n.fields.iter().any(|f| {
-            f.label == "numbers" && { f.text.split(", ").any(|t| t == script.to_string()) }
+            f.label == "numbers"
+                && f.text.split(", ").any(|each| {
+                    let (first, last) = each.split_once(" to ").unwrap_or((each, each));
+                    (first.parse().unwrap()..=last.parse().unwrap()).contains(&script)
+                })
         })
     };
     let mut nodes = Vec::new();

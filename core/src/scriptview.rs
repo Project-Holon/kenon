@@ -8,10 +8,14 @@
 //! 3]` is part 2, its first statement, the second block of it (an `else`),
 //! and the fourth statement there.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::fieldscript::Kind;
+use crate::scriptflow::{self, Facts, Held};
 use crate::scripthelp::{self, ArgHelp};
+use crate::scriptnames;
 use crate::scripttext::{self, Error, Names, Span};
 use crate::scripttree::{Case, Part, Row, Stmt, Test, Tree, Value, What, COMPARES};
 
@@ -56,27 +60,44 @@ pub enum TestItem {
         left: String,
         how: &'static str,
         right: String,
+        /// What the number stands for: an answer.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        means: Option<String>,
+        /// Every answer there can be.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        answers: Vec<(u32, String)>,
     },
     Flag {
+        /// As the text has it.
         flag: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        number: Option<u16>,
         set: bool,
     },
 }
 
-fn test_view(test: &Test) -> Option<TestView> {
-    fn collect(test: &Test, join: &mut &'static str, out: &mut Vec<TestItem>) -> Option<()> {
+fn test_view(test: &Test, names: &Names) -> Option<TestView> {
+    fn collect(
+        test: &Test,
+        names: &Names,
+        join: &mut &'static str,
+        out: &mut Vec<TestItem>,
+    ) -> Option<()> {
         let (left, word, right) = match test {
             Test::Compare { left, how, right } => {
                 out.push(TestItem::Compare {
-                    left: scripttext::side_text(*left),
+                    left: scripttext::side_text(*left, names),
                     how: COMPARES.get(usize::from(*how))?,
-                    right: scripttext::side_text(*right),
+                    right: scripttext::side_text(*right, names),
+                    means: None,
+                    answers: Vec::new(),
                 });
                 return Some(());
             }
             Test::Flag { flag, set } => {
                 out.push(TestItem::Flag {
-                    flag: scripttext::number_or_var(*flag),
+                    flag: scripttext::flag_text(*flag, names),
+                    number: (!scripttext::is_variable((*flag).into())).then_some(*flag),
                     set: *set,
                 });
                 return Some(());
@@ -88,11 +109,11 @@ fn test_view(test: &Test) -> Option<TestView> {
             return None;
         }
         *join = word;
-        collect(left, join, out)?;
-        collect(right, join, out)
+        collect(left, names, join, out)?;
+        collect(right, names, join, out)
     }
     let (mut join, mut items) = ("", Vec::new());
-    collect(test, &mut join, &mut items)?;
+    collect(test, names, &mut join, &mut items)?;
     Some(TestView { join, items })
 }
 
@@ -116,6 +137,13 @@ pub struct Field {
     /// The number, when it is one and no variable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub number: Option<u32>,
+    /// The numbers a variable can hold here, with what they stand for, when
+    /// the script itself sets them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<(u32, Option<String>)>,
+    /// What each number does, for a value that picks from a short list.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<(u32, String)>,
     /// The text bank of a message.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bank: Option<u32>,
@@ -129,6 +157,9 @@ pub struct Block {
     /// The values of a case.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub head: String,
+    /// What the values of a case stand for.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub means: String,
     pub nodes: Vec<Node>,
 }
 
@@ -189,20 +220,32 @@ pub struct Edited {
     pub select: Option<Vec<usize>>,
 }
 
+/// What a menu gives when the player backs out of it.
+const MENU_LEFT: u32 = 65534;
+/// The story steps that have words go up to here.
+const MOST_STEPS: u32 = 256;
+
 // Showing.
 
 struct Viewer<'a> {
+    facts: Facts,
     names: &'a Names,
     look: &'a Lookup<'a>,
-    lines: std::vec::IntoIter<Span>,
+    lines: std::iter::Copied<std::slice::Iter<'a, Span>>,
 }
 
 /// Every part of a text, with what is inside.
-pub fn view(tree: &Tree, lines: &[Span], names: &Names, look: &Lookup) -> Vec<Node> {
+pub fn view<'a>(
+    tree: &Tree,
+    lines: &'a [Span],
+    names: &'a Names,
+    look: &'a Lookup<'a>,
+) -> Vec<Node> {
     let mut v = Viewer {
+        facts: scriptflow::facts(tree),
         names,
         look,
-        lines: lines.to_vec().into_iter(),
+        lines: lines.iter().copied(),
     };
     let parts = tree.parts.iter().enumerate();
     parts.map(|(i, p)| v.part(vec![i], p)).collect()
@@ -248,8 +291,8 @@ impl Viewer<'_> {
             } => {
                 node.head.clone_from(name);
                 if !numbers.is_empty() {
-                    let list: Vec<_> = numbers.iter().map(u16::to_string).collect();
-                    node.fields.push(plain("numbers", list.join(", ")));
+                    let list = scripttext::script_numbers(numbers);
+                    node.fields.push(plain("numbers", list));
                 }
                 nodes = self.stmts(&path, body);
             }
@@ -288,6 +331,7 @@ impl Viewer<'_> {
                 path,
                 kind: "body",
                 head: String::new(),
+                means: String::new(),
                 nodes,
             });
         }
@@ -317,16 +361,40 @@ impl Viewer<'_> {
     }
 
     fn stmts(&mut self, path: &[usize], stmts: &[Stmt]) -> Vec<Node> {
-        let each = stmts.iter().enumerate();
-        each.map(|(i, s)| self.stmt(under(path, i), s)).collect()
+        let mut nodes = Vec::with_capacity(stmts.len());
+        for (i, s) in stmts.iter().enumerate() {
+            let mut node = self.stmt(under(path, i), s);
+            // Which map's script this is depends on the warp after it.
+            for f in node.fields.iter_mut().filter(|f| f.meaning == "arrival") {
+                f.shown = f
+                    .number
+                    .and_then(|n| (self.look)("arrival", n, scriptnames::warp_after(stmts, i)));
+            }
+            nodes.push(node);
+        }
+        nodes
     }
 
     fn stmt(&mut self, path: Vec<usize>, stmt: &Stmt) -> Node {
         let mut node = self.node(&path, stmt.what.kind());
         node.note.clone_from(&stmt.note);
-        node.head = scripttext::head(&stmt.what);
+        node.head = scripttext::head(&stmt.what, self.names);
         if let What::If { test, .. } | What::While { test, .. } = &stmt.what {
-            node.test = test_view(test);
+            node.test = test_view(test, self.names);
+            for (i, item) in node.test.iter_mut().flat_map(|t| &mut t.items).enumerate() {
+                if let TestItem::Compare {
+                    left,
+                    right,
+                    means,
+                    answers,
+                    ..
+                } = item
+                {
+                    let all = self.answers(&path, i, self.names.var_id(left));
+                    *means = right.parse().ok().and_then(|n| all.get(&n).cloned());
+                    *answers = all.into_iter().collect();
+                }
+            }
         }
         match &stmt.what {
             What::Command { op, args } => {
@@ -346,20 +414,21 @@ impl Viewer<'_> {
                     for (i, (value, arg)) in args.iter().zip(&help.args).enumerate() {
                         let mut f = self.field(value, arg, bank);
                         f.result = Some(i) == result;
+                        // A step of the story: `garden_story = 1`.
+                        if let (40, 1, Some(n), Some(Value::Num(var))) =
+                            (*op, i, f.number, args.first())
+                        {
+                            f.shown = (self.look)("variable", *var, Some(n));
+                        }
+                        self.choices(&path, i, &mut f, bank);
                         node.fields.push(f);
                     }
                 }
             }
             What::Run { script, args } => {
                 node.op = Some(*script);
-                let own = ArgHelp {
-                    label: "script".into(),
-                    kind: Kind::U16,
-                    meaning: Some("script".into()),
-                    usual: None,
-                };
                 let number = Value::Num((*script).into());
-                node.fields.push(self.field(&number, &own, None));
+                node.fields.push(self.field(&number, &script_arg(), None));
                 for (i, value) in args.iter().enumerate() {
                     let known = scripthelp::shared(*script).and_then(|h| h.args.get(i));
                     let arg = known.cloned().unwrap_or(ArgHelp {
@@ -367,8 +436,11 @@ impl Viewer<'_> {
                         kind: Kind::Value,
                         meaning: None,
                         usual: None,
+                        choices: Vec::new(),
                     });
-                    node.fields.push(self.field(value, &arg, None));
+                    let mut f = self.field(value, &arg, None);
+                    self.choices(&path, i + 1, &mut f, None);
+                    node.fields.push(f);
                 }
             }
             What::If { then, els, .. } => {
@@ -383,10 +455,17 @@ impl Viewer<'_> {
                 let nodes = self.stmts(&under(&path, 0), body);
                 node.blocks.push(block(under(&path, 0), "body", nodes));
             }
-            What::Switch { cases, default, .. } => {
+            What::Switch {
+                var,
+                cases,
+                default,
+            } => {
+                let all = self.answers(&path, 0, Some(*var));
                 for (i, case) in cases.iter().enumerate() {
                     let nodes = self.stmts(&under(&path, i), &case.body);
                     let mut b = block(under(&path, i), "case", nodes);
+                    let means = case.values.iter().filter_map(|&n| all.get(&n.into()));
+                    b.means = means.cloned().collect::<Vec<_>>().join(", ");
                     let values: Vec<_> = case.values.iter().map(u16::to_string).collect();
                     b.head = values.join(", ");
                     node.blocks.push(b);
@@ -402,6 +481,54 @@ impl Viewer<'_> {
         node
     }
 
+    /// What the numbers that a variable is compared with stand for.
+    fn answers(&self, path: &[usize], i: usize, var: Option<u16>) -> BTreeMap<u32, String> {
+        match self.facts.answers.get(&(path.to_vec(), i)) {
+            Some(Held::Result { op, job }) => {
+                scripthelp::gives(*op, *job).cloned().unwrap_or_default()
+            }
+            Some(Held::Menu(items)) => {
+                let item = |(n, m): (&u32, &u32)| {
+                    let text = (self.look)("message", *m, Some(scripthelp::ZONE_TEXT))?;
+                    Some((*n, text))
+                };
+                let mut all: BTreeMap<_, _> = items.iter().filter_map(item).collect();
+                if !all.is_empty() {
+                    all.entry(MENU_LEFT).or_insert_with(|| "Cancel".into());
+                }
+                all
+            }
+            _ => {
+                let Some(var) = var else {
+                    return BTreeMap::new();
+                };
+                let told = |n| Some((n, (self.look)("variable", var.into(), Some(n))?));
+                (0..MOST_STEPS).filter_map(told).collect()
+            }
+        }
+    }
+
+    /// The numbers a variable can have here.
+    fn choices(&self, path: &[usize], i: usize, f: &mut Field, bank: Option<&Value>) {
+        if f.number.is_some() || f.result || f.meaning.is_empty() {
+            return;
+        }
+        let Some(numbers) = self.facts.values.get(&(path.to_vec(), i)) else {
+            return;
+        };
+        if f.meaning == "message" {
+            f.bank = match bank {
+                None => Some(scripthelp::ZONE_TEXT),
+                Some(Value::Num(b)) if !scripttext::is_variable(*b) => Some(*b),
+                Some(_) => return,
+            };
+        }
+        let all = numbers.iter();
+        f.choices = all
+            .map(|&n| (n, (self.look)(&f.meaning, n, f.bank)))
+            .collect();
+    }
+
     fn field(&self, value: &Value, arg: &ArgHelp, bank: Option<&Value>) -> Field {
         let meaning = arg.meaning.clone().unwrap_or_default();
         let mut f = Field {
@@ -413,6 +540,8 @@ impl Viewer<'_> {
             result: false,
             shown: None,
             number: None,
+            choices: Vec::new(),
+            options: arg.choices.clone(),
             bank: None,
         };
         if let Value::Num(n) = value {
@@ -431,6 +560,9 @@ impl Viewer<'_> {
                 if f.meaning != "message" || f.bank.is_some() {
                     f.shown = (self.look)(&f.meaning, *n, f.bank);
                 }
+                if let Some((_, words)) = f.options.iter().find(|(v, _)| v == n) {
+                    f.shown = Some(words.clone());
+                }
             }
         }
         f
@@ -442,7 +574,19 @@ fn block(path: Vec<usize>, kind: &'static str, nodes: Vec<Node>) -> Block {
         path,
         kind,
         head: String::new(),
+        means: String::new(),
         nodes,
+    }
+}
+
+/// The first value of a `RunScript`.
+fn script_arg() -> ArgHelp {
+    ArgHelp {
+        label: "script".into(),
+        kind: Kind::U16,
+        meaning: Some("script".into()),
+        usual: None,
+        choices: Vec::new(),
     }
 }
 
@@ -461,6 +605,8 @@ fn plain(label: &str, text: String) -> Field {
         usual: false,
         result: false,
         shown: None,
+        choices: Vec::new(),
+        options: Vec::new(),
         bank: None,
     }
 }
@@ -601,9 +747,53 @@ fn after_removal(path: &[usize], gone: &[usize]) -> Vec<usize> {
 /// Does an edit, and writes the whole text again.
 pub fn edit(text: &str, names: &Names, edit: &Edit) -> Result<Edited, Error> {
     let (mut tree, _) = scripttext::parse(text, names)?;
+    let follows = named_by_steps(&tree, edit);
     let select = change(&mut tree, names, edit).map_err(|message| Error { line: 0, message })?;
+    if let Some(at) = follows {
+        name_by_steps(&mut tree, at);
+    }
     let text = scripttext::print(&tree, names).text;
     Ok(Edited { text, select })
+}
+
+/// The movement list whose steps an edit changes, when the steps gave it its
+/// name: `walk_up_3` with a step more is no `walk_up_3`.
+fn named_by_steps(tree: &Tree, edit: &Edit) -> Option<usize> {
+    let path = match edit {
+        Edit::Field { path, .. } | Edit::Insert { path, .. } => path,
+        Edit::Remove { paths } => paths.first()?,
+        Edit::Move { from, to } | Edit::Copy { from, to } if from.first() == to.first() => to,
+        _ => return None,
+    };
+    let &[at, _] = path.as_slice() else {
+        return None;
+    };
+    let Part::Moves { name, steps, .. } = tree.parts.get(at)? else {
+        return None;
+    };
+    let steps = steps.iter().filter_map(|r| r.row);
+    scriptnames::named_by_steps(name, steps).then_some(at)
+}
+
+fn name_by_steps(tree: &mut Tree, at: usize) {
+    let Some(Part::Moves { name, steps, .. }) = tree.parts.get(at) else {
+        return;
+    };
+    let old = name.clone();
+    let new = scriptnames::moves_name(steps.iter().filter_map(|r| r.row));
+    let taken = |n: &str| {
+        let mut others = tree.parts.iter().enumerate().filter(|(i, _)| *i != at);
+        others.any(|(_, p)| p.name() == Some(n))
+    };
+    let new = scriptnames::lettered(&new, taken);
+    for part in &mut tree.parts {
+        if let Part::Code { body, .. } = part {
+            rename(body, &old, &new);
+        }
+    }
+    if let Some(Part::Moves { name, .. }) = tree.parts.get_mut(at) {
+        *name = new;
+    }
 }
 
 fn change(tree: &mut Tree, names: &Names, edit: &Edit) -> Result<Option<Vec<usize>>, String> {
@@ -615,7 +805,7 @@ fn change(tree: &mut Tree, names: &Names, edit: &Edit) -> Result<Option<Vec<usiz
             same(path)
         }
         Edit::Head { path, text } => {
-            set_head(tree, path, text.trim())?;
+            set_head(tree, names, path, text.trim())?;
             same(path)
         }
         Edit::Note { path, text } => {
@@ -732,8 +922,16 @@ fn change(tree: &mut Tree, names: &Names, edit: &Edit) -> Result<Option<Vec<usiz
 /// Numbers with commas between them, one at least.
 fn numbers(text: &str) -> Result<Vec<u16>, String> {
     let wrong = |n: &str| format!("{n} is not a number from 0 to 65535");
-    let each = text.split(',').map(str::trim);
-    each.map(|n| n.parse().map_err(|_| wrong(n))).collect()
+    let one = |n: &str| n.trim().parse::<u16>().map_err(|_| wrong(n.trim()));
+    let mut out = Vec::new();
+    for each in text.split(',') {
+        let (first, last) = each.split_once(" to ").unwrap_or((each, each));
+        out.extend(one(first)?..=one(last)?);
+    }
+    if out.is_empty() {
+        return Err(wrong(text));
+    }
+    Ok(out)
 }
 
 fn set_field(
@@ -744,15 +942,15 @@ fn set_field(
     text: &str,
 ) -> Result<(), String> {
     let gone = || GONE.to_string();
-    match path {
-        &[part] => {
+    match *path {
+        [part] => {
             let Some(Part::Code { numbers: own, .. }) = tree.parts.get_mut(part) else {
                 return Err(gone());
             };
             *own = numbers(text)?;
             return Ok(());
         }
-        &[part, at] => match tree.parts.get_mut(part) {
+        [part, at] => match tree.parts.get_mut(part) {
             Some(Part::Moves { steps, .. }) => {
                 let row = steps.get_mut(at).and_then(|r| r.row.as_mut());
                 let row = row.ok_or_else(gone)?;
@@ -783,7 +981,12 @@ fn set_field(
         }
         What::Run { script, args } => {
             let Some(at) = field.checked_sub(1) else {
-                *script = numbers(text)?[0];
+                let arg = script_arg();
+                let value = scripttext::parse_value(text, &arg, names).map_err(|e| e.message)?;
+                let Value::Num(n) = value else {
+                    return Err(gone());
+                };
+                *script = n as u16;
                 // A known script has its own number of values.
                 if let Some(known) = scripthelp::shared(*script) {
                     args.resize(known.args.len(), Value::Num(0));
@@ -796,6 +999,7 @@ fn set_field(
                 kind: Kind::Value,
                 meaning: None,
                 usual: None,
+                choices: Vec::new(),
             };
             let arg = known.unwrap_or(&plain);
             let value = args.get_mut(at).ok_or_else(gone)?;
@@ -806,7 +1010,7 @@ fn set_field(
     Ok(())
 }
 
-fn set_head(tree: &mut Tree, path: &[usize], text: &str) -> Result<(), String> {
+fn set_head(tree: &mut Tree, names: &Names, path: &[usize], text: &str) -> Result<(), String> {
     let gone = || GONE.to_string();
     let name = || scripttext::check_name(text).map_err(|e| e.message);
     let line = text.replace('\n', " ");
@@ -852,10 +1056,10 @@ fn set_head(tree: &mut Tree, path: &[usize], text: &str) -> Result<(), String> {
     let stmt = stmt(tree, path).ok_or_else(gone)?;
     match &mut stmt.what {
         What::If { test, .. } | What::While { test, .. } => {
-            *test = scripttext::parse_test(text).map_err(|e| e.message)?;
+            *test = scripttext::parse_test(text, names).map_err(|e| e.message)?;
         }
         What::Switch { var, .. } => {
-            *var = scripttext::parse_variable(text).map_err(|e| e.message)?;
+            *var = scripttext::parse_variable(text, names).map_err(|e| e.message)?;
         }
         What::Section { name: own, body } => {
             let old = std::mem::replace(own, name()?);

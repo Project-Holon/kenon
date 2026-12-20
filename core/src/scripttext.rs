@@ -17,6 +17,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write;
+use std::sync::Arc;
 
 use serde::Serialize;
 
@@ -62,38 +63,102 @@ const WORDS: [(&str, &str, u32); 8] = [
 ];
 const INDENT: &str = "    ";
 
-/// Names for numbers: the game's, with the mod's changes.
-#[derive(Default)]
-pub struct Names {
-    /// By meaning (item, species...): the names by number, and the numbers
-    /// of the names that only one number has.
-    lists: HashMap<&'static str, NameList>,
+/// The numbers of one script body: "1 to 615, 620".
+pub(crate) fn script_numbers(numbers: &[u16]) -> String {
+    let mut out: Vec<String> = Vec::new();
+    let mut rest = numbers;
+    while let [first, ..] = *rest {
+        let run = (first..).zip(rest).take_while(|(n, k)| n == *k).count();
+        // Two are as short one by one.
+        if run > 2 {
+            out.push(format!("{first} to {}", rest[run - 1]));
+            rest = &rest[run..];
+        } else {
+            out.push(first.to_string());
+            rest = &rest[1..];
+        }
+    }
+    out.join(", ")
 }
 
+/// Names for numbers: the game's, with the mod's changes.
+#[derive(Default, Clone)]
+pub struct Names {
+    /// By meaning (item, species...).
+    lists: HashMap<&'static str, Arc<NameList>>,
+}
+
+#[derive(Default, Clone)]
 struct NameList {
-    names: Vec<String>,
+    names: BTreeMap<u32, String>,
+    /// The numbers of the names that only one number has.
     numbers: HashMap<String, u32>,
 }
 
 impl Names {
-    pub fn add(&mut self, meaning: &'static str, names: Vec<String>) {
+    pub fn add(&mut self, meaning: &'static str, names: impl IntoIterator<Item = (u32, String)>) {
+        let plain = |name: &String| !name.is_empty() && !name.contains(['"', '{', '\n']);
+        let names: BTreeMap<u32, String> =
+            names.into_iter().filter(|(_, name)| plain(name)).collect();
         let mut numbers = HashMap::new();
         let mut twice = BTreeSet::new();
-        for (n, name) in (0..).zip(&names) {
+        for (n, name) in &names {
             let name = name.to_lowercase();
-            if numbers.insert(name.clone(), n).is_some() {
+            if numbers.insert(name.clone(), *n).is_some() {
                 twice.insert(name);
             }
         }
         numbers.retain(|name, _| !twice.contains(name));
-        self.lists.insert(meaning, NameList { names, numbers });
+        let list = NameList { names, numbers };
+        self.lists.insert(meaning, Arc::new(list));
     }
 
-    fn name(&self, meaning: &str, number: u32) -> Option<&str> {
+    /// More names of a meaning. They win over the ones that are there.
+    pub fn extend(
+        &mut self,
+        meaning: &'static str,
+        names: impl IntoIterator<Item = (u32, String)>,
+    ) {
+        let known = self.lists.get(meaning);
+        let mut all = known.map(|l| l.names.clone()).unwrap_or_default();
+        all.extend(names);
+        self.add(meaning, all);
+    }
+
+    pub fn name(&self, meaning: &str, number: u32) -> Option<&str> {
         let list = self.lists.get(meaning)?;
-        let name = list.names.get(number as usize)?;
-        let plain = !name.is_empty() && !name.contains(['"', '{', '\n']);
-        (plain && list.numbers.contains_key(&name.to_lowercase())).then_some(name)
+        let name = list.names.get(&number)?;
+        list.numbers
+            .contains_key(&name.to_lowercase())
+            .then_some(name)
+    }
+
+    pub fn number(&self, meaning: &str, name: &str) -> Option<u32> {
+        let list = self.lists.get(meaning)?;
+        list.numbers.get(&name.to_lowercase()).copied()
+    }
+
+    /// Every name of a meaning that stands for one number.
+    pub fn all(&self, meaning: &str) -> Vec<(u32, String)> {
+        let list = self.lists.get(meaning);
+        let names = list.into_iter().flat_map(|l| &l.names);
+        names
+            .filter(|(n, _)| self.name(meaning, **n).is_some())
+            .map(|(n, name)| (*n, name.clone()))
+            .collect()
+    }
+
+    /// A variable as the text has it.
+    pub fn var(&self, id: u16) -> String {
+        match self.name("variable", id.into()) {
+            Some(name) => name.into(),
+            None => var_name(id),
+        }
+    }
+
+    pub(crate) fn var_id(&self, name: &str) -> Option<u16> {
+        // A name never looks like one of the others (`can_name_variable`).
+        var_id(name).or_else(|| Some(self.number("variable", name)? as u16))
     }
 }
 
@@ -117,7 +182,7 @@ pub struct Error {
 
 // The names of things.
 
-pub fn var_name(id: u16) -> String {
+fn var_name(id: u16) -> String {
     match id {
         0x8010 => "result".into(),
         0x8011 => "speaker".into(),
@@ -142,6 +207,21 @@ fn var_id(name: &str) -> Option<u16> {
     };
     // The others are no variables for the game.
     VARIABLES.contains(&id.into()).then_some(id)
+}
+
+/// Whether the text can have this name for a saved variable.
+pub fn can_name_variable(name: &str) -> bool {
+    let lower = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
+    name.starts_with(|c: char| c.is_ascii_lowercase())
+        && name.chars().all(lower)
+        && !KEYWORDS.contains(&name)
+        && var_id(name).is_none()
+        && !WORDS.iter().any(|w| w.1 == name)
+}
+
+/// Whether an argument can be a variable.
+pub(crate) fn takes_variable(kind: Kind) -> bool {
+    matches!(kind, Kind::Value | Kind::Var)
 }
 
 /// How many of a number are 1 in the text, for the meanings with a point.
@@ -190,10 +270,10 @@ pub(crate) fn value_text(value: &Value, arg: &ArgHelp, names: &Names) -> String 
 }
 
 /// The name, test, variable or comment of a statement.
-pub(crate) fn head(what: &What) -> String {
+pub(crate) fn head(what: &What, names: &Names) -> String {
     match what {
-        What::If { test, .. } | What::While { test, .. } => test_text(test, false),
-        What::Switch { var, .. } => var_name(*var),
+        What::If { test, .. } | What::While { test, .. } => test_text(test, names, false),
+        What::Switch { var, .. } => names.var(*var),
         What::Section { name, .. } | What::Leave { name } | What::Continues { name } => {
             name.clone()
         }
@@ -233,12 +313,12 @@ pub(crate) fn parse_run_value(text: &str, arg: &ArgHelp, names: &Names) -> Resul
     Parser::only(text, names, |p| p.run_value(meaning))
 }
 
-pub(crate) fn parse_test(text: &str) -> Result<Test, Error> {
-    Parser::only(text, &Names::default(), Parser::test)
+pub(crate) fn parse_test(text: &str, names: &Names) -> Result<Test, Error> {
+    Parser::only(text, names, Parser::test)
 }
 
-pub(crate) fn parse_variable(text: &str) -> Result<u16, Error> {
-    Parser::only(text, &Names::default(), |p| match p.peek().cloned() {
+pub(crate) fn parse_variable(text: &str, names: &Names) -> Result<u16, Error> {
+    Parser::only(text, names, |p| match p.peek().cloned() {
         Some(Token::Word(w)) => {
             let id = p.variable(&w, 1)?;
             p.at += 1;
@@ -328,8 +408,7 @@ impl Printer<'_> {
             Part::Code { name, numbers, .. } => match numbers.as_slice() {
                 [] => format!("sub {name} {{"),
                 &[first, ..] => {
-                    let list: Vec<_> = numbers.iter().map(u16::to_string).collect();
-                    let list = list.join(", ");
+                    let list = script_numbers(numbers);
                     if *name == format!("script_{first}") {
                         format!("script {list} {{")
                     } else {
@@ -405,7 +484,7 @@ impl Printer<'_> {
                 self.put(&text, note);
             }
             What::Run { script, args } => {
-                let mut list = vec![script.to_string()];
+                let mut list = vec![self.value(u32::from(*script), Kind::U16, "script")];
                 let meanings = run_meanings(*script);
                 list.extend(args.iter().zip(meanings).map(|(a, m)| match a {
                     Value::Num(n) => self.value(*n, Kind::Value, m),
@@ -416,7 +495,10 @@ impl Printer<'_> {
             }
             What::If { .. } => self.if_stmt(stmt, "if"),
             What::While { test, body } => {
-                self.put(&format!("while {} {{", test_text(test, false)), note);
+                self.put(
+                    &format!("while {} {{", test_text(test, self.names, false)),
+                    note,
+                );
                 self.block(body);
                 self.put("}", None);
             }
@@ -425,7 +507,7 @@ impl Printer<'_> {
                 cases,
                 default,
             } => {
-                self.put(&format!("switch {} {{", var_name(*var)), note);
+                self.put(&format!("switch {} {{", self.names.var(*var)), note);
                 self.depth += 1;
                 for case in cases {
                     let values: Vec<_> = case.values.iter().map(u16::to_string).collect();
@@ -460,7 +542,7 @@ impl Printer<'_> {
         let What::If { test, then, els } = &stmt.what else {
             return;
         };
-        let open = format!("{start} {} {{", test_text(test, false));
+        let open = format!("{start} {} {{", test_text(test, self.names, false));
         self.put(&open, stmt.note.as_deref());
         self.block(then);
         match els.as_deref() {
@@ -490,7 +572,7 @@ impl Printer<'_> {
             (OP_CALL, [Value::Name(name)]) => return format!("call {name}"),
             _ => {}
         }
-        let var = |i: usize| num(i).map(|n| var_name(n as u16));
+        let var = |i: usize| num(i).map(|n| self.names.var(n as u16));
         if let (Some(to), Some(n), 2) = (var(0), num(1), args.len()) {
             let value = || self.value(n, Kind::Value, "");
             if op == OP_SET_NUMBER {
@@ -535,8 +617,8 @@ impl Printer<'_> {
     }
 
     fn value(&self, n: u32, kind: Kind, meaning: &str) -> String {
-        if matches!(kind, Kind::Var | Kind::Value) && VARIABLES.contains(&n) {
-            return var_name(n as u16);
+        if takes_variable(kind) && VARIABLES.contains(&n) {
+            return self.names.var(n as u16);
         }
         if let Some(word) = WORDS.iter().find(|w| w.0 == meaning && w.2 == n) {
             return word.1.into();
@@ -562,32 +644,40 @@ fn run_meanings(script: u16) -> impl Iterator<Item = &'static str> {
         .chain(std::iter::repeat(""))
 }
 
-pub(crate) fn number_or_var(n: u16) -> String {
+fn number_or_var(n: u16, names: &Names) -> String {
     if VARIABLES.contains(&n.into()) {
-        var_name(n)
+        names.var(n)
     } else {
         n.to_string()
     }
 }
 
-pub(crate) fn side_text(side: Side) -> String {
+pub(crate) fn side_text(side: Side, names: &Names) -> String {
     match side {
         Side::Num(n) => n.to_string(),
-        Side::Var(n) => number_or_var(n),
+        Side::Var(n) => number_or_var(n, names),
+    }
+}
+
+/// The flag of a test. It can be the flag of a variable's number.
+pub(crate) fn flag_text(flag: u16, names: &Names) -> String {
+    match names.name("flag", flag.into()) {
+        Some(name) => format!("\"{name}\""),
+        None => number_or_var(flag, names),
     }
 }
 
 /// A test; `inside` another one, `and` and `or` get brackets.
-fn test_text(test: &Test, inside: bool) -> String {
+fn test_text(test: &Test, names: &Names, inside: bool) -> String {
     let (left, word, right) = match test {
         Test::Compare { left, how, right } => {
             let how = COMPARES.get(usize::from(*how)).unwrap_or(&"?");
-            return format!("{} {how} {}", side_text(*left), side_text(*right));
+            let side = |side: &Side| side_text(*side, names);
+            return format!("{} {how} {}", side(left), side(right));
         }
         Test::Flag { flag, set } => {
             let not = if *set { "" } else { "not " };
-            // The flag of a variable's number, when it is one.
-            return format!("{not}flag {}", number_or_var(*flag));
+            return format!("{not}flag {}", flag_text(*flag, names));
         }
         Test::And { left, right } => (left, "and", right),
         Test::Or { left, right } => (left, "or", right),
@@ -599,8 +689,8 @@ fn test_text(test: &Test, inside: bool) -> String {
     );
     let text = format!(
         "{} {word} {}",
-        test_text(left, true),
-        test_text(right, !same)
+        test_text(left, names, true),
+        test_text(right, names, !same)
     );
     if inside {
         format!("({text})")
@@ -641,8 +731,11 @@ fn tokens(text: &str) -> Result<Vec<(Token, u32)>, Error> {
     let mut unused: Option<(Vec<u8>, u32)> = None;
     for (line, full) in (1..).zip(text.lines()) {
         if let Some((bytes, _)) = &mut unused {
-            let rest = full.split("//").next().unwrap_or("").trim();
-            if rest != "}" {
+            let rest = full.trim();
+            if !rest.starts_with('}') {
+                if rest.contains("//") {
+                    return error(line, "Comments cannot be between the bytes");
+                }
                 for pair in rest.split_whitespace() {
                     match u8::from_str_radix(pair, 16) {
                         Ok(b) if pair.len() == 2 => bytes.push(b),
@@ -1018,9 +1111,23 @@ impl<'a> Parser<'a> {
     fn part(&mut self) -> Result<Part, Error> {
         let start = self.line();
         if self.word("script") {
-            let mut numbers = vec![self.u16()?];
-            while self.sign(",") {
-                numbers.push(self.u16()?);
+            let mut numbers = Vec::new();
+            loop {
+                let first = self.u16()?;
+                let to = matches!(self.peek(), Some(Token::Word(w)) if w == "to")
+                    && matches!(self.tokens.get(self.at + 1), Some((Token::Number(_), _)));
+                let last = if to && self.word("to") {
+                    self.u16()?
+                } else {
+                    first
+                };
+                if last < first {
+                    return error(start, format!("{first} to {last} goes down"));
+                }
+                numbers.extend(first..=last);
+                if !self.sign(",") {
+                    break;
+                }
             }
             if numbers.contains(&0) {
                 return error(start, "Scripts are counted from 1");
@@ -1404,13 +1511,18 @@ impl<'a> Parser<'a> {
     }
 
     fn variable(&self, word: &str, line: u32) -> Result<u16, Error> {
-        match var_id(word) {
-            Some(id) => Ok(id),
-            None => error(
-                line,
-                format!("{word} is not a variable. Variables are result, temp0 to temp63, arg0 to arg15, save_4000 and up"),
-            ),
+        if let Some(id) = self.names.var_id(word) {
+            return Ok(id);
         }
+        let list = self.names.lists.get("variable");
+        let known = list.into_iter().flat_map(|l| l.names.values());
+        let near = match nearest(word, known.map(String::as_str)).as_str() {
+            "" => {
+                ". Variables are result, temp0 to temp63, arg0 to arg15 and the saved ones".into()
+            }
+            near => near.to_string(),
+        };
+        error(line, format!("{word} is not a variable{near}"))
     }
 
     /// What comes after `variable =`.
@@ -1512,7 +1624,10 @@ impl<'a> Parser<'a> {
     /// The arguments of `RunScript`: a script number and its values.
     fn run(&mut self) -> Result<What, Error> {
         self.skip_lines();
-        let script = self.u16()?;
+        let Value::Num(script) = self.value(Kind::U16, "script")? else {
+            return self.unexpected("A script");
+        };
+        let script = script as u16;
         let mut args = Vec::new();
         self.skip_lines();
         while self.sign(",") {
@@ -1559,7 +1674,7 @@ impl<'a> Parser<'a> {
                 let Some(&n) = found else {
                     return match list {
                         Some(l) => {
-                            let near = nearest(&name, l.names.iter().map(String::as_str));
+                            let near = nearest(&name, l.names.values().map(String::as_str));
                             self.fail(format!("No {meaning} is named {name}{near}"))
                         }
                         None => self.unexpected("A number"),
@@ -1574,8 +1689,8 @@ impl<'a> Parser<'a> {
                     self.at += 1;
                     return Ok(Value::Num(known.2));
                 }
-                if !matches!(kind, Kind::Value | Kind::Var) {
-                    return match var_id(&word) {
+                if !takes_variable(kind) {
+                    return match self.names.var_id(&word) {
                         Some(_) => self.fail("A variable does not work here, only a number"),
                         None => self.unexpected("A number"),
                     };
@@ -1589,7 +1704,7 @@ impl<'a> Parser<'a> {
                     Some(scale) => self.scaled(scale, kind)?,
                     None => self.whole(max)?,
                 };
-                if matches!(kind, Kind::Value | Kind::Var) && VARIABLES.contains(&n) {
+                if takes_variable(kind) && VARIABLES.contains(&n) {
                     return error(line, "Numbers from 16384 to 49151 stand for variables here");
                 }
                 Ok(Value::Num(n))
@@ -1654,7 +1769,7 @@ impl<'a> Parser<'a> {
         }
         let not = self.word("not");
         if self.word("flag") {
-            let Value::Num(flag) = self.value(Kind::Value, "")? else {
+            let Value::Num(flag) = self.value(Kind::Value, "flag")? else {
                 return self.unexpected("A flag");
             };
             return Ok(Test::Flag {
@@ -1717,7 +1832,10 @@ mod tests {
     fn names() -> Names {
         let mut n = Names::default();
         let list = ["-", "Master Ball", "Potion", "Twin", "Twin"];
-        n.add("item", list.map(str::to_string).to_vec());
+        n.add("item", (0..).zip(list.map(str::to_string)));
+        n.add("flag", [(615, "Met the guard".to_string())]);
+        n.add("variable", [(0x4091, "garden_story".to_string())]);
+        n.add("script", [(2800, "Give an item once".to_string())]);
         n
     }
 
@@ -1744,7 +1862,7 @@ script 1 Guard {
     result = HasItem("Potion") // one is enough
 
     // Two ways in.
-    if result == 1 or (flag 615 and not flag arg2) {
+    if result == 1 or (flag "Met the guard" and not flag arg2) {
         Say(4)
     } else if temp0 > 65535 {
         PlaceCharacter(player, 4, -2, 5, up)
@@ -1760,8 +1878,8 @@ script 1 Guard {
     }
     switch result {
         case 0, 1 {
-            temp2 = save_4091
-            RunScript(2800, "Master Ball", temp2, ownText)
+            temp2 = garden_story
+            RunScript("Give an item once", "Master Ball", temp2, ownText)
         }
         default {
             section done {
@@ -1811,6 +1929,21 @@ unused {
     }
 
     #[test]
+    fn numbers_have_ranges() {
+        assert_eq!(script_numbers(&[1, 2, 3, 7, 5, 6]), "1 to 3, 7, 5, 6");
+        assert_eq!(script_numbers(&[1, 2]), "1, 2");
+        let t = tree("script 1 to 3, 5 to {\n    end\n}\n\nscript 4 {\n    end\n}\n");
+        let Part::Code { numbers, name, .. } = &t.parts[0] else {
+            panic!("not a script");
+        };
+        assert_eq!(
+            (numbers.as_slice(), name.as_str()),
+            (&[1, 2, 3, 5][..], "to")
+        );
+        assert!(parse("script 3 to 1 {\n    end\n}\n", &names()).is_err());
+    }
+
+    #[test]
     fn lines_are_found() {
         let (t, lines) = parse(FULL, &names()).unwrap();
         assert_eq!(print(&t, &names()).lines, lines);
@@ -1835,7 +1968,9 @@ unused {
             ("leave done", "no section done"),
             ("break", "only in a while"),
             ("call nothing", "Nothing is named nothing"),
-            ("hello = 4", "hello is not a variable"),
+            ("hello = 4", "hello is not a variable. Variables are"),
+            ("garden_stori = 4", "Did you mean garden_story?"),
+            ("SetFlag(\"Met the gard\")", "Did you mean Met the guard?"),
             ("Wait(result)", "only a number"),
             ("result = AddItem(20000)", "stand for variables"),
             ("if result 4 {", "== "),

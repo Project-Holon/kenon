@@ -338,6 +338,32 @@ impl Project {
         }
     }
 
+    fn script_names_path(&self) -> Option<PathBuf> {
+        let dir = self.member_dir(crate::fieldscript::ARCHIVE)?;
+        Some(dir.join(format!("names{SCRIPT_TEXT}")))
+    }
+
+    /// The names the modder gave flags and variables (scriptnames.rs).
+    pub fn script_names(&self) -> Option<String> {
+        fs::read_to_string(self.script_names_path()?).ok()
+    }
+
+    pub fn write_script_names(&self, text: Option<&str>) -> io::Result<()> {
+        let Some(path) = self.script_names_path() else {
+            return Ok(());
+        };
+        match text {
+            Some(text) => {
+                if let Some(dir) = path.parent() {
+                    fs::create_dir_all(dir)?;
+                }
+                write_atomic(&path, text.as_bytes())
+            }
+            None if path.is_file() => fs::remove_file(path),
+            None => Ok(()),
+        }
+    }
+
     /// Drops a whole-file override.
     pub fn revert_file(&self, path: &str) -> io::Result<()> {
         let p = self.root.join(path.trim_start_matches('/'));

@@ -11,9 +11,14 @@
 # bank (1024 is the zone's text), sound, music, script, text (a text slot), party (a place in the party), yesno,
 # signed, fixed (4096 is 1), angle (65536 is a full turn).
 
+# `gives name | number words | ...` says what the results of a command stand for, and `gives SubwayTool job | ...`
+# those of one job. A command named Is, Has, Can, Won, Knows or Needs gives 0 for no and 1 for yes without a line.
+#
+# `choice names argument | number words | ...` says what the numbers of an argument stand for.
+
 3   | Wait                    | Flow | frames | Waits a number of frames.
 29  | EndScript               | Flow | | Ends the script, like end.
-33  | SetPlayerAction         | Characters | action |
+33  | RunOnArrival            | Flow | script:arrival | Runs a script of the next map as soon as it opens.
 18  | AndValue                | Values | variable value |
 19  | OrValue                 | Values | variable value |
 28  | RunScript               | Flow | script:script | Runs a shared script with values for arg0, arg1 and so on, and comes back.
@@ -32,7 +37,7 @@
 
 46  | LockCharacters          | Characters | | Stops every character. Scripts start with it.
 47  | ReleaseCharacters       | Characters | | Lets the characters move again, and brings back music set aside.
-48  | WaitEnd                 | Flow | | The wait at the end of a script, before ReleaseCharacters.
+48  | CleanUp                 | Flow | | Closes every message and window the script left open. The game has it at the end of a script, before ReleaseCharacters.
 49  | WaitConfirm             | Messages | | Waits for the confirm button.
 50  | WaitKey                 | Messages | | Waits for a button.
 75  | WaitMessageKey          | Messages | | Waits for a button, with the message arrow shown.
@@ -70,7 +75,7 @@
 101 | WaitMovement            | Characters | | Waits until every started movement ends.
 103 | GetCharacterPosition    | Characters | character:character x z |
 104 | GetPlayerPosition       | Characters | x z |
-105 | AddCharacter            | Characters | x z direction:direction character:character sprite movement=0 | Adds a character that is not in the zone's list.
+105 | AddCharacter            | Characters | x z direction:direction character:character look:look movement=0 | Adds a character that is not in the zone's list.
 106 | GetCharacterFlag        | Characters | character:character flag | The flag that hides the character.
 107 | ShowCharacter           | Characters | character:character | Adds a character of the zone's list.
 108 | RemoveCharacter         | Characters | character:character |
@@ -118,7 +123,7 @@
 183 | CanAddItem              | Items | item:item count=1 result | 1 when the Bag has room.
 184 | HasItem                 | Items | item:item count=1 result | 1 when the Bag holds at least this many.
 185 | GetItemCount            | Items | item:item result |
-553 | HasGiftRecord           | Items | gift result | 1 when a Mystery Gift left its record. 1 is the Liberty Pass.
+553 | HasGiftRecord           | Items | gift result | 1 when a Mystery Gift left its record.
 
 196 | Warp                    | Field | zone:zone x y z direction:direction | Takes the player to another map.
 459 | SetWarpList             | Field | warps | The warp list that the next warp menu shows.
@@ -190,18 +195,543 @@
 315 | GetConnectionValue      | Wireless | result |
 317 | StopConnection          | Wireless | |
 318 | RestartConnection       | Wireless | |
-346 | SubwayTool              | Subway | what first second result | Many small jobs of the Battle Subway.
+346 | SubwayTool              | Subway | job:subway first second result | Many small jobs of the Battle Subway.
 437 | FadeInFast              | Screen | |
 438 | FadeOutFast             | Screen | |
 492 | PlaceMapCharacter       | Characters | character:character direction:direction x y:signed z | Moves a character of the zone's list before the map shows.
 527 | GetTableValue           | Values | key table result |
-200 | StartSavingAnimation    | Screen | kind |
+200 | DiveWarp                | Field | kind | Dives to the Abyssal Ruins, or comes back up.
 467 | StartFaceUp             | Screen | kind variant option |
 
 # Shared scripts that RunScript calls: run number | what it does | arguments
 run 2001 | Wakes up at the Pokémon Center after a lost battle |
 run 2800 | Gives an item once, with a message before, after, and from then on | item:item count flag:flag before:message after:message later:message bank
 run 2801 | Gives an item without a look at the room in the Bag | item:item count
+run 2802 | Gives an item when the Bag has room, and waits | item:item count
 run 2805 | Gives an item when the Bag has room | item:item count
 run 2806 | Gives an item when the Bag has room | item:item count
+run 2807 | Finds an item, and waits | item:item count
+run 2811 | Finds an item, waits, and turns a flag on | item:item count flag:flag
+run 2814 | Finds an item | item:item count
 run 10110 | Opens a shop | shop greeting:yesno
+run 10260 | Says the battle rules | rules
+
+# The commands that one place or screen of the game uses.
+0   | Nothing                 | Flow | |
+1   | Dummy                   | Flow | | Does nothing.
+2   | Halt                    | Flow | | Ends the script. Written as end.
+6   | ReadValue               | Flow | value | Reads a value and does nothing with it. Left from testing.
+7   | ReadStack               | Flow | value | Left from testing.
+211 | GetScriptId             | Flow | result | The number of the running script.
+594 | ShowPlaceName           | Flow | | Shows the place's name, as on arrival.
+572 | MarkFieldSave           | Flow | | Marks that the field save has something to keep.
+342 | EnterHallOfFame         | Flow | ending | Runs the ending and the Hall of Fame, and ends the script.
+
+16  | PushFlag                | Values | flag:flag |
+8   | PushNumber              | Values | number |
+11  | DropTop                 | Values | | Takes the top value off the stack.
+12  | AddTop                  | Values | | Adds the two top values of the stack.
+13  | SubtractTop             | Values | | Subtracts the two top values of the stack.
+14  | MultiplyTop             | Values | | Multiplies the two top values of the stack.
+15  | DivideTop               | Values | | Divides the two top values of the stack.
+17  | CompareTop              | Values | how | Compares the two top values of the stack.
+20  | SetRegister             | Values | register value |
+21  | SetRegisterLong         | Values | register value |
+22  | CopyRegister            | Values | to from |
+23  | CompareRegisters        | Values | first second |
+24  | CompareRegister         | Values | register number |
+25  | CompareWithNumber       | Values | variable number |
+26  | CompareVariables        | Values | first second |
+604 | GetSixRandomPlaces      | Values | first second third fourth fifth sixth | Six different numbers from 55 to 106.
+562 | GetFerrisWheelLook      | Values | season result | The look of the partner at the Ferris wheel.
+563 | GetListedTrainer        | Values | place result | A trainer number from a fixed list.
+526 | HasListedItem           | Values | list result | 1 when the Bag holds any item of the list.
+585 | TextTableNumber         | Values | key table slot:text digits | Puts a number from a table in a text slot.
+586 | AddTablePoints          | Values | key table | Adds a number from a table to the survey points.
+
+55  | SetMessageIcon          | Messages | hidden:yesno | Puts the waiting icon away or back in a system message.
+69  | SpecialMessage          | Messages | message:message x y frame | Shows a message in a special window.
+70  | CloseSpecialMessage     | Messages | |
+135 | TrainerSays             | Messages | trainer:trainer kind character:character | Shows a line of the trainer's own battle text.
+177 | ShowLongMenu            | Messages | | Opens the menu made with AddMenuItem, as a list that scrolls.
+414 | ShowSideWindow          | Messages | on:yesno | Shows or removes the information window.
+579 | AncientMessage          | Messages | message:message window | Shows a message in the script of the Abyssal Ruins.
+573 | GetGreeting             | Messages | fixed result | The message number of a greeting that fits the time, party and season.
+525 | GetBirthdayMessages     | Messages | scene first second third | The message numbers of a birthday greeting.
+479 | GetPartnerGreeting      | Messages | partner kind result | The message number of a partner's greeting.
+136 | GetTrainerMessages      | Messages | first second third | The message numbers of the running trainer script: before, after and no more.
+
+85  | TextDaycareSpecies      | Message words | slot:text place | Puts the species of a Day Care Pokémon in a text slot.
+91  | TextDaycareNickname     | Message words | slot:text place | Puts the nickname of a Day Care Pokémon in a text slot.
+90  | TextEasyChatWord        | Message words | slot:text word |
+93  | TextMusicalWord         | Message words | kind slot:text value | Puts a name of the Pokémon Musical in a text slot.
+94  | TextStat                | Message words | slot:text entry | Puts an entry of text bank 231 in a text slot.
+95  | TextEntryA              | Message words | slot:text entry | Puts an entry of text bank 43 in a text slot.
+99  | TextEntryB              | Message words | slot:text entry | Puts an entry of text bank 0 in a text slot.
+287 | TextPartyRecord         | Message words | record count | Puts the species kept by KeepPartySpecies in the text slots.
+288 | KeepNickname            | Message words | place:party record | Keeps a party Pokémon's nickname for later.
+578 | TextKeptNickname        | Message words | record slot:text | Puts a nickname kept by KeepNickname in a text slot.
+471 | TextBirthdayGift        | Message words | slot:text | Puts the birthday entry of today in a text slot.
+523 | TextWirelessFriend      | Message words | slot:text entry | Puts the name of a player met by wireless in a text slot.
+538 | TextBeaconPassed        | Message words | slot:text | Puts the number of players passed in a text slot.
+539 | TextBeaconThanked       | Message words | slot:text | Puts the number of thanks in a text slot.
+441 | TextAllowedSpecies      | Message words | rules count | Puts the species that the rules allow, and that the player has seen, in the text slots.
+557 | TextEntralinkSpecies    | Message words | character:character slot:text | Puts a Dream World Pokémon's species in a text slot.
+
+102 | GetMovementType         | Characters | type character:character | How a character moves about by itself.
+115 | SetMovementType         | Characters | character:character type | Changes how a character moves about by itself.
+112 | FindCharacterAt         | Characters | character found x y z | Finds the character on a tile.
+113 | GetPlayerRail           | Characters | rail place width | The player's place on a curved path.
+114 | GetCharacterRail        | Characters | character:character rail place width | A character's place on a curved path.
+124 | PlacePlayerOnRail       | Characters | rail place width | Puts the player on a curved path.
+125 | PlaceCharacterOnRail    | Characters | character:character rail place width | Puts a character on a curved path.
+121 | GetCharacterValue       | Characters | character:character which result | One of the three values that the map gives the character.
+122 | SlideCharacterDown      | Characters | character:character | Lets a character slide down out of sight.
+123 | MoveCharacterTo         | Characters | character:character x y z | Walks a character to a tile.
+126 | SpinCharacterUp         | Characters | character:character | Spins a character up out of sight.
+549 | RaiseCharacter          | Characters | character:character height frames |
+550 | CircleCharacter         | Characters | character:character | Moves a character in circles around its place.
+583 | DropCharacter           | Characters | character:character x z direction:direction | Lets a character fall from above onto a tile.
+574 | SwapCharacters          | Characters | remove:character add:character | Takes one character away and puts another in its place.
+577 | KeepCharacter           | Characters | character:character | The character stays when the player goes to the next map.
+117 | PlayPlayerAnimation     | Characters | animation | Plays an animation of the player, such as getting off the Bicycle, and waits for it.
+118 | ShiftPlayer             | Characters | back:yesno frames height down:yesno | Moves the player's picture up or down.
+603 | ShiftPlayerAgain        | Characters | back:yesno frames height down:yesno | The same as ShiftPlayer.
+119 | FaceEvent               | Characters | | Turns the player to the sign or spot in front.
+120 | GetPlayerForm           | Characters | result | 0 is on foot, 1 the Bicycle, 2 surfing, 3 diving.
+588 | IsPlayerModel           | Characters | result | 1 when the player is drawn as a 3D model.
+347 | LoadCutsceneMotion      | Characters | character:character | Prepares a character for a recorded motion, such as Tornadus or Thundurus.
+348 | EndCutsceneMotion       | Characters | |
+349 | PlayCutsceneMotion      | Characters | motion |
+350 | WaitCutsceneMotion      | Characters | |
+428 | FreezeRoyalUnova        | Characters | | Stops the clock of the Royal Unova.
+
+128 | TrainerNotices          | Battles | place | The trainer who saw the player walks up.
+129 | BothTrainersNotice      | Battles | | Both trainers who saw the player walk up.
+131 | GetTrainerSpotKind      | Battles | result | How the trainer saw the player.
+132 | GetOwnTrainer           | Battles | result | The trainer whose script this is.
+138 | GetTrainerBattleKind    | Battles | trainer:trainer result | Single, Double, Triple or Rotation.
+146 | GetTrainerAfterBattle   | Battles | trainer:trainer result | 1 heals the party after the battle, 2 gives an item.
+147 | GetTrainerGift          | Battles | trainer:trainer result | The item that the trainer gives.
+148 | TradePartnerBattle      | Battles | trainer:trainer second:trainer third:trainer record | The trainer uses the Pokémon that the player traded to them.
+381 | CatchTutorial           | Battles | | Runs the lesson in catching Pokémon.
+442 | CheckPartyRules         | Battles | rules result | 1 when the party fits the rules.
+229 | GetSpottedGroup         | Battles | group first | The group of the trainers seen, and marks it as seen.
+
+155 | IsMusicPlaying          | Sound | music:music result |
+160 | WaitMusicStopped        | Sound | |
+161 | PushMusic               | Sound | frames | Fades the music out and sets it aside.
+162 | PopMusic                | Sound | fadeOut fadeIn | Brings back the music set aside.
+163 | TurnOnAmbientSound      | Sound | sound | Turns on a layer of the map's music or sound.
+164 | TurnOffAmbientSound     | Sound | sound |
+165 | IsAmbientSoundOn        | Sound | result sound |
+584 | FadeToMusic             | Sound | music:music frames | Fades out and plays other music.
+587 | FadeToZoneMusic         | Sound | frames | Fades out and plays the zone's music.
+595 | FadeMusicVolume         | Sound | volume frames |
+596 | RestoreMusicVolume      | Sound | frames |
+601 | FadeToFixedMusic        | Sound | frames | Fades out and plays the fixed music.
+607 | ResumeMusic             | Sound | | Goes on with the music that a jingle stopped.
+589 | PlayChatter             | Sound | species:species form | Plays Chatot's recorded cry.
+
+261 | EnterNickname           | Menus | result place:party kind | Opens the keyboard for a Pokémon's nickname.
+265 | ChooseMove              | Menus | move result place:party kind | Opens the summary to choose a move.
+487 | ChooseTutorPokemon      | Menus | kind place result | Opens the party to choose a Pokémon for a move tutor.
+489 | RememberMove            | Menus | result place:party | Opens the list of moves to remember.
+329 | OpenShop                | Menus | shop result |
+334 | OpenBag                 | Menus | kind chosen item | Opens the Bag to choose an item.
+339 | ChooseStarter           | Menus | result | Opens the gift box with the three Pokémon.
+337 | ShowAwardOrMap          | Menus | which value | 0 is the Unova Pokédex award, 1 the National Pokédex award, 2 the subway map.
+335 | OpenBoxes               | Menus | result kind | Opens the PC Boxes.
+338 | OpenPassByRecords       | Menus | | Opens the screen about players passed by.
+341 | CallXtransceiver        | Menus | call | Plays a call on the Xtransceiver.
+333 | ShowHallOfFame          | Menus | kind result | Shows the Hall of Fame records on the PC.
+370 | OpenTrainerCard         | Menus | |
+580 | OpenGameManual          | Menus | result |
+591 | StartFieldEffect        | Menus | | Starts the field effect of the first departure.
+592 | WaitFieldEffect         | Menus | |
+536 | EnterNameA              | Menus | result | Opens the keyboard.
+537 | EnterNameB              | Menus | result | Opens the keyboard.
+493 | EnterEasyChat           | Menus | kind first second result | Opens the easy chat words.
+551 | ShowPokemonIcon         | Menus | species:species form egg:yesno gender | Shows a Pokémon's icon in a window.
+427 | ShowRoyalUnovaRecords   | Menus | result |
+480 | ChooseCountry           | Menus | kind group value chosen | Opens the globe of Unity Tower.
+
+190 | WarpPlain               | Field | zone:zone x z direction:direction | Warps with no effect.
+192 | WarpToRail              | Field | zone:zone rail place width direction:direction | Warps onto a curved path.
+602 | WarpToRailFade          | Field | zone:zone rail place width direction:direction | Warps onto a curved path with a fade.
+195 | WarpUnionRoom           | Field | | Warps to the Union Room.
+460 | AddWarpMenuItems        | Field | | Adds every zone of the warp list to the menu, except this one.
+461 | WarpToListed            | Field | place | Warps to a zone of the warp list.
+217 | SetHealPlace            | Field | place | Where the player wakes up after a whiteout.
+219 | SetReturnPlaceHere      | Field | | The Entralink and the like come back here.
+220 | SetReturnPlace          | Field | zone:zone direction:direction x y z |
+233 | GetReturnPlace          | Field | result | A value of the kept place.
+216 | IsMapChanged            | Field | change result | 1 when a change of the map is on, such as a season or story version.
+218 | ChangeMap               | Field | change on:yesno now:yesno | Turns a change of the map on or off.
+490 | PlaceSign               | Field | sign x y z | Moves a sign to another tile.
+491 | PlaceWarp               | Field | warp x y z | Moves a warp to another tile.
+197 | StartHoleHop            | Field | | The player hops onto the tile in front.
+198 | StartJumpOver           | Field | kind | The player jumps over something.
+199 | CutInFront              | Field | | Plays Cut on the player's tile.
+292 | PlayModelAnimation      | Field | model animation |
+300 | PlayCurrentModelAnimation | Field | model |
+293 | PlayHallOfFameMachine   | Field | |
+303 | PlayHealingMachine      | Field | balls | Puts the Poké Balls on the healing machine.
+294 | ChangeModelPicture      | Field | model x z picture | Changes the picture on a building or thing.
+299 | PlayModelOpen           | Field | model x z | Plays the opening animation of a building or thing.
+302 | PlayModelLoop           | Field | model x z | Plays the second animation of a building or thing.
+301 | SwapModel               | Field | model x z newModel | Swaps a building or thing for another.
+304 | OpenDoor                | Field | | Plays the door opening.
+305 | ShowDoorOpen            | Field | | Shows the door already open.
+306 | CloseDoor               | Field | door | Plays the door closing.
+308 | StartCrowd              | Field | | Starts the crowd that walks through the street.
+309 | StartRuinsScene         | Field | | Starts the light and depth of the Abyssal Ruins.
+382 | ShowGateBoard           | Camera | frames | Moves the camera to the news board of a gate.
+340 | PlayScene               | Field | scene value | Plays a whole scene, such as a ship ride.
+415 | PlayCutIn               | Field | cutIn | Plays a 3D cut-in.
+416 | PokemonCutIn            | Field | place:party | Shows a party Pokémon, as before a field move.
+576 | PlayFieldMoveCutIn      | Field | move | Plays the cut-in of a field move.
+417 | FlyAway                 | Characters | character:character | The person flies away and is gone.
+418 | StartLeagueScene        | Field | room | Starts the entrance scene of an Elite Four room.
+419 | SetLeagueCamera         | Field | room |
+420 | StartLeagueRoom         | Field | room | Starts the moving parts of an Elite Four room.
+443 | StartFall               | Field | | The player falls to the map below.
+444 | StartRoaming            | Field | which | Tornadus or Thundurus starts to roam. 0 is Tornadus.
+445 | GetRoamingState         | Field | which result | What became of Tornadus (0) or Thundurus (1).
+575 | StartDragonShake        | Field | | The floor shakes as Reshiram or Zekrom comes.
+597 | ThrowStone              | Field | character:character x y z height frames | A character throws the stone to a tile.
+598 | ShowStoneAt             | Field | x y z |
+599 | WaitStoneEnd            | Field | |
+600 | WaitStoneHighest        | Field | |
+469 | EndFaceUp               | Field | | Ends a close-up.
+468 | WaitFaceUp              | Field | | Waits for a close-up.
+310 | SetWeather              | Field | weather atOnce:yesno | Changes the weather.
+412 | ChangeLowerScreen       | Field | screen |
+413 | ResetLowerScreen        | Field | |
+411 | GetCGear                | Field | kind | Gives the player the C-Gear.
+421 | StartRoyalUnova         | Field | |
+422 | EndRoyalUnova           | Field | |
+423 | GetRoyalUnovaValue      | Field | which result |
+424 | AddRoyalUnovaTime       | Field | seconds stop:yesno |
+425 | GetRoyalUnovaState      | Field | passenger which second result |
+426 | SetRoyalUnovaPassenger  | Field | passenger which second value |
+458 | ResetBridge             | Field | |
+561 | GetFishOfTheDay         | Field | result | A random Pokémon that lives in the water here in this season.
+
+383 | LoadRollerCoaster       | Gyms | first second | Nimbasa Gym.
+384 | PushRollerCoasterSwitch | Gyms | switch | Nimbasa Gym.
+385 | OpenRollerCoasterLane   | Gyms | lane | Nimbasa Gym.
+608 | MoveRollerCoasterSound  | Gyms | | Nimbasa Gym.
+386 | SetBookshelfOpen        | Gyms | open:yesno | Nacrene Gym.
+387 | OpenBookshelf           | Gyms | | Nacrene Gym.
+388 | IsBookshelfOpen         | Gyms | result | Nacrene Gym.
+389 | MoveBookshelf           | Gyms | shelf | Nacrene Gym.
+390 | SetCurtainsOpen         | Gyms | count | Striaton Gym.
+391 | StepOnButton            | Gyms | button | Striaton Gym. The button goes down.
+392 | OpenCurtain             | Gyms | curtain | Striaton Gym.
+393 | StepOffButton           | Gyms | button | Striaton Gym. The button goes up.
+394 | PutElevatorUp           | Gyms | | Driftveil Gym.
+400 | RideElevator            | Gyms | elevator | Driftveil Gym.
+401 | RideLastElevator        | Gyms | up:yesno | Driftveil Gym.
+395 | PutLiftDown             | Gyms | | Driftveil Gym.
+402 | RideLift                | Gyms | up:yesno | Driftveil Gym.
+396 | PushHoneySwitch         | Gyms | result | Castelia Gym.
+397 | WalkThroughHoney        | Gyms | result | Castelia Gym.
+398 | PlayHoneyScene          | Gyms | scene | Castelia Gym.
+399 | LoadHoneyWalls          | Gyms | first second third fourth fifth sixth seventh eighth | Castelia Gym.
+403 | PushIceSwitch           | Gyms | switch | Icirrus Gym.
+404 | PushIceWall             | Gyms | wall | Icirrus Gym.
+405 | SlideOnIce              | Gyms | place | Icirrus Gym.
+406 | ResetDragonArms         | Gyms | | Opelucid Gym.
+407 | StepOnDragonButton      | Gyms | button state | Opelucid Gym.
+408 | HopOntoDragon           | Gyms | side | Opelucid Gym.
+409 | RaiseDragonHead         | Gyms | head | Opelucid Gym.
+410 | TurnDragonArm           | Gyms | arm state | Opelucid Gym.
+
+307 | TurnCameraQuarter       | Camera | frames | Turns the camera to the next quarter turn.
+326 | MoveCameraTo            | Camera | shot frames | Moves the camera to a stored shot.
+328 | ShakeCamera             | Camera | width height frames times lessWidth lessHeight lessAfter lessEvery | Shakes the camera, and lets it grow weaker.
+431 | FadeInSlowBoth          | Screen | | Fades in both screens.
+432 | FadeOutSlowBoth         | Screen | | Fades out both screens.
+434 | FadeInSlowUpper         | Screen | | Fades in the upper screen.
+436 | FadeInSeason            | Screen | | Fades in with the season's picture.
+439 | FadeInFastBoth          | Screen | | Fades in both screens.
+440 | FadeOutFastBoth         | Screen | | Fades out both screens.
+
+234 | HasExtraSave            | Pokémon | result | 1 when the save has data for the PC's extra part.
+252 | GetFriendship           | Pokémon | result place:party |
+253 | ChangeFriendship        | Pokémon | place:party amount how |
+255 | GetForm                 | Pokémon | result place:party |
+256 | HasPokerus              | Pokémon | result | 1 when a party Pokémon has had Pokérus.
+257 | NeedsHealing            | Pokémon | result place:party | 1 for a Pokémon that is hurt, and for an Egg.
+262 | HatchEgg                | Pokémon | place |
+267 | SetMove                 | Pokémon | place:party slot move:move |
+269 | FindFirstPokemon        | Pokémon | place kind | The first party Pokémon that is not an Egg, or that can battle.
+270 | GivePokemonWith         | Pokémon | result species:species form level gender nature shiny item:item ball:item | Gives a Pokémon with these values.
+271 | GiveEgg                 | Pokémon | result species:species form |
+272 | GetPokemonValue         | Pokémon | result place:party which |
+273 | SetPokemonValue         | Pokémon | place:party which value |
+274 | GetEffortTotal          | Pokémon | result place:party | The sum of the Pokémon's EVs.
+275 | IsOwnPokemon            | Pokémon | result place:party | 1 when the player is its original Trainer.
+276 | CountSpecies            | Pokémon | species:species result | How many of a species are in the party.
+277 | KnowsMove               | Pokémon | result move:move place:party |
+279 | ChangeForm              | Pokémon | place:party form |
+281 | IsListedPokemon         | Pokémon | result place:party list |
+282 | GetMetDate              | Pokémon | year month day place:party | The date on which the Pokémon was met.
+283 | GetPokemonTypes         | Pokémon | first second place:party |
+284 | ChangeRotomForm         | Pokémon | place:party form slot | Changes Rotom's form and its move.
+285 | KeepPokemon             | Pokémon | place:party | Keeps a party Pokémon's species, form and gender for later.
+286 | KeepPartySpecies        | Pokémon | record | Keeps the species in the party for TextPartyRecord.
+289 | CountBoxPokemon         | Pokémon | result kind |
+290 | GivePokemonToBox        | Pokémon | result species:species form level |
+291 | GivePokemonToBoxWith    | Pokémon | result species:species form level gender nature shiny item:item ball:item |
+446 | TradePokemon            | Pokémon | trade place:party |
+447 | CheckTradePokemon       | Pokémon | result trade place:party | 0 fits, 1 is an Egg, 2 the wrong species, 3 the wrong gender.
+454 | FindWantedPokemon       | Pokémon | found today place | Looks in the party for the Pokémon that the person wants.
+484 | CanUseTutor             | Pokémon | kind result | 0 is yes, 1 no Pokémon fits, 2 not friendly enough.
+485 | CanLearnTutorMove       | Pokémon | kind place:party result | 0 is yes, 1 does not fit, 2 not friendly enough, 3 knows the move.
+486 | GetTutorMove            | Pokémon | kind place:party move |
+488 | CountRememberedMoves    | Pokémon | result place:party |
+544 | FindEventPokemon        | Pokémon | species:species withMove:yesno place found | Looks in the party for an event Pokémon.
+552 | ClearEventPokemon       | Pokémon | species:species place:party | The event Pokémon counts no more as one.
+545 | LoadEventPokemonScene   | Pokémon | fromPlayer:yesno x y z speed frames | Prepares the scene of an event Pokémon that comes out.
+546 | MoveEventPokemon        | Pokémon | back:yesno x y z |
+547 | EndEventPokemonScene    | Pokémon | value |
+548 | PlayEventPokemonLight   | Pokémon | value |
+566 | GetHiddenPowerType      | Pokémon | type place:party | The type of its Hidden Power. 65535 when it does not count.
+567 | GetIndividualValue      | Pokémon | place:party which result | The sum, the highest or one of the Pokémon's IVs.
+569 | CountOtherTrainers      | Pokémon | result | How many original Trainers the player's Pokémon have, besides the player.
+581 | CheckDragon             | Pokémon | kind result | 0 looks for the Reshiram or Zekrom of the story in the party, 1 puts it first, 2 fetches it from the Boxes.
+
+235 | HasDaycareEgg           | Day Care | result |
+236 | TakeDaycareEgg          | Day Care | |
+237 | RefuseDaycareEgg        | Day Care | |
+238 | CountDaycarePokemon     | Day Care | result |
+239 | GetDaycareMatch         | Day Care | result | How well the two get along.
+240 | LeaveAtDaycare          | Day Care | place:party |
+241 | TakeFromDaycare         | Day Care | slot |
+242 | GetDaycareSpecies       | Day Care | result slot |
+243 | GetDaycareForm          | Day Care | result slot |
+244 | GetDaycareLevel         | Day Care | result slot |
+245 | GetDaycareGrowth        | Day Care | result slot | How many levels it has grown.
+246 | GetDaycarePrice         | Day Care | result slot |
+247 | ChooseDaycarePokemon    | Day Care | result |
+248 | GetDaycareGender        | Day Care | result slot |
+593 | GetDaycareGenderKind    | Day Care | result which value |
+
+186 | IsMachine               | Items | item:item result | 1 for a TM or HM.
+188 | GetEffectItem           | Items | result | The item of the dust cloud or shadow.
+189 | IsUsedOnPokemon         | Items | item:item result |
+249 | AddMoney                | Items | amount |
+564 | GetDailyGift            | Items | day result | The gift of one of the days.
+565 | GetDayOfGift            | Items | result | Which gift is for today. 10 is a special date.
+568 | GetRandomMachineMove    | Items | result | The move of a random TM or HM in the Bag. 0 when there is none.
+364 | AddMusicalProp          | Items | prop |
+
+34  | IsContinuing            | Player and save | result | 1 right after the game is loaded.
+201 | ToggleConfig            | Player and save | |
+202 | GetConfig               | Player and save | result |
+206 | GetTrainerCardStars     | Player and save | result |
+215 | CountBadges             | Player and save | result |
+221 | CountPokedex            | Player and save | kind result | 0 is seen, 1 is caught. Counts the National Pokédex.
+222 | AddToPokedex            | Player and save | kind species:species |
+223 | IsInPokedex             | Player and save | kind species:species result | Whether a species is seen or caught.
+226 | GetButtonMode           | Player and save | result |
+227 | FinishCatchTutorial     | Player and save | | Turns on the flag of the lesson in catching.
+228 | UnlockBoxes             | Player and save | level | Gives the player more PC Boxes.
+230 | IsTitleItemOn           | Player and save | item result | Whether the title menu has the item.
+231 | AddTitleItem            | Player and save | item | Adds an item to the title menu.
+232 | IsTitleItemUsed         | Player and save | item result | Whether the player has opened the item of the title menu.
+311 | SaveGame                | Player and save | result | Saves, and says how it went.
+312 | GetSaveStatus           | Player and save | exists newGame big | Big is 1 when a third or more of the save has to be written.
+462 | IsPokedexComplete       | Player and save | result kind |
+463 | RatePokedex             | Player and save | kind rating count |
+464 | UnlockNationalPokedex   | Player and save | |
+465 | HasNationalPokedex      | Player and save | result |
+466 | GivePokedex             | Player and save | |
+570 | AddToRecord             | Player and save | record amount |
+571 | GetRecord               | Player and save | record result |
+582 | HasLanguage             | Player and save | result |
+590 | MarkDeparture           | Player and save | | Marks on the Trainer Card that the journey began.
+
+313 | WaitConnection          | Wireless | result |
+314 | GetConnectionKind       | Wireless | result |
+316 | StartAutoConnection     | Wireless | |
+332 | FreeConnectionWork      | Wireless | |
+355 | WaitNothing             | Wireless | |
+351 | IsWifiReady             | Wireless | result |
+352 | CountWifiFriends        | Wireless | result |
+353 | OpenWifiClub            | Wireless | |
+354 | OpenWorldTrade          | Wireless | |
+336 | OpenNegotiation         | Wireless | result |
+358 | OpenWorldNegotiation    | Wireless | |
+356 | FindWifiBattle          | Wireless | kind rated |
+357 | OpenWirelessMenu        | Wireless | kind |
+371 | LeaveConnection         | Wireless | result |
+472 | CountCountries          | Wireless | country result | How many places of a country are known.
+473 | TakePartner             | Wireless | partner |
+474 | IsPartnerTaken          | Wireless | partner result |
+475 | SetUnityTowerRating     | Wireless | rating |
+476 | FindPartners            | Wireless | language kind |
+477 | GetUnityTowerFloor      | Wireless | place result |
+478 | GetUnityTowerValue      | Wireless | which result |
+481 | CountUnityTowerPeople   | Wireless | result |
+482 | SetUnityTowerGreeting   | Wireless | set |
+483 | GetUnityTowerGreeting   | Wireless | result |
+470 | CountMysteryData        | Wireless | result |
+494 | MysteryGift             | Wireless | job result | Looks at a waiting gift, or gives it.
+495 | WirelessList            | Wireless | job result |
+496 | SendBeacon              | Wireless | kind value | Tells players nearby what happened.
+521 | CheckPlayersMet         | Wireless | list value second result |
+522 | PlayersMet              | Wireless | job entry value result |
+524 | IsPassword              | Wireless | kind first second result | 1 when the two easy chat words are the right ones.
+605 | IsAlwaysOnline          | Wireless | result |
+606 | StopAlwaysOnline        | Wireless | |
+448 | OpenTransferLab         | Wireless | | Runs the Poké Transfer Lab.
+449 | GetTransferValue        | Wireless | which result |
+
+359 | StartMusical            | Musical | value kind |
+360 | DressUp                 | Musical | place:party |
+361 | GetMusicalValue         | Musical | which value result |
+362 | GetMusicalShow          | Musical | show which result |
+363 | MusicalLink             | Musical | job value second result |
+365 | ClearMusicalRating      | Musical | show |
+366 | ChooseMusicalPokemon    | Musical | place result |
+
+372 | HasPassPower            | Entralink | result | 1 when a Pass Power is set.
+367 | AddEntralinkPlayers     | Entralink | |
+368 | GetEntralinkDistance    | Entralink | result |
+369 | AddEntralinkMarkers     | Entralink | |
+373 | GetEntralinkLook        | Entralink | result |
+374 | IsMissionWaiting        | Entralink | result |
+375 | ShowMission             | Entralink | |
+497 | EndPassPower            | Entralink | power active | Ends a Pass Power that has run out.
+498 | FlashPassPower          | Entralink | |
+554 | EnterForest             | Entralink | direction:direction | Entree Forest: goes to another clearing.
+555 | GetForestValue          | Entralink | which result | Entree Forest.
+556 | ForestPokemonJoins      | Entralink | character:character result | Entree Forest.
+558 | LoadForest              | Entralink | | Entree Forest.
+559 | ShowForestPokemon       | Entralink | character:character result | Entree Forest.
+560 | ChooseForestPokemon     | Entralink | character:character | Entree Forest.
+
+450 | MarkTalkedPerson        | Black City and White Forest | |
+451 | MarkTalkedPersonOnce    | Black City and White Forest | |
+452 | GetPersonValue          | Black City and White Forest | which result |
+453 | TextPersonName          | Black City and White Forest | slot:text |
+455 | AddCityPoints           | Black City and White Forest | |
+456 | TalkToPerson            | Black City and White Forest | |
+457 | GetPersonMessage        | Black City and White Forest | result message |
+
+528 | StartSurvey             | Survey | survey first second third |
+529 | EndSurvey               | Survey | |
+530 | GetSurvey               | Survey | result |
+531 | GetSurveyTargets        | Survey | first second third |
+532 | GetMostPopularAnswer    | Survey | question result |
+533 | GetSurveyState          | Survey | survey result |
+534 | GetSurveyProgress       | Survey | result |
+535 | GetSurveyHours          | Survey | result |
+540 | SetSurveyAnswer         | Survey | question answer |
+541 | ShowSurveyReport        | Survey | |
+542 | GetSurveyRank           | Survey | result |
+543 | RaiseSurveyRank         | Survey | |
+
+343 | ClearSubwayWork         | Subway | |
+344 | StartSubwayWork         | Subway | resume:yesno train |
+345 | EndSubwayWork           | Subway | |
+
+505 | StartTestWork           | Battle Test | |
+506 | EndTestWork             | Battle Test | |
+507 | SetTestKind             | Battle Test | kind |
+508 | ChooseTestParty         | Battle Test | rules borrowed:yesno result |
+509 | LoadTestRecord          | Battle Test | place result |
+510 | TestTrainerSays         | Battle Test | place kind |
+511 | StartTestBattle         | Battle Test | |
+512 | SetTestRecord           | Battle Test | from |
+513 | SetTestRank             | Battle Test | rank |
+514 | GetTestRank             | Battle Test | result |
+515 | DownloadTest            | Battle Test | result |
+516 | GetTestScore            | Battle Test | rank score |
+517 | GetTestSave             | Battle Test | result |
+518 | SaveTest                | Battle Test | kind |
+519 | ShowTestAward           | Battle Test | second:yesno kind |
+520 | IsTestCleared           | Battle Test | result |
+
+499 | SetPairFromTable        | Map tables | key first second value | Gives two characters their scripts from the table.
+500 | LoadPeopleTable         | Map tables | | Loads the table of people of the League and the stadiums.
+501 | FreePeopleTable         | Map tables | |
+502 | SetPersonFromTable      | Map tables | key character:character value | Gives a character their script from the table.
+503 | SetThreeFromTable       | Map tables | first second third firstRow secondRow thirdRow | Gives three characters their look and script from the table.
+504 | ApplyTableFlags         | Map tables | |
+
+gives AskYesNo | 0 Yes | 1 No
+gives GetFlag | 0 Off | 1 On
+gives RemoveItem | 0 No | 1 Yes
+gives GiveEgg | 0 No | 1 Yes
+gives GivePokemon | 0 No | 1 Yes
+gives GivePokemonWith | 0 No | 1 Yes
+gives GetPlayerDirection | 0 Up | 1 Down | 2 Left | 3 Right
+gives GetPlayerForm | 0 On foot | 1 On the Bicycle | 2 Surfing | 3 Diving
+gives GetPlayerGender | 0 Boy | 1 Girl
+gives GetVersion | 20 White | 21 Black
+gives GetWeekday | 0 Sunday | 1 Monday | 2 Tuesday | 3 Wednesday | 4 Thursday | 5 Friday | 6 Saturday
+gives GetTimeOfDay | 0 Morning | 1 Day | 2 Evening | 3 Night | 4 Late night
+gives GetSeason | 0 Spring | 1 Summer | 2 Autumn | 3 Winter
+gives GetItemPocket | 2 TMs and HMs | 4 Key Items
+gives GetTrainerAfterBattle | 0 Nothing | 1 Heals the party | 2 Gives an item
+gives GetTrainerBattleKind | 0 Single | 1 Double | 2 Triple | 3 Rotation
+gives GetTrainerSpotKind | 0 One trainer | 1 Two trainers | 2 A Double Battle trainer
+gives GetRoamingState | 3 Defeated or caught
+gives FindMoveInParty | 6 Nobody
+gives CheckTradePokemon | 0 Fits | 1 An Egg | 2 Wrong species | 3 Wrong gender
+gives CanUseTutor | 0 Yes | 1 No Pokémon fits | 2 Not friendly enough
+gives CanLearnTutorMove | 0 Yes | 1 Does not fit | 2 Not friendly enough | 3 Knows the move
+gives IsTestCleared |
+gives IsUsedOnPokemon |
+gives SubwayTool 0 21 310 | 0 Single Train | 1 Double Train | 2 Multi Train | 3 Multi Train with a friend | 4 Wi-Fi Train | 5 Super Single Train | 6 Super Double Train | 7 Super Multi Train | 8 Super Multi Train with a friend
+gives GetMovementType | 1 Does nothing | 3 Wanders | 4 Walks up and down | 5 Walks left and right | 14 Stands facing up | 15 Stands facing down | 16 Stands facing left | 17 Stands facing right | 18 Spins left | 19 Spins right | 20 Walks back and forth | 48 Turns to face the player | 51 Hidden, style 1 | 52 Hidden, style 2 | 53 Hidden, style 2 alternate | 54 Hidden, style 1 alternate
+
+# What the numbers of an argument stand for.
+
+choice CharacterSays CharacterSaysByVersion CharacterSaysByGender Say window | 0 Automatic | 1 Top | 2 Bottom | 3 Top, tail left | 4 Bottom, tail left | 5 Top, tail right | 6 Bottom, tail right
+choice CharacterSays CharacterSaysByVersion CharacterSaysByGender Say type | 0 Speech | 1 Shout
+choice SystemMessage SystemMessageNow place | 0 As the last window | 1 Top | 2 Bottom
+choice PlainMessage PlainMessageFrame1 place | 0 Bottom | 1 Top | 2 Bottom
+choice BoardMessage window | 0 Trainer Tips | 1 Town sign | 2 Building sign | 3 Route sign
+choice FadeScreen screens | 3 Upper, through 3D | 12 Both
+choice GetPartyCount CountBoxPokemon kind | 0 Every Pokémon | 1 No Eggs | 2 Able to battle | 3 Eggs | 4 Bad Eggs | 5 Free places
+choice FindFirstPokemon kind | 1 No Egg | 2 Able to battle
+choice PlayPlayerAnimation animation | 1 On foot | 2 On the Bicycle | 4 Surf | 8 Back to normal | 16 Hold an item up | 64 Give the Poké Balls | 128 Call a Pokémon
+choice PlayScene scene | 2 Royal Unova | 3 Ferris wheel | 4 Ship to Unity Tower | 6 N's Castle rises | 9 The Light Stone awakens | 10 The Dark Stone awakens | 11 N's Zekrom arrives | 12 N's Reshiram arrives | 13 N wakes Zekrom | 14 N wakes Reshiram | 15 The Driftveil Drawbridge lowers | 16 Ship to Liberty Garden
+choice PlayCutIn cutIn | 2 Striaton leader | 4 Lenora | 5 Burgh | 6 Elesa | 7 Clay | 8 Skyla | 9 Brycen | 10 Opelucid leader | 20 Meloetta changes form | 41 Liberty Pass | 42 Trio Badge | 43 Basic Badge | 44 Insect Badge | 45 Bolt Badge | 46 Quake Badge | 47 Jet Badge | 48 Freeze Badge | 49 Legend Badge | 50 Pokédex, boy | 51 Pokédex, girl
+choice TrainerSays kind | 0 Before battle | 1 Defeated | 2 After battle | 3 Before battle, first of a pair | 5 After battle, first of a pair | 6 Too few Pokémon, first of a pair | 7 Before battle, second of a pair | 8 Defeated, second of a pair | 9 After battle, second of a pair | 10 Too few Pokémon, second of a pair | 13 Before healing | 14 After healing | 15 Gift | 16 After gift | 17 During battle | 19 Last Pokémon | 20 Last Pokémon, alternate | 24 Too few Pokémon
+choice GetIndividualValue which | 0 Total | 1 Highest | 2 HP | 3 Attack | 4 Defense | 5 Speed | 6 Sp. Atk | 7 Sp. Def
+choice GetRoamingState StartRoaming which | 0 Tornadus | 1 Thundurus
+choice ChangeMap IsMapChanged change | 0 Nacrene Museum without the Dragon Skull | 1 Champion's room with N's Castle | 2 Entralink of another world | 3 Throne room with a broken wall | 4 Dragonspiral Tower, broken | 5 Relic Castle, B5F, way to B6F open | 6 Player's room after the battles | 7 Lostlorn Forest without the illusion
+choice CountPokedex IsInPokedex AddToPokedex kind | 0 Seen | 1 Caught
+choice IsPokedexComplete RatePokedex kind | 1 National, caught | 2 Unova, seen | 3 Unova, caught
+choice ShowAwardOrMap which | 0 Unova Pokédex award | 1 National Pokédex award | 2 Battle Subway map
+choice OpenBoxes kind | 0 Deposit | 1 Withdraw | 2 Move Pokémon | 3 Move items | 4 Battle Box
+choice OpenBag kind | 0 Sell | 1 Choose an item
+choice ShowHallOfFame kind | 0 First win | 1 Hall of Fame
+choice EnterHallOfFame ending | 0 After N | 1 After the Champion
+choice StartFaceUp kind | 0 N on the Ferris wheel | 1 N calls his dragon | 2 N before the battle
+choice StartFaceUp option | 0 Fade the upper screen | 1 Fade both screens
+choice PlayHoneyScene scene | 0 Into the honey | 1 Out of the honey
+choice ChooseTutorPokemon CanUseTutor CanLearnTutorMove GetTutorMove kind | 0 Draco Meteor | 1 Ultimate moves | 2 Combo moves
+choice HasListedItem list | 0 Mushrooms | 1 Ores | 2 Relics | 3 Feathers and vitamins
+choice GetTableValue TextTableNumber AddTablePoints table | 0 Mushrooms | 1 Ores | 2 Relics | 3 Feathers and vitamins
+choice PlayCutsceneMotion motion | 0 Roamer comes | 1 Roamer leaves | 2 Landorus comes | 3 Landorus lands
+choice ChangeFriendship how | 0 Set | 1 Add | 2 Subtract
+choice CheckDragon kind | 0 Is it in the party | 1 Move it to the front | 2 Swap it in from the Boxes
+choice SetWeather weather | 0 Clear | 1 Snow | 2 Rain | 3 Sandstorm | 4 Blizzard | 5 Snow, alternate | 6 Heavy rain | 7 Thunderstorm | 8 Diamond dust | 9 Fog | 65535 The map's own
+choice DiveWarp kind | 0 Dive down | 1 Surface | 2 Swept to the surface
+choice SetMovementType type | 1 Does nothing | 3 Wanders | 4 Walks up and down | 5 Walks left and right | 14 Stands facing up | 15 Stands facing down | 16 Stands facing left | 17 Stands facing right | 18 Spins left | 19 Spins right | 20 Walks back and forth | 48 Turns to face the player | 51 Hidden, style 1 | 52 Hidden, style 2 | 53 Hidden, style 2 alternate | 54 Hidden, style 1 alternate
+choice TextType type | 0 Normal | 1 Fighting | 2 Flying | 3 Poison | 4 Ground | 5 Rock | 6 Bug | 7 Ghost | 8 Steel | 9 Fire | 10 Water | 11 Grass | 12 Electric | 13 Psychic | 14 Ice | 15 Dragon | 16 Dark
+choice SetHealPlace place | 1 Nuvema Town, player's house | 2 Accumula Town | 3 Striaton City | 4 Nacrene City | 5 Castelia City | 6 Nimbasa City | 7 Driftveil City | 8 Mistralton City | 9 Icirrus City | 10 Opelucid City | 11 Lacunosa Town | 12 Pokémon League | 13 Undella Town | 14 Unity Tower, pier | 15 Black City | 16 White Forest | 17 Victory Road, outside
+choice HasGiftRecord gift | 0 Lock Capsule | 1 Liberty Pass
+choice MysteryGift job | 0 Is one waiting | 1 Can it be received | 2 Message for the gift | 3 Message after the gift | 4 Receive it | 5 Who is the delivery man | 6 Is the delivery man here | 7 Kind of gift
+choice WirelessList job | 0 Are there gifts | 1 Can any be received | 2 Show the list | 3 Receive them | 4 Count those left | 5 Name of one left
+choice GetForestValue which | 0 Is it another player's | 1 Is it the player's home | 2 Is the place empty | 3 Pokémon | 4 Form
+choice GetMusicalValue which | 0 Shows performed | 1 Times in first place | 2 Chosen show | 3 Best style | 4 Script setting | 5 Set the script setting | 6 Has any style points | 7 Is there a photo | 8 Weakest style | 9 Strongest style | 10 Second style | 11 Pokémon that can perform | 13 Is anyone dressed up | 14 Is there a downloaded show | 15 Is a Prop owned | 30 The player's place | 31 Highest score | 32 Lowest score | 33 Score of one | 35 Player in a place | 36 Style of the show | 37 Performer by rank | 38 Best style of one | 39 Picture of one
+choice StartLeagueRoom StartLeagueScene SetLeagueCamera room | 1 Shauntal's | 2 Grimsley's | 3 Marshal's | 4 Caitlin's
+choice GetRoyalUnovaValue which | 0 People on the port side | 1 People on the starboard side | 3 Trainers behind the blue doors | 4 Trainers on board | 5 Trainers beaten

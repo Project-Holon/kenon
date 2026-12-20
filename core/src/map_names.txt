@@ -1,0 +1,378 @@
+# What each map is, behind the name of its place (world.rs): "Castelia City,
+# Pokémon Center". A name after `=` stands alone. Maps that are not here are
+# the place itself. Read from who is in a map, what they say, the doors, and
+# the music.
+1 | Pokémon Center
+2 | workers' house
+3 | family's house
+4 | city lovers' house
+5 | the boss's house
+7 | Gym
+8 | Pokémon Center
+9 | Fennel's house, 1F
+10 | Fennel's house, 2F
+11 | old couple's house, 1F
+12 | old couple's house, 2F
+13 | model fan's house, 1F
+14 | model fan's house, 2F
+15 | Trainers' School
+17 | Nacrene Museum
+18 | Gym
+19 | Gym, basement
+20 | Pokémon Center
+21 | Loblolly's warehouse
+22 | guitarist's warehouse
+23 | trader's warehouse
+24 | shop warehouse
+25 | Burgh's old warehouse
+26 | Café Warehouse
+27 | Route 3 side
+28 | harbor
+29 | Gym
+30 | central plaza
+31 | Gym Street
+32 | north road
+33 | Mode Street
+34 | Castelia Street
+35 | Narrow Street
+36 | Liberty Pier
+37 | Unity Pier
+38 | Prime Pier
+39 | Cruise Dock
+40 | Thumb Pier
+41 | Pokémon Center
+42 | Passerby Analytics
+43 | Studio Castelia
+44 | Battle Company, 1F
+45 | Battle Company, 47F
+46 | Battle Company, 55F
+47 | Game Freak, 1F
+48 | Game Freak, 22F
+49 | Name Rater's building, 1F
+50 | Name Rater's building, 11F
+51 | Route 4 side
+53 | Café Sonata
+54 | massage building, 1F
+55 | massage building, 11F
+56 | Team Plasma's building, 1F
+57 | Team Plasma's building, 2F
+58 | Pokémon fanatic's building, 1F
+59 | Pokémon fanatic's building, 47F
+60 | party building, 1F
+61 | party building, 47F
+63 | Gym
+64 | amusement park
+65 | Pokémon Center
+67 | Single Train
+68 | Super Single Train
+69 | Double Train
+70 | Super Double Train
+71 | Multi Train
+72 | Super Multi Train
+73 | Wi-Fi Train
+74 | train to Anville Town
+75 | in the train
+76 | stop on the way
+78 | stage
+79 | Big Stadium, entrance
+80 | Big Stadium, lounge
+81 | Big Stadium, football field
+82 | Big Stadium, baseball field
+83 | Big Stadium, soccer field
+84 | Small Court, entrance
+85 | Small Court, lounge
+86 | Small Court, tennis court
+87 | Small Court, basketball court
+88 | Strength house, 1F
+89 | Strength house, 2F
+90 | Route 4 side
+91 | Route 5 side
+92 | Route 16 side
+93 | Battle Institute
+94 | Sun Stone house, 1F
+95 | Sun Stone house, 2F
+97 | Gym, underground
+98 | Gym, entrance
+99 | Pokémon Center
+100 | TV fans' house
+101 | Shell Bell house
+102 | Pledge moves house
+103 | Cold Storage worker's house
+104 | travelers' house
+105 | Driftveil Market
+106 | move lovers' house
+108 | Gym
+109 | Pokémon Center
+110 | runway family's house
+111 | control tower
+112 | Move Deleter's house
+114 | Gym
+115 | Pokémon Center
+116 | old man's house
+117 | Pep Quiz house
+118 | Team Rocket family's house
+119 | Pokémon Fan Club
+121 | Gym
+122 | Pokémon Center
+123 | Drayden's house, 1F
+124 | Drayden's house, 2F
+125 | Battle House, 1F
+126 | Battle House, 2F
+127 | Musical fans' house, 1F
+128 | Musical fans' house, 2F
+129 | machine maker's house, 1F
+130 | machine maker's house, 2F
+131 | Route 9 side
+132 | Route 10 side
+133 | Route 11 side
+134 | Destiny Knot house, 1F
+135 | Destiny Knot house, 2F
+136 | entrance
+137 | the four towers
+138 | stairs to the Champion
+139 | stairs to N's Castle
+140 | Shauntal's room
+141 | Grimsley's room
+142 | Marshal's room
+143 | Caitlin's room
+144 | Champion's room
+145 | Hall of Fame
+146 | Pokémon Center
+147 | pier
+148 | 1F
+149 | guest floors
+150 | = Wireless battle room 1
+151 | = Wireless battle room 2
+153 | basement
+154 | outer forest
+155 | inner forest
+157 | entrance
+159 | Desert Resort side
+160 | 1F
+161 | B1F
+162 | B2F
+163 | B3F
+164 | B4F
+165 | B5F
+166 | B6F
+167 | crossing below B6F
+168 | maze 1
+169 | maze 2
+170 | maze 3
+171 | maze 4
+172 | maze 5
+173 | maze 6
+174 | maze 7
+175 | maze 8
+176 | maze 9
+177 | maze 10
+178 | maze 11
+179 | maze 12
+180 | maze 13
+181 | before Volcarona's room
+182 | Volcarona's room
+183 | way to the tower 1
+184 | way to the tower 2
+185 | way to the tower 3
+186 | way to the tower 4
+187 | way to the tower 5
+188 | way to the tower 6
+189 | way to the tower 7
+190 | tower
+191 | outside
+193 | container
+194 | outside
+195 | 1F
+196 | B1F
+197 | B2F
+198 | entrance
+199 | cave 1
+200 | cave 2
+201 | cave 3
+202 | cave 4
+203 | ice rock room
+204 | small room
+205 | entrance
+206 | outside
+207 | 1F
+208 | 2F
+209 | 3F
+210 | 4F
+211 | 5F
+212 | 6F
+213 | 7F
+214 | outside
+215 | cave 1
+216 | cave 2
+217 | cave 3
+218 | cave 4
+219 | cave 5
+220 | cave 6
+221 | cave 7
+222 | cave 8
+223 | cave 9
+224 | cave 10
+225 | cave 11
+226 | cave 12
+227 | cave 13
+228 | cave 14
+230 | outside
+231 | cave
+232 | crater forest
+233 | crater forest, frozen
+234 | Kyurem's cave
+236 | lighthouse
+237 | lighthouse, basement
+238 | outside
+239 | inside
+241 | entrance 1
+242 | entrance 2
+243 | entrance 3
+244 | entrance 4
+245 | 1F
+246 | 2F
+247 | 3F
+248 | 4F
+250 | to Skyarrow Bridge
+251 | Skyarrow Bridge, Pinwheel side
+252 | Skyarrow Bridge, Castelia side
+256 | stonecutter's house
+257 | sandwich fans' house
+258 | Hip Waders' house
+259 | Soda Pop house
+260 | Patrat house
+261 | rest house
+262 | empty house
+264 | 1F
+265 | 2F
+266 | 2F, grunts' room
+267 | 2F, Anthea and Concordia's room
+268 | 2F, builders' room
+269 | 3F
+270 | 3F, laboratory
+271 | 3F, Pokémon keeper's room
+272 | 3F, Poké Ball room
+273 | 4F
+274 | 4F, N's room
+275 | 4F, grunt's room
+276 | 4F, planners' room
+277 | 5F
+278 | throne room
+280 | area 1
+281 | area 2
+282 | area 3
+283 | area 4
+284 | area 5
+285 | area 6
+286 | area 7
+287 | area 8
+288 | area 9
+289 | Entralink
+290 | Entralink
+291 | Entralink
+292 | Entralink
+293 | Entralink
+294 | Entralink
+295 | Entralink
+296 | Entralink
+297 | Entralink
+298 | Entralink
+299 | Entralink
+300 | Entralink
+301 | Entralink
+302 | Entralink
+303 | Entralink
+304 | Entralink
+305 | Entralink
+306 | Entralink
+307 | Entralink
+308 | Entralink
+309 | Entralink
+310 | Entralink
+311 | Entralink
+312 | Entralink
+313 | Entralink
+314 | Entralink
+315 | Entralink
+316 | Entralink
+318 | Route 1 side
+320 | Route 2 side
+322 | preschool
+323 | Pokémon Day Care
+324 | 1F
+325 | B1F
+327 | rest house
+328 | Dig worker's house
+330 | Maid's trailer
+332 | Season Research Lab
+333 | 1F
+334 | 2F
+336 | Celestial Tower visitors' house
+338 | 1F
+339 | 2F
+340 | 3F
+341 | 4F
+342 | 5F
+343 | trader's house
+344 | soup house
+347 | Tubeline Bridge, Route 8 side
+349 | Tubeline Bridge, Route 9 side
+350 | 1F
+351 | storage
+352 | 1F
+353 | B1F
+354 | B2F
+356 | Trio Badge gate
+357 | Basic Badge gate
+358 | Insect Badge gate
+359 | Bolt Badge gate
+360 | Quake Badge gate
+361 | Jet Badge gate
+362 | Freeze Badge gate
+363 | Legend Badge gate
+364 | way to Victory Road
+366 | Village Bridge, Route 11 side
+367 | Ranger's house
+369 | Village Bridge, Route 12 side
+371 | plate finder's house
+372 | Route 13 side
+373 | ultimate move tutor's house
+375 | Route 14 side
+377 | shrine keeper's house
+379 | Route 15 side
+380 | Marvelous Bridge, Route 15 side
+382 | trader's house
+384 | Marvelous Bridge, Route 16 side
+386 | trailer
+388 | Egg giver's house
+390 | player's house, 1F
+391 | player's house, 2F
+392 | Bianca's house, 1F
+393 | Bianca's house, 2F
+394 | Cheren's house, 1F
+395 | Cheren's house, 2F
+396 | Juniper Pokémon Lab
+398 | Pokémon Center
+399 | Poké Ball house, 1F
+400 | Poké Ball house, 2F
+401 | four moves house, 1F
+402 | four moves house, 2F
+403 | hero legend house, 1F
+404 | hero legend house, 2F
+405 | musicians' house
+407 | Pokémon Center
+408 | Minccino house
+409 | storyteller's house
+410 | fisher's house
+411 | crowded house
+413 | Pokémon Center
+414 | billionaire's villa
+415 | trader's villa
+416 | Hoenn visitors' villa
+417 | Cynthia's villa
+419 | train crew's house
+420 | collectors' house
+421 | Depot Agent's house
+422 | = Union Room
+425 | Pokémon Center
+426 | researcher's house

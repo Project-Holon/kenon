@@ -119,6 +119,8 @@ pub enum Error {
     Missing(String),
     /// A member is not the format the path asks for.
     Format(String),
+    /// What the user gave does not work, in words for them.
+    Refused(String),
 }
 
 impl fmt::Display for Error {
@@ -127,6 +129,7 @@ impl fmt::Display for Error {
             Error::BadPath(s) => write!(f, "bad asset path: {s}"),
             Error::Missing(s) => write!(f, "missing: {s}"),
             Error::Format(s) => write!(f, "wrong format: {s}"),
+            Error::Refused(s) => f.write_str(s),
         }
     }
 }

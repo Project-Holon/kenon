@@ -3,33 +3,41 @@
 The design of the editor for the game's field scripts: what NPCs, signs, triggers and map events say and do
 (archive `a/0/5/7`). The file layout is in `game-data-map.md`, "Field scripts".
 
-Status, 2026-12-20: the command table and the instruction form exist (`core/src/fieldscript.rs`), with the first two
-checks below passing on every script file. The tree, the text and the blocks are not built yet.
+| Part | Where |
+|---|---|
+| Reading and writing the file, command sizes | `core/src/fieldscript.rs`, `script_commands.json` |
+| Names, help, usual values | `core/src/scripthelp.rs`, `script_help.txt`, `script_steps.json` |
+| Statements, from and to instructions | `core/src/scripttree.rs` |
+| Text | `core/src/scripttext.rs` |
+| Blocks and their edits | `core/src/scriptview.rs` |
+| Files, saving, a copy for one event | `core/src/scriptfiles.rs` |
+| The page | `ui/src/views/ScriptEditor.svelte`, `ui/src/lib/script/` |
 
 ## Two views of one script
 
-A script has a text view and a block view. Neither is made from the other. Both show the same tree, and an edit in
-either one changes that tree.
+A script has a text view and a block view. The text is the script. The block view is drawn from it, and an edit of a
+block is an edit of the text: core reads the text, changes the statements, prints them, and the text editor takes the
+lines that differ. So both views have one undo history and one form, and neither can hold something the other cannot.
 
 ```text
-game file  <->  instructions with labels  <->  script tree  <->  text
-                                                            <->  blocks
+game file  <->  instructions with labels  <->  statements  <->  text  ->  blocks
+                                                                 ^          |
+                                                                 +-- edits -+
 ```
 
 - **Instructions with labels.** The file in its own order: commands, movement lists, warp lists, and bytes that
   nothing reaches. Every distance in the file is a label here, so a command can be added anywhere.
-- **Script tree.** Statements: a command, an `if`, a loop, a section, a call. Every statement has an id, its place in
-  the text and its comment. There are no labels and no jumps in it.
-- **Text** is the tree printed, and is read back into it. It is what the mod stores.
-- **Blocks** are the tree drawn. A block edit is an edit of the tree (insert, move, delete, set an argument), and the
-  text changes only on the lines of that statement. Comments and blank lines elsewhere stay.
+- **Statements.** A command, an `if`, a loop, a section, a call, with their comments. There are no labels and no jumps.
+- **Text** is the statements printed. Comments and blank lines are statements too, so an edit of a block keeps them.
+- **Blocks** name a statement by its path: the part of the file, the statement in it, the block of that statement, and
+  so on.
 
 Rules that follow from this:
 
 1. A feature is finished when it works in both views. A statement that only one view can show is a bug.
 2. Both views share the selection, undo and error list. Switching views keeps the place.
-3. Text with an error keeps the last good tree on the block side, with the error shown there too. Blocks cannot be
-   edited until the text reads again.
+3. Text with an error keeps the last good blocks, with the error shown there too. Blocks cannot be edited until the
+   text reads again.
 
 ## What the game's scripts look like
 
@@ -81,69 +89,83 @@ not add up to its known size.
 | `code` | 4 | A place in the script: 4, 30, 31, 32 |
 | `data` | 4 | A movement list (100) or a warp list (459) |
 
-A second table, written by hand, adds what an editor needs on top: a short name, one line of help, a group, and what
+`core/src/script_help.txt`, written by hand, adds what an editor needs on top: a short name, one line of help, a group, and what
 each argument means (item, species, move, trainer, flag, message, character, sound, zone, direction, yes or no). The
-text editor's completion and help, the block pickers and the checks all read these two tables. A command with no entry
+text editor's completion and help, the block pickers and the checks all read these two files. A command with no entry
 there still shows, saves and runs, under its aletheia name with plain numbers.
 
 ## Text
 
 ```text
-script 3 {
-    call CheckPass
-    if result != 1 {
-        Say "It is small compared to a luxury liner, ..."
-        end
+// The guard at the pier.
+script 3 Guard {
+    LockCharacters()
+    result = HasItem("Liberty Pass")
+    if result == 1 and not flag 615 {
+        Say(4)
+        MoveCharacter(player, walk)
+        WaitMovement()
+    } else if temp0 > 2 {
+        call refuse
     }
-    ...
+    end
 }
 
-sub CheckPass {
-    if HasItem(Liberty Pass, 1) == 1 {
-        result = HasMysteryGiftRecord(1)
-    } else {
-        result = 0
-    }
+sub refuse {
+    Say(5) // the long one
     return
+}
+
+moves walk {
+    WalkUp8F 2
 }
 ```
 
-The syntax is settled when the printer is written, against real scripts. Fixed now:
+| Form | Meaning |
+|---|---|
+| `script 3 Name {`, `script 2, 3 {` | What an event runs, by number. One script can have several numbers |
+| `sub`, `moves`, `warps`, `unused` | Statements that others call, a movement list, a warp list, bytes no script reaches |
+| `if`, `else if`, `else`, `while`, `switch` with `case 1, 2` and `default` | `and` binds before `or` |
+| `section name {` with `leave name` | Statements that can be left early |
+| `goto name`, `call name`, `break`, `continue`, `end`, `return` | |
+| `flag 12`, `not flag temp0` | Whether a flag is on. The number can be a variable |
+| `temp0 = 5`, `temp0 = temp1`, `temp0 = Value(arg1)`, `+= -= *= /= %= &= |=` | Commands 40, 41 and 42, and the sums |
+| `result = HasItem("Potion")` | A command that gives one result |
+| `Say(4)`, `Say(4, window: 2)` | An argument with its usual value is left out, others are named |
+| `RunScript(2805, "Potion", 1)` | A shared script with values for its arguments. `ownText` is this script's text bank |
 
-- Conditions print as one expression, with `and` and `or`.
-- Names are used for anything the game or the mod names. A number is always accepted too.
-- `;` starts a comment, as in the animation scripts.
+Variables: `result`, `speaker` (the character spoken to), `arg0` to `arg15`, `temp0` to `temp63` (they last as long as
+the script), `save_4091` (kept in the save, the number in hex). Words for numbers: `up down left right`, `yes no`,
+`player`. Items, Pokémon and moves can be written by name in quotes when only one has that name. A number is always
+accepted too.
 
-## What has to pass before editing is allowed
+## Checks
 
-1. **Same bytes.** Every one of the 471 files, read and written with no change, is identical. This holds for the
-   instruction form and again for the text.
+`core/tests/fieldscript.rs` runs them on every script file of a ROM (`KENON_ROM`):
+
+1. **Same bytes.** Every one of the 471 files, read and written with no change, is identical, as instructions, as
+   statements and as text.
 2. **Shift.** One `Nop` added at the start of each file, written, and read again gives the same commands and the same
    targets. The first check does not find a distance that was taken for a plain number. This one does.
-3. **Both views.** Every tree goes through the block form and back with no change.
-4. **In the game.** The Liberty Pass change made in the editor, and an NPC with a longer script of its own.
+3. **Edits.** Random changes of the statements, written and read again, give the same statements.
+4. **Both views.** A block given its own values, or taken out and put back from its own text, changes nothing.
+5. **Copies.** A script copied into a map's own file shows the same messages, and the first one stays as it was.
 
-These are for all 3,206 scripts. A script that does not pass is a missing form in the tree, and the form is added.
+A script that does not pass is a missing form, and the form is added.
 
 ## Storage
 
-The mod keeps the text (`scripts/<file>.txt`) beside the file made from it (`a/0/5/7/<file>`). The text holds the names
-and comments, which the game's file cannot. If the game file was changed by something else, the editor shows the game
-file and says so.
-
-To check before this is built: that eidos ignores a `scripts` folder in a mod, and what a longer script does to the
-memory the game loads it into.
+The mod keeps the text beside the file made from it: `a/0/5/7/72` and `a/0/5/7/72.script.txt`. eidos takes no member
+from a name with a second dot. The text is there only when it holds something the file cannot (comments, names). It has
+numbers where the editor shows the names of items, Pokémon and moves, so a new name in the mod does not change a script.
+If the text no longer gives the mod's file, something else changed the file: the editor shows the file and says so.
 
 ## Shared scripts
 
-Some files serve many places (863 is every trainer, and the ranges table names 45 more). The editor says what a script
-is used by before it is changed, and offers a copy for this NPC only.
+Some files serve many places (863 is every trainer, and the ranges table names 45 more). The editor says who runs a
+script, and offers a copy for this person, sign or trigger. The copy goes into the map's own file with the subs and
+lists it uses. Its messages are copied into the map's text, so a change to the copy changes nothing else. A message
+whose number is only known while playing keeps coming from its old bank when the command can name one.
 
-## Order of work
-
-1. Instruction form, with checks 1 and 2. Done.
-2. Tree, text and block form together, with checks 1 and 3.
-3. The editor page with both views, opened from an NPC, a sign, a trigger or a map event.
-4. Names and help for the 100 most common commands (97 % of uses), then the rest.
-5. The in-game check.
-6. Ready-made pieces (give an item once, ask yes or no, a trainer with lines), then commands the game never had.
+A trainer's script id names the trainer. With a script of their own the game cannot tell who they are from it, so the
+copy names the trainer itself and the battle starts only when the player talks to them.

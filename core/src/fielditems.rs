@@ -74,6 +74,11 @@ struct Spots {
     flag: Option<usize>,
 }
 
+/// Every number an item ball or a hidden item can have.
+pub(crate) fn item_scripts() -> impl Iterator<Item = u16> {
+    (BALL_FIRST..=BALL_LAST).chain(HIDDEN_FIRST..=HIDDEN_LAST)
+}
+
 fn works_of(script_id: u16) -> Option<(&'static str, Works)> {
     match script_id {
         BALL_FIRST..=BALL_LAST => Some(("ball", BALL_WORKS)),

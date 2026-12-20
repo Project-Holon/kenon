@@ -20,6 +20,7 @@
   import CryBrowser from "../views/CryBrowser.svelte";
   import TextureBrowser from "../views/TextureBrowser.svelte";
   import WorldMap from "../views/WorldMap.svelte";
+  import ScriptsView from "../views/ScriptsView.svelte";
   import TableEditor from "../views/TableEditor.svelte";
   import AbilitiesView from "../views/AbilitiesView.svelte";
   import TypesView from "../views/TypesView.svelte";
@@ -295,6 +296,8 @@
         <GimmicksView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "worldmap"}
         <WorldMap {readOnly} onOpen={openAt} onSaved={saved} />
+      {:else if current.kind === "scripts"}
+        <ScriptsView {version} {readOnly} {start} onSaved={saved} />
       {:else if current.kind === "cries"}
         <CryBrowser />
       {:else if current.kind === "files"}

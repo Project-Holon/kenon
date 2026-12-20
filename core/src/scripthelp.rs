@@ -31,6 +31,9 @@ pub struct ArgHelp {
     /// The value that the text leaves out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usual: Option<u32>,
+    /// What each number does, for one that picks from a short list.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub choices: Choices,
 }
 
 impl Help {
@@ -48,6 +51,58 @@ struct Table {
     names: BTreeMap<String, u16>,
     /// The shared scripts that `RunScript` calls, by number.
     shared: BTreeMap<u16, Help>,
+    /// What results stand for, by command and Battle Subway job.
+    gives: BTreeMap<(u16, u32), Answers>,
+}
+
+/// What the numbers of a result stand for.
+pub type Answers = BTreeMap<u32, String>;
+/// Numbers to pick from, each with its words.
+pub type Choices = Vec<(u32, String)>;
+
+/// The command of the Battle Subway, with its job as the first value.
+pub const OP_SUBWAY: u16 = 346;
+
+fn yes_or_no() -> Answers {
+    [(0, "No".into()), (1, "Yes".into())].into()
+}
+
+/// `IsEgg` gives yes or no, `Issue` would not.
+fn asks(name: &str) -> bool {
+    ["Is", "Has", "Can", "Won", "Knows", "Needs", "Was"]
+        .iter()
+        .filter_map(|w| name.strip_prefix(w))
+        .any(|rest| rest.starts_with(|c: char| c == ' ' || c.is_ascii_uppercase()))
+}
+
+/// Every line `gives name job | 0 words | 1 words`.
+fn all_gives(names: &BTreeMap<String, u16>) -> BTreeMap<(u16, u32), Answers> {
+    let mut gives = BTreeMap::new();
+    for (name, &op) in names {
+        if asks(name) {
+            gives.insert((op, 0), yes_or_no());
+        }
+    }
+    for (job, name) in crate::scriptnames::subway_jobs() {
+        if asks(&name) {
+            gives.insert((OP_SUBWAY, job), yes_or_no());
+        }
+    }
+    for line in include_str!("script_help.txt").lines() {
+        let Some(line) = line.strip_prefix("gives ") else {
+            continue;
+        };
+        let mut cells = line.split('|').map(str::trim);
+        let name = cells.next().unwrap_or_default();
+        let (name, jobs) = name.split_once(' ').unwrap_or((name, "0"));
+        let answers: Answers = numbered_words(cells).collect();
+        for job in jobs.split(' ').filter_map(|j| j.parse().ok()) {
+            if let Some(&op) = names.get(name) {
+                gives.insert((op, job), answers.clone());
+            }
+        }
+    }
+    gives
 }
 
 fn table() -> &'static Table {
@@ -76,6 +131,7 @@ fn table() -> &'static Table {
                                 label,
                                 kind: *kind,
                                 meaning: meaning.map(str::to_string),
+                                choices: Vec::new(),
                             }
                         })
                         .collect();
@@ -97,6 +153,15 @@ fn table() -> &'static Table {
                 all[op] = Some(h);
             }
         }
+        for (names, arg, words) in include_str!("script_help.txt").lines().filter_map(choice) {
+            for h in all.iter_mut().flatten() {
+                if names.contains(&h.name.as_str()) {
+                    for a in h.args.iter_mut().filter(|a| a.label == arg) {
+                        a.choices.clone_from(&words);
+                    }
+                }
+            }
+        }
         let mut count: BTreeMap<String, usize> = BTreeMap::new();
         for h in all.iter().flatten() {
             *count.entry(h.name.clone()).or_default() += 1;
@@ -108,17 +173,26 @@ fn table() -> &'static Table {
                 }
             }
         }
-        let names = all
+        let names: BTreeMap<_, _> = all
             .iter()
             .flatten()
             .map(|h| (h.name.clone(), h.op))
             .collect();
         let shared = include_str!("script_help.txt").lines();
-        let shared = shared.filter_map(shared_script).map(|h| (h.op, h));
+        // Those with only a name take no values.
+        let plain = crate::scriptnames::shared_scripts().map(|(n, _)| Help {
+            op: n as u16,
+            name: "RunScript".into(),
+            group: "Shared scripts".into(),
+            help: String::new(),
+            args: Vec::new(),
+        });
+        let shared = plain.chain(shared.filter_map(shared_script));
         Table {
             all,
+            gives: all_gives(&names),
             names,
-            shared: shared.collect(),
+            shared: shared.map(|h| (h.op, h)).collect(),
         }
     })
 }
@@ -155,7 +229,28 @@ fn arg_help(arg: &str, kind: Kind) -> ArgHelp {
         kind,
         meaning,
         usual,
+        choices: Vec::new(),
     }
+}
+
+/// `| 0 words | 1 words`.
+fn numbered_words<'a>(
+    cells: impl Iterator<Item = &'a str> + 'a,
+) -> impl Iterator<Item = (u32, String)> + 'a {
+    cells
+        .filter_map(|c| c.split_once(' '))
+        .filter_map(|(n, words)| Some((n.parse().ok()?, words.to_string())))
+}
+
+/// `choice names argument | 0 words | 1 words`.
+fn choice(line: &str) -> Option<(Vec<&str>, &str, Choices)> {
+    let mut cells = line.strip_prefix("choice ")?.split('|').map(str::trim);
+    let (names, arg) = cells.next()?.rsplit_once(' ')?;
+    Some((
+        names.split(' ').collect(),
+        arg,
+        numbered_words(cells).collect(),
+    ))
 }
 
 /// A line of `script_help.txt` about a shared script.
@@ -231,6 +326,12 @@ fn word_of(arg: &str) -> (String, Option<&'static str>) {
     (label.to_string(), Some(meaning))
 }
 
+/// What the results of a command stand for. The job is that of `SubwayTool`,
+/// 0 for the others.
+pub fn gives(op: u16, job: u32) -> Option<&'static Answers> {
+    table().gives.get(&(op, job)).filter(|a| !a.is_empty())
+}
+
 /// Every command the game has.
 pub fn all() -> impl Iterator<Item = &'static Help> {
     table().all.iter().flatten()
@@ -291,6 +392,22 @@ mod tests {
     fn the_help_file_reads() {
         for line in include_str!("script_help.txt").lines() {
             if line.trim().is_empty() || line.starts_with('#') {
+                continue;
+            }
+            if let Some(gives) = line.strip_prefix("gives ") {
+                let name = gives.split([' ', '|']).next().unwrap();
+                assert!(table().names.contains_key(name), "{line}");
+                continue;
+            }
+            if let Some((names, arg, words)) = choice(line) {
+                for name in names {
+                    let h = by_name(name).unwrap_or_else(|| panic!("{line}"));
+                    let a = h.args.iter().find(|a| a.label == arg).expect(line);
+                    assert_eq!(
+                        (&a.choices, words.len() > 1 || name == "HasGiftRecord"),
+                        (&words, true)
+                    );
+                }
                 continue;
             }
             if line.starts_with("run ") {

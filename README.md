@@ -48,6 +48,7 @@ time; it ships no game data. Edits are saved as a mod folder that
   - [x] Tile kinds: paint, fill, select, move, copy
   - [x] People, trainers, signs, hidden items, warps and triggers
   - [x] What events say and do, editable
+  - [x] Script editor: any field script as blocks and as text side by side, with messages edited in place
   - [x] Buildings and props: move, turn, add, remove
   - [x] Music and wild Pokémon per map
 - [x] **Milestone 5**: Mod packages and code

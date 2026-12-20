@@ -26,6 +26,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::fieldscript::{self, Arg, Item, Kind, Label, Script, STEPS_END};
+use crate::scriptnames;
 
 const OP_HALT: u16 = 2;
 const OP_CALL: u16 = 4;
@@ -95,6 +96,17 @@ pub enum Part {
     },
     /// Keeps the comment above it apart from what follows.
     Blank,
+}
+
+impl Part {
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Part::Code { name, .. } | Part::Moves { name, .. } | Part::Warps { name, .. } => {
+                Some(name.as_str())
+            }
+            _ => None,
+        }
+    }
 }
 
 fn is_zero(n: &u16) -> bool {
@@ -667,20 +679,37 @@ fn lift_with(
     }
     starts.remove(&items.len());
 
-    let (mut subs, mut moves, mut warps) = (0, 0, 0);
+    let (mut subs, mut warps) = (0, 0);
     let mut names = BTreeMap::new();
-    for &at in &starts {
-        let count = |n: &mut i32, what: &str| {
-            *n += 1;
-            format!("{what}_{n}")
-        };
-        let name = match (items[at], numbers.get(&at)) {
+    let mut taken = BTreeSet::new();
+    let ends = starts.iter().skip(1).copied().chain([items.len()]);
+    for (&at, end) in starts.iter().zip(ends) {
+        let run = &items[at..end];
+        let name = match (run[0], numbers.get(&at)) {
             (Item::Command { .. }, Some(n)) => format!("script_{}", n[0]),
-            (Item::Command { .. }, None) => count(&mut subs, "sub"),
-            (Item::Step { .. }, _) => count(&mut moves, "moves"),
-            (Item::Warp(_) | Item::WarpsEnd, _) => count(&mut warps, "warps"),
+            (Item::Command { .. }, None) => {
+                subs += 1;
+                let key = scriptnames::code_key(run, |l| places[&l], at);
+                let known = scriptnames::sub_name(key);
+                let wish = known.map_or_else(|| format!("sub_{subs}"), String::from);
+                let more = (2..).map(|n| format!("{wish}_{n}"));
+                let mut all = std::iter::once(wish.clone()).chain(more);
+                all.find(|n| !taken.contains(n)).unwrap_or_default()
+            }
+            (Item::Step { .. }, _) => {
+                let steps = run.iter().filter_map(|i| match i {
+                    Item::Step { action, count } if *action != STEPS_END => Some((*action, *count)),
+                    _ => None,
+                });
+                scriptnames::lettered(&scriptnames::moves_name(steps), |n| taken.contains(n))
+            }
+            (Item::Warp(_) | Item::WarpsEnd, _) => {
+                warps += 1;
+                format!("floors_{warps}")
+            }
             _ => continue,
         };
+        taken.insert(name.clone());
         names.insert(at, name);
     }
     let lifter = Lifter {

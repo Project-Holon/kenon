@@ -45,7 +45,9 @@ pub fn respond(bridge: Option<Arc<Bridge>>, path: &str, query: Option<&str>) -> 
                 .body(asset.bytes.clone())
                 .expect("static response parts")
         }
-        Err(err @ Error::BadPath(_)) => text(StatusCode::BAD_REQUEST, err.to_string()),
+        Err(err @ (Error::BadPath(_) | Error::Refused(_))) => {
+            text(StatusCode::BAD_REQUEST, err.to_string())
+        }
         Err(err @ Error::Missing(_)) => text(StatusCode::NOT_FOUND, err.to_string()),
         Err(err @ Error::Format(_)) => text(StatusCode::UNPROCESSABLE_ENTITY, err.to_string()),
     }
