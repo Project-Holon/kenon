@@ -34,7 +34,7 @@ const KEYWORDS = [
 ];
 const CONSTANTS = ["up", "down", "left", "right", "yes", "no", "player", "zoneText", "ownText"];
 
-const KINDS: Record<string, string> = {
+export const KINDS: Record<string, string> = {
   item: "Item",
   species: "Pokémon",
   move: "Move",

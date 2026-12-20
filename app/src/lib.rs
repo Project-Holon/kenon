@@ -1546,6 +1546,48 @@ async fn set_script_name(
         .map_err(|e| e.to_string())
 }
 
+/// The script commands that the mod adds.
+#[tauri::command]
+async fn own_commands(
+    state: State<'_, AppState>,
+) -> Result<Vec<kenon_core::scriptcode::Own>, String> {
+    Ok(kenon_core::scriptcode::list(&*state.need_bridge()?))
+}
+
+/// Whether the code of the mod's commands has to be built.
+#[tauri::command]
+async fn own_commands_need_build(state: State<'_, AppState>) -> Result<bool, String> {
+    Ok(kenon_core::scriptcode::needs_build(&*state.need_bridge()?))
+}
+
+/// Adds or changes one, with its function in the mod's code. `texts` are the
+/// open scripts, which come back with the change.
+#[tauri::command]
+async fn set_own_command(
+    state: State<'_, AppState>,
+    command: kenon_core::scriptcode::Own,
+    texts: Vec<(u16, String)>,
+) -> Result<kenon_core::scriptcode::Put, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::scriptcode::put(&bridge, command, texts).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn remove_own_command(state: State<'_, AppState>, number: u16) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::scriptcode::remove(&bridge, number).map_err(|e| e.to_string())
+}
+
+/// The saved scripts that run one.
+#[tauri::command]
+async fn own_command_uses(
+    state: State<'_, AppState>,
+    number: u16,
+) -> Result<Vec<kenon_core::scriptcode::Use>, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::scriptcode::uses(&bridge, number).map_err(|e| e.to_string())
+}
+
 /// Where a flag or variable is used.
 #[tauri::command]
 async fn script_name_uses(
@@ -3533,6 +3575,11 @@ pub fn run() {
             script_titles,
             set_script_name,
             script_name_uses,
+            own_commands,
+            own_commands_need_build,
+            set_own_command,
+            remove_own_command,
+            own_command_uses,
             save_script,
             locate_script,
             copy_script,

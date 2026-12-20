@@ -15,11 +15,11 @@ use serde::Serialize;
 
 use crate::bridge::{Bridge, Error};
 use crate::fieldscript::{Arg, Item};
-use crate::scripthelp;
+use crate::scripthelp::{self, Help};
 use crate::scripts::ScriptUse;
 use crate::scripttext::{self, Names};
 use crate::scripttree::{Part, Stmt, Test, Tree, Value, What};
-use crate::{catalog, scriptfiles, scripts, tables, world};
+use crate::{catalog, scriptcode, scriptfiles, scripts, tables, world};
 
 /// The game sets these to 0 when a map is entered, so each script file has
 /// its own (SCRIPT_SYS_ClearLocalWork).
@@ -422,6 +422,7 @@ pub fn names(bridge: &Bridge, file: u16) -> Result<Arc<Names>, Error> {
             }
         }
         names.add("character", people(bridge, file)?);
+        names.own = Arc::new(scriptcode::commands(bridge));
         Ok(names)
     })
 }
@@ -682,6 +683,8 @@ pub struct NameLists {
     pub people: Vec<Named>,
     pub scripts: Vec<Named>,
     pub subway: Vec<Named>,
+    /// The commands that the mod adds.
+    pub commands: Vec<Help>,
     pub looks: Vec<Named>,
     pub sounds: Vec<Named>,
     /// Nothing uses these: for something new.
@@ -712,6 +715,7 @@ pub fn lists(bridge: &Bridge, file: u16) -> Result<NameLists, Error> {
         people: list("character"),
         scripts: list("script"),
         subway: list("subway"),
+        commands: names.own.all().to_vec(),
         looks: list("look"),
         sounds: list("sound"),
         free_flags: free("flag", FREE_FLAGS, &flags),

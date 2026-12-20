@@ -63,12 +63,12 @@ pub type Choices = Vec<(u32, String)>;
 /// The command of the Battle Subway, with its job as the first value.
 pub const OP_SUBWAY: u16 = 346;
 
-fn yes_or_no() -> Answers {
+pub(crate) fn yes_or_no() -> Answers {
     [(0, "No".into()), (1, "Yes".into())].into()
 }
 
 /// `IsEgg` gives yes or no, `Issue` would not.
-fn asks(name: &str) -> bool {
+pub(crate) fn asks(name: &str) -> bool {
     ["Is", "Has", "Can", "Won", "Knows", "Needs", "Was"]
         .iter()
         .filter_map(|w| name.strip_prefix(w))

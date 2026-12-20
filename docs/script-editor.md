@@ -12,6 +12,7 @@ The design of the editor for the game's field scripts: what NPCs, signs, trigger
 | Blocks and their edits | `core/src/scriptview.rs` |
 | Names of flags, variables, people, subs and scripts | `core/src/scriptnames.rs`, `script_names.txt`, `map_names.txt` |
 | What a number means where it is compared | `core/src/scriptflow.rs` |
+| Commands of the mod, and their C code | `core/src/scriptcode.rs` |
 | Files, saving, a copy for one event | `core/src/scriptfiles.rs` |
 | The page | `ui/src/views/ScriptEditor.svelte`, `ui/src/lib/script/` |
 
@@ -175,6 +176,59 @@ the script), `save_4091` (kept in the save, the number in hex). Words for number
 `player`. Flags, people, sounds, maps, shared scripts, items, Pokémon and moves are written by name in quotes when only
 one has that name. A number is always accepted too.
 
+## Commands of the mod
+
+A mod can add script commands. Each one is a C function of the mod's code, and reads like a command of the game:
+
+```text
+temp0 = ChoosePrize("Rare Candy", "Master Ball")
+RunScript("Give an item", temp0, 3)
+```
+
+**Commands** in the editor makes and changes them: a name, up to eight values with a kind each (number, item, Pokémon,
+person, flag and so on), and a result or none. The result counts as one of the eight. A command named Is, Has, Can, Won,
+Knows, Needs or Was gives 1 for yes and 0 for no, like the game's.
+
+A new command gets an empty function in `src/commands.c`:
+
+```c
+uint16_t ChoosePrize(uint16_t first, uint16_t other)
+{
+    return eidos_item_count(first) > eidos_item_count(other) ? other : first;
+}
+```
+
+| File | Written by |
+|---|---|
+| `src/commands.c` | The modder. kenon adds the empty function of a new command |
+| `include/script_commands.h`, `src/script_commands.c` | kenon, after each change of the list |
+| `a/0/5/7/names.script.txt` | kenon: `command \| 2720:1 \| ChoosePrize first:item other:item result \| What it does` |
+
+kenon also puts `script_commands_start();` at the start of `eidos_mod_start`.
+
+A change of a command changes its calls in every saved and open script, its name and the first line of its function in
+the mod's C files. A value that is new in a call is 0. What the function does with a renamed or removed value is for the
+modder to change: the build shows the lines. A command that a saved script uses cannot be deleted.
+
+**How a call works.** The game's command table has no free places, and eidos takes no handler for a number past it. So a
+call goes through command 1 of the game, which does nothing. No script of the game uses it. The call first sets
+variables that no script of the game uses:
+
+| Variable | Holds |
+|---|---|
+| `temp53` | The mod: a number that kenon picks once for the mod |
+| `temp54` | The command |
+| `temp55` to `temp62` | The values, then the number of the variable for the result |
+
+The mod's code hooks command 1 (`eidos_script`), runs the function when `temp53` is its own number, and leaves every
+other call alone. Two mods with the same number in `temp53` would run each other's calls. The chance is 1 in 16383 for
+two mods.
+
+- A call takes 14 bytes, and 6 for each value or result.
+- Without the mod's code, or before it is built, a call does nothing and the result keeps its old value.
+- A function ends at once. To wait for something, the script asks again in a loop:
+  `result = IsReady()`, then `while result == 0 { Wait(1) ... }`.
+
 ## Size
 
 The game loads the map's whole script file into memory when the map opens. The game's largest file has 33 KB. In eidos
@@ -192,7 +246,8 @@ a file of 47 KB works and one of 62 KB stops the game when the map opens. The ed
 4. **Both views.** A block given its own values, or taken out and put back from its own text, changes nothing.
 5. **Names.** Every flag, variable, sound and map in a script has a name, and every number that picks from a list has
    its words.
-6. **Copies.** A script copied into a map's own file shows the same messages, and the first one stays as it was.
+6. **Commands of the mod.** A call reads back as it was written, and another mod's call stays as it is.
+7. **Copies.** A script copied into a map's own file shows the same messages, and the first one stays as it was.
 
 A script that does not pass is a missing form, and the form is added.
 

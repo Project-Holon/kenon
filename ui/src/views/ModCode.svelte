@@ -9,6 +9,7 @@
   import { C_LANGUAGE, ensureC, setCodeApi } from "../lib/monacoC";
   import {
     buildCodeMod,
+    codeLink,
     fetchZig,
     modCodeAddLibc,
     modCodeApi,
@@ -91,7 +92,11 @@
         zig = await zigStatus();
         await refresh();
         setCodeApi(await modCodeApi());
-        if (files.length) await pick(files.find((f) => f.path === "src/mod.c")?.path ?? files[0].path, false);
+        const word = codeLink.word;
+        codeLink.word = null;
+        if (!word || !(await openFunction(word))) {
+          if (files.length) await pick(files.find((f) => f.path === "src/mod.c")?.path ?? files[0].path, false);
+        }
       } catch (e) {
         error = String(e);
       }
@@ -103,6 +108,20 @@
       unlisten?.();
     };
   });
+
+  /// Opens the file where a function starts, and shows the place.
+  async function openFunction(name: string): Promise<boolean> {
+    const start = new RegExp(`^\\w[\\w *]*\\b${name}\\([^;]*$`);
+    for (const f of sources.filter((s) => s.path.endsWith(".c"))) {
+      const line = (await modCodeRead(f.path)).split("\n").findIndex((l) => start.test(l));
+      if (line < 0) continue;
+      await pick(f.path, false);
+      setTimeout(() => editor?.reveal(line + 1, line + 1), 100);
+      return true;
+    }
+    return false;
+  }
+  let editor = $state<CodeEditor | null>(null);
 
   async function pick(next: string, sound = true) {
     if (next === path) return;
@@ -423,7 +442,7 @@
       </div>
       <div class="editor">
         {#if ready && path !== null}
-          <CodeEditor bind:value={text} language={C_LANGUAGE} {markers} onSave={save} label="C source" />
+          <CodeEditor bind:this={editor} bind:value={text} language={C_LANGUAGE} {markers} onSave={save} label="C source" />
         {/if}
       </div>
       <div class="build">

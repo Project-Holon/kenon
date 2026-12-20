@@ -47,6 +47,7 @@ pub mod reference;
 pub mod regional_dex;
 pub mod rig;
 pub mod romhack;
+pub mod scriptcode;
 pub mod scriptfiles;
 pub mod scriptflow;
 pub mod scripthelp;

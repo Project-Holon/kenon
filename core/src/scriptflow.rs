@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::fieldscript::Kind;
 use crate::scripthelp;
-use crate::scripttext::is_variable;
+use crate::scripttext::{is_variable, Names};
 use crate::scripttree::{Part, Side, Stmt, Test, Tree, Value, What};
 
 const OP_CALL: u16 = 4;
@@ -51,6 +51,7 @@ pub struct Facts {
 
 struct Flow<'a> {
     tree: &'a Tree,
+    names: &'a Names,
     facts: Facts,
     /// Where `leave` goes, by section.
     sections: Vec<(String, State)>,
@@ -65,9 +66,10 @@ struct Flow<'a> {
     left: HashMap<String, State>,
 }
 
-pub fn facts(tree: &Tree) -> Facts {
+pub fn facts(tree: &Tree, names: &Names) -> Facts {
     let mut flow = Flow {
         tree,
+        names,
         facts: Facts::default(),
         sections: Vec::new(),
         breaks: Vec::new(),
@@ -307,7 +309,7 @@ impl Flow<'_> {
                         self.enter(name, &Some(BTreeMap::new()));
                     }
                 }
-                match scripthelp::help(op) {
+                match self.names.help(op) {
                     Some(help) if help.help.starts_with("Ends the script") => return None,
                     Some(help) => {
                         for (a, known) in args.iter().zip(&help.args) {
@@ -352,6 +354,7 @@ impl Flow<'_> {
         // Read apart from the rest: this round has nothing to note.
         let mut apart = Flow {
             tree,
+            names: self.names,
             facts: Facts::default(),
             sections: Vec::new(),
             breaks: Vec::new(),
@@ -385,9 +388,9 @@ impl Flow<'_> {
             Some(Value::Num(n)) if op == scripthelp::OP_SUBWAY => *n,
             _ => 0,
         };
-        let result = scripthelp::help(op).and_then(scripthelp::Help::result);
+        let result = self.names.help(op).and_then(scripthelp::Help::result);
         if let Some(var) = result.and_then(var) {
-            if scripthelp::gives(op, job).is_some() {
+            if self.names.gives(op, job).is_some() {
                 state.insert(var, Held::Result { op, job });
             }
         }
@@ -418,7 +421,7 @@ impl Flow<'_> {
             match &s.what {
                 What::Command { op, args } => match (*op, args.as_slice()) {
                     (OP_CALL, [Value::Name(name)]) => self.forget(name, state, seen),
-                    _ => match scripthelp::help(*op) {
+                    _ => match self.names.help(*op) {
                         Some(help) => {
                             for (a, known) in args.iter().zip(&help.args) {
                                 if let (Value::Num(n), Kind::Var) = (a, known.kind) {
@@ -506,7 +509,7 @@ mod tests {
     fn of(body: &str) -> Facts {
         let text = format!("script 1 {{\n{body}\nend\n}}\nsub change {{\ntemp0 = 9\nreturn\n}}\n");
         let (tree, _) = parse(&text, &Names::default()).unwrap();
-        facts(&tree)
+        facts(&tree, &Names::default())
     }
 
     /// The numbers of the message of the statement at a path.
@@ -561,7 +564,12 @@ mod tests {
     #[test]
     fn subs_know_their_callers() {
         let text = "script 1 {\ntemp0 = 1\ncall tell\nend\n}\nscript 2 {\ntemp0 = 2\ncall tell\nend\n}\nsub tell {\nSay(temp0)\nreturn\n}\n";
-        let of = |text: &str| facts(&parse(text, &Names::default()).unwrap().0);
+        let of = |text: &str| {
+            facts(
+                &parse(text, &Names::default()).unwrap().0,
+                &Names::default(),
+            )
+        };
         let key = (vec![2, 0], 1);
         assert_eq!(of(text).values.get(&key), Some(&vec![1, 2]));
         // A third one that says nothing about it.

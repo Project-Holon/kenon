@@ -15,6 +15,7 @@ use serde::Serialize;
 use crate::bridge::{Bridge, Error, Member};
 use crate::fieldscript::{self, ARCHIVE};
 use crate::project::SCRIPT_TEXT;
+use crate::scriptcode;
 use crate::scripthelp::{self, ArgHelp, Help};
 use crate::scriptnames::{self, names};
 use crate::scripts::{self, ScriptUse};
@@ -169,6 +170,9 @@ pub fn open(bridge: &Bridge, file: u16) -> Result<Opened, Error> {
         Some(tree) => tree,
         None => scripttree::read(&bytes).map_err(Error::Format)?,
     };
+    let names = names(bridge, file)?;
+    let mut tree = tree;
+    names.own.fold(&mut tree);
     let uses = scripts::script_uses(bridge)?;
     let mut titles = BTreeMap::new();
     for (first, last) in &about.shared {
@@ -180,7 +184,7 @@ pub fn open(bridge: &Bridge, file: u16) -> Result<Opened, Error> {
     }
     Ok(Opened {
         titles,
-        text: scripttext::print(&tree, &*names(bridge, file)?).text,
+        text: scripttext::print(&tree, &names).text,
         foreign,
         messages: catalog::text_bank(bridge, STORY_TEXT, about.bank.into()).unwrap_or_default(),
         uses: uses
@@ -206,7 +210,7 @@ pub fn check(bridge: &Bridge, file: u16, text: &str) -> Result<Checked, Error> {
         Ok(x) => x,
         Err(e) => return Ok(fail(e)),
     };
-    let size = match scripttree::write(&tree) {
+    let size = match scripttree::write(&names.own.unfold(&tree)) {
         Ok(b) => b.len(),
         Err(message) => return Ok(fail(scripttext::Error { line: 1, message })),
     };
@@ -281,16 +285,18 @@ pub fn save(
     lines: &[(usize, usize, String)],
 ) -> Result<(), Error> {
     let wrong = |e: scripttext::Error| Error::Refused(format!("Line {}: {}", e.line, e.message));
-    let (tree, _) = scripttext::parse(text, &*names(bridge, file)?).map_err(wrong)?;
+    let names = names(bridge, file)?;
+    let (tree, _) = scripttext::parse(text, &names).map_err(wrong)?;
     // Nothing is written when the script has a problem.
-    scripttree::write(&tree).map_err(Error::Refused)?;
+    scripttree::write(&names.own.unfold(&tree)).map_err(Error::Refused)?;
     if !lines.is_empty() {
         catalog::set_text_lines(bridge, STORY_TEXT, lines)?;
     }
     save_tree(bridge, file, &tree)
 }
 
-fn save_tree(bridge: &Bridge, file: u16, tree: &Tree) -> Result<(), Error> {
+pub(crate) fn save_tree(bridge: &Bridge, file: u16, tree: &Tree) -> Result<(), Error> {
+    let tree = &scriptcode::commands(bridge).unfold(tree);
     let bytes = scripttree::write(tree).map_err(Error::Refused)?;
     catalog::write_member(bridge, member(file), &bytes)?;
     // The text the script itself gives has nothing to keep.

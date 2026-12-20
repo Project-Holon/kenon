@@ -176,11 +176,25 @@ export interface Names {
   subway: Named[];
   looks: Named[];
   sounds: Named[];
+  /// The commands that the mod adds.
+  commands: Help[];
   /// Nothing in the game uses these.
   free_flags: number[];
   free_variables: number[];
 }
-const NO_NAMES: Names = { flags: [], variables: [], people: [], scripts: [], subway: [], looks: [], sounds: [], free_flags: [], free_variables: [] };
+const NO_NAMES: Names = { flags: [], variables: [], people: [], scripts: [], subway: [], looks: [], sounds: [], commands: [], free_flags: [], free_variables: [] };
+/// A command of the mod as its panel edits it (core/src/scriptcode.rs).
+export interface OwnCommand {
+  /// 0 for a new one.
+  number: number;
+  name: string;
+  help: string;
+  /// Label and kind of each value.
+  values: [string, string][];
+  result: boolean;
+}
+/// Their numbers in a script start here.
+export const OWN_COMMAND = 0x8000;
 export interface NameUse {
   file: number | null;
   part: string;
@@ -251,8 +265,13 @@ export const catalogue = () => once("script-catalogue", () => invoke<Catalogue>(
 
 export class ScriptDoc {
   opened = $state.raw<Opened | null>(null);
-  catalogue = $state.raw<Catalogue>({ commands: [], shared: [], steps: [] });
+  #game = $state.raw<Catalogue>({ commands: [], shared: [], steps: [] });
   named = $state.raw<Names>(NO_NAMES);
+  /// What the game has, and the mod's own commands first.
+  catalogue = $derived<Catalogue>({ ...this.#game, commands: [...this.named.commands, ...this.#game.commands] });
+  /// The open panel of the mod's commands: one of them, 0 for a new one, or
+  /// null for the list. `take` gets the name of a new one.
+  commanding = $state.raw<{ number: number | null; x: number; y: number; take?: (name: string) => void } | null>(null);
   /// The flag or variable whose name and uses are open. `take` gets the
   /// number of a new one.
   naming = $state.raw<{ meaning: Nameable; number: number | null; x: number; y: number; take?: (text: string) => void } | null>(null);
@@ -306,8 +325,9 @@ export class ScriptDoc {
       catalogue(),
       invoke<Names>("script_names", { file }),
     ]);
-    this.catalogue = all;
+    this.#game = all;
     this.named = named;
+    this.needsBuild = named.commands.length > 0 && (await invoke<boolean>("own_commands_need_build"));
     this.opened = opened;
     this.saved = opened.text;
     this.selected = null;
@@ -421,11 +441,16 @@ export class ScriptDoc {
   /// Names a flag or variable everywhere: here, and in the other scripts
   /// with unsaved work. An empty name gives kenon's name back.
   async setName(meaning: Nameable, number: number, name: string) {
+    await this.#everywhere((file, texts) => invoke<string[]>("set_script_name", { file, meaning, number, name, texts }));
+  }
+  /// A change that touches every open script: `change` gets them, and gives
+  /// them back as they read after it.
+  async #everywhere(change: (file: number, texts: [number, string][]) => Promise<string[]>) {
     const opened = this.opened;
     if (!opened) return;
     const others = [...drafts].filter(([f]) => f !== opened.file);
-    const texts = [[opened.file, this.text], [opened.file, this.saved], ...others.flatMap(([f, d]) => [[f, d.text], [f, d.from]])];
-    const out = await invoke<string[]>("set_script_name", { file: opened.file, meaning, number, name, texts });
+    const texts: [number, string][] = [[opened.file, this.text], [opened.file, this.saved], ...others.flatMap(([f, d]): [number, string][] => [[f, d.text], [f, d.from]])];
+    const out = await change(opened.file, texts);
     others.forEach(([f, d], i) => drafts.set(f, { ...d, text: out[2 + i * 2], from: out[3 + i * 2] }));
     this.named = await invoke<Names>("script_names", { file: opened.file });
     this.saved = out[1];
@@ -436,6 +461,38 @@ export class ScriptDoc {
     const at = this.find(this.selected ?? [this.part]);
     if (at) this.view?.reveal(at.lines[0], at.lines[1]);
   }
+  // The mod's commands.
+
+  async commands(): Promise<OwnCommand[]> {
+    this.needsBuild = await invoke<boolean>("own_commands_need_build");
+    return invoke<OwnCommand[]>("own_commands");
+  }
+  /// The mod's code changed after its last build.
+  needsBuild = $state(false);
+  /// Adds or changes one, in every script and in the mod's code.
+  async setCommand(command: OwnCommand): Promise<{ number: number; code: string }> {
+    let done = { number: command.number, code: "" };
+    await this.#everywhere(async (_, texts) => {
+      const put = await invoke<{ number: number; code: string; texts: string[] }>("set_own_command", { command, texts });
+      done = put;
+      return put.texts;
+    });
+    return done;
+  }
+  async removeCommand(number: number) {
+    await invoke("remove_own_command", { number });
+    if (this.opened) this.named = await invoke<Names>("script_names", { file: this.opened.file });
+    await this.check();
+  }
+  commandUses(number: number) {
+    return invoke<{ file: number; part: string }[]>("own_command_uses", { number });
+  }
+  /// The map of a script file, when the page knows it.
+  fileName(file: number): string {
+    return file === this.opened?.file ? "This file" : (this.files.get(file) ?? `Script file ${file}`);
+  }
+  files = $state.raw<Map<number, string>>(new Map());
+
   /// A flag or variable that nothing uses, under a new name.
   async newName(meaning: Nameable, name: string): Promise<number> {
     const free = meaning === "flag" ? this.named.free_flags : this.named.free_variables;

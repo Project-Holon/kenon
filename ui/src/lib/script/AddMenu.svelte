@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FLOW, PIECES, pieceText, statement, stepWords, withFlags, words, type Edit, type Help, type Piece, type ScriptDoc } from "./doc.svelte";
+  import { FLOW, OWN_COMMAND, PIECES, pieceText, statement, stepWords, withFlags, words, type Edit, type Help, type Piece, type ScriptDoc } from "./doc.svelte";
 
   // The list of what can go in a place: whole scenes, ways through the
   // script, the commands by group, and the game's shared scripts.
@@ -13,6 +13,8 @@
     put: () => { text: string; extra: Edit[] };
     /// The name of the flag it needs.
     flag?: string;
+    /// Makes a command first.
+    fresh?: boolean;
   }
   const at = $derived(doc.adding);
   let query = $state("");
@@ -27,10 +29,13 @@
     const piece = (group: string) => (p: Piece) => ({ ...row(p.name, p.help, group, "", () => ({ text: pieceText(doc, p.text), extra: [] })), flag: p.flag });
     const command = (h: Help) => row(words(h.name), h.help, h.group, h.name, () => statement(doc, h, false));
     const known = doc.catalogue.commands.filter((c) => c.name !== "RunScript" && c.name !== "EndScript" && c.name !== "Halt");
-    const groups = [...new Set(known.map((c) => c.group))];
+    const isOwn = (c: Help) => c.op >= OWN_COMMAND;
+    const groups = [...new Set(known.filter((c) => !isOwn(c)).map((c) => c.group))];
     return [
       ...PIECES.map(piece("Scenes")),
       ...FLOW.map(piece("Script")),
+      ...known.filter(isOwn).map(command),
+      { ...row("New command", "Runs a C function of the mod's code", "This mod", "", () => ({ text: "", extra: [] })), fresh: true },
       ...groups.flatMap((g) => known.filter((c) => c.group === g).map(command)),
       ...doc.catalogue.shared.map((h) => row(doc.named.scripts.find((s) => s.number === h.op)?.name ?? h.help, h.help, "Shared scripts", String(h.op), () => statement(doc, h, true))),
     ];
@@ -63,6 +68,14 @@
   async function pick(r: Row | undefined) {
     if (!r || !at) return;
     const path = at.path;
+    if (r.fresh) {
+      const take = (name: string) => {
+        const made = doc.named.commands.find((c) => c.name === name);
+        if (made) doc.edit([{ edit: "insert", path, text: statement(doc, made, false).text }], path);
+      };
+      doc.commanding = { number: 0, x: at.x, y: at.y, take };
+      return close();
+    }
     close();
     // The messages a statement needs go when it cannot be put there.
     const before = { ...doc.lines };

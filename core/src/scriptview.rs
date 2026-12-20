@@ -245,7 +245,7 @@ pub fn view<'a>(
     look: &'a Lookup<'a>,
 ) -> Vec<Node> {
     let mut v = Viewer {
-        facts: scriptflow::facts(tree),
+        facts: scriptflow::facts(tree, names),
         names,
         look,
         lines: lines.iter().copied(),
@@ -393,7 +393,7 @@ impl Viewer<'_> {
         match &stmt.what {
             What::Command { op, args } => {
                 node.op = Some(*op);
-                if let Some(help) = scripthelp::help(*op) {
+                if let Some(help) = self.names.help(*op) {
                     let result = help.result().filter(|&i| {
                         let Some(Value::Num(n)) = args.get(i) else {
                             return false;
@@ -478,9 +478,7 @@ impl Viewer<'_> {
     /// What the numbers that a variable is compared with stand for.
     fn answers(&self, path: &[usize], i: usize, var: Option<u16>) -> BTreeMap<u32, String> {
         match self.facts.answers.get(&(path.to_vec(), i)) {
-            Some(Held::Result { op, job }) => {
-                scripthelp::gives(*op, *job).cloned().unwrap_or_default()
-            }
+            Some(Held::Result { op, job }) => self.names.gives(*op, *job).unwrap_or_default(),
             Some(Held::Menu(items)) => {
                 let item = |(n, m): (&u32, &u32)| {
                     let text = (self.look)("message", *m, Some(scripthelp::ZONE_TEXT))?;
@@ -972,7 +970,7 @@ fn set_field(
     let stmt = stmt(tree, path).ok_or_else(gone)?;
     match &mut stmt.what {
         What::Command { op, args } => {
-            let help = scripthelp::help(*op).ok_or_else(gone)?;
+            let help = names.help(*op).ok_or_else(gone)?;
             let arg = help.args.get(field).ok_or_else(gone)?;
             let value = args.get_mut(field).ok_or_else(gone)?;
             *value = scripttext::parse_value(text, arg, names).map_err(|e| e.message)?;

@@ -71,6 +71,7 @@
           file={open.f.file}
           start={part}
           title={open.name}
+          names={new Map(rows.map((r) => [r.f.file, r.name]))}
           {readOnly}
           {onSaved}
           onGo={(file, to) => {

@@ -7,7 +7,7 @@
   import TestEdit from "./TestEdit.svelte";
   import NamePick from "./NamePick.svelte";
   import { toLine } from "../msgtokens";
-  import { plain, starts, words, type Block, type Node, type ScriptDoc } from "./doc.svelte";
+  import { OWN_COMMAND, plain, starts, words, type Block, type Node, type ScriptDoc } from "./doc.svelte";
 
   // One statement, with the blocks inside it. `chained` is the `if` of an
   // "otherwise, if", drawn in line with the first one.
@@ -108,8 +108,12 @@
       if (node.kind !== "comment" && node.kind !== "blank" && node.note === undefined)
         items.push({ label: "Add a comment", run: () => (noting = true) });
     }
+    if (own && !doc.readOnly) items.push("-", { label: "Edit the command", run: () => command(e) });
     openMenu(e, items);
   }
+  // A command that the mod adds.
+  const own = $derived(node.kind === "command" && (node.op ?? 0) >= OWN_COMMAND);
+  const command = (e: MouseEvent) => (doc.commanding = { number: node.op! - OWN_COMMAND, x: e.clientX, y: e.clientY });
   const hasDefault = $derived(node.blocks?.some((b) => b.kind === "default") ?? false);
   const cases = $derived(node.blocks?.filter((b) => b.kind === "case").length ?? 0);
   const block = (k: string) => doc.edit([{ edit: "addBlock", path: node.path, kind: k }]);
@@ -244,6 +248,7 @@
         {#if selected && hidden && !doc.locked}
           <button class="link" onclick={(e) => (quiet(e), (more = !more))}>{more ? "Less" : "More"}</button>
         {/if}
+        {#if selected && own && !doc.locked}<button class="link" onclick={(e) => (quiet(e), command(e))}>Edit</button>{/if}
       </div>
       {#if selected && !doc.locked}
         <button class="x" title="Delete" aria-label="Delete" onclick={(e) => (quiet(e), doc.remove([node.path]))}>x</button>
@@ -322,6 +327,7 @@
     border-top: 1px solid var(--rim);
   }
   .g-flow,
+  .g-this,
   .g-run {
     --mark: var(--accent);
   }

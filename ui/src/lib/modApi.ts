@@ -254,3 +254,6 @@ export const modCodeNew = (path: string) => invoke<void>("mod_code_new", { path 
 export const modCodeRename = (from: string, to: string) => invoke<void>("mod_code_rename", { from, to });
 export const modCodeDelete = (path: string) => invoke<void>("mod_code_delete", { path });
 export const modCodeApi = () => invoke<CodeApi>("mod_code_api");
+
+/// The function that the code page opens on, when another page led there.
+export const codeLink: { word: string | null } = { word: null };

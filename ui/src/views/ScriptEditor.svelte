@@ -8,6 +8,7 @@
   import { toLine } from "../lib/msgtokens";
   import { play } from "../lib/sfx";
   import AddMenu from "../lib/script/AddMenu.svelte";
+  import CommandPanel from "../lib/script/CommandPanel.svelte";
   import NamePanel from "../lib/script/NamePanel.svelte";
   import NodeList from "../lib/script/NodeList.svelte";
   import { Lists, numbersOf, ScriptDoc, words, type Node, type ScriptUse } from "../lib/script/doc.svelte";
@@ -24,6 +25,7 @@
     onBack,
     onSaved,
     onGo,
+    names,
     notice,
   }: {
     file: number;
@@ -39,6 +41,8 @@
     onSaved: () => void;
     /// Opens a part of another file, by its name.
     onGo?: (file: number, part: string) => void;
+    /// The names of the other script files.
+    names?: Map<number, string>;
     /// What to tell about the script when others run it too.
     notice?: Snippet<[ScriptUse[], string, boolean]>;
   } = $props();
@@ -59,6 +63,7 @@
 
   $effect(() => {
     doc.readOnly = readOnly;
+    if (names) doc.files = names;
   });
   $effect(() => {
     const f = file;
@@ -204,6 +209,12 @@
     if (await doc.edit([{ edit: "insert", path: [at], text }], null)) open(doc.parts.length - 1);
   }
 
+  const openCode = () => window.dispatchEvent(new CustomEvent("kenon:open", { detail: { category: "mod-code" } }));
+  function commands(e: MouseEvent) {
+    const r = (e.currentTarget as Element).getBoundingClientRect();
+    doc.commanding = { number: null, x: r.left, y: r.bottom };
+  }
+
   async function save() {
     if (readOnly || busy || !doc.dirty) return;
     if (doc.error) {
@@ -296,6 +307,7 @@
       {/each}
     </div>
     {#if !readOnly}
+      <button title="The script commands that this mod adds" onclick={commands}>Commands</button>
       <button disabled={!doc.dirty || busy} onclick={() => doc.discard()}>Discard</button>
       <button class="primary" disabled={!doc.dirty || busy || !!doc.error} onclick={save}>Save</button>
     {/if}
@@ -303,6 +315,9 @@
 
   {#if error}<p class="bar bad">{error}</p>{/if}
   {#if doc.opened?.foreign}<p class="bar">Another tool changed this script. Its names and comments are lost.</p>{/if}
+  {#if doc.needsBuild}
+    <div class="bar">The mod's code changed after its last build. <button onclick={openCode}>Open code</button></div>
+  {/if}
   {#if ready && part && others.length && notice}<div class="bar">{@render notice(others, others.slice(0, 2).map(told).join(" and ") + (others.length > 2 ? ` and ${others.length - 2} more` : ""), doc.dirty)}</div>{/if}
 
   {#if ready}
@@ -374,6 +389,7 @@
     </div>
     <AddMenu {doc} />
     <NamePanel {doc} {onGo} />
+    <CommandPanel {doc} {onGo} />
   {:else if !error}
     <p class="bar muted">Loading...</p>
   {/if}
@@ -389,13 +405,14 @@
   }
   .head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem;
     padding: 0.5rem 0.9rem;
     border-bottom: 1px solid var(--rim);
   }
   .what {
-    flex: 1;
+    flex: 1 1 11rem;
     min-width: 0;
     display: flex;
     align-items: baseline;
@@ -405,6 +422,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .what span {
+    overflow: hidden;
+    flex-shrink: 4;
+    white-space: nowrap;
+  }
+  .what span.bad {
+    white-space: normal;
   }
   .views {
     display: flex;

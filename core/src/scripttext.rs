@@ -22,7 +22,8 @@ use std::sync::Arc;
 use serde::Serialize;
 
 use crate::fieldscript::Kind;
-use crate::scripthelp::{self, ArgHelp, Help};
+use crate::scriptcode::Commands;
+use crate::scripthelp::{self, Answers, ArgHelp, Help};
 use crate::scripttree::{Case, Part, Row, Side, Stmt, Test, Tree, Value, What, COMPARES, OWN_TEXT};
 
 const KEYWORDS: [&str; 23] = [
@@ -86,6 +87,8 @@ pub(crate) fn script_numbers(numbers: &[u16]) -> String {
 pub struct Names {
     /// By meaning (item, species...).
     lists: HashMap<&'static str, Arc<NameList>>,
+    /// The commands that the mod adds.
+    pub own: Arc<Commands>,
 }
 
 #[derive(Default, Clone)]
@@ -123,6 +126,19 @@ impl Names {
         let mut all = known.map(|l| l.names.clone()).unwrap_or_default();
         all.extend(names);
         self.add(meaning, all);
+    }
+
+    /// What is known of a command, the game's or the mod's.
+    pub fn help(&self, op: u16) -> Option<&Help> {
+        scripthelp::help(op).or_else(|| self.own.help(op))
+    }
+
+    /// What the results of a command stand for.
+    pub fn gives(&self, op: u16, job: u32) -> Option<Answers> {
+        match self.own.help(op) {
+            Some(h) => scripthelp::asks(&h.name).then(scripthelp::yes_or_no),
+            None => scripthelp::gives(op, job).cloned(),
+        }
     }
 
     pub fn name(&self, meaning: &str, number: u32) -> Option<&str> {
@@ -585,7 +601,7 @@ impl Printer<'_> {
                 return format!("{to} {sign} {}", value());
             }
         }
-        let Some(help) = scripthelp::help(op) else {
+        let Some(help) = self.names.help(op) else {
             return format!("Command_{op}()");
         };
         // 0 for a result is no variable: the command gives none.
@@ -1551,8 +1567,11 @@ impl<'a> Parser<'a> {
     /// The arguments of a command, from the `(`. `to` takes its result.
     fn command(&mut self, name: &str, to: Option<u16>) -> Result<What, Error> {
         let line = self.line();
-        let Some(help) = scripthelp::by_name(name) else {
-            let near = nearest(name, scripthelp::all().map(|h| h.name.as_str()));
+        let names = self.names;
+        let Some(help) = scripthelp::by_name(name).or_else(|| names.own.by_name(name)) else {
+            let mut all: Vec<&str> = scripthelp::all().map(|h| h.name.as_str()).collect();
+            all.extend(names.own.all().iter().map(|h| h.name.as_str()));
+            let near = nearest(name, all.into_iter());
             return error(line, format!("There is no command {name}{near}"));
         };
         if JUMPS.contains(&help.op) {
