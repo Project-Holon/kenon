@@ -308,7 +308,7 @@ fn shared_names(bridge: &Bridge) -> Result<Arc<Names>, Error> {
         names.add("trainer", trainers.map(|t| trainer(t.index, &t.name)));
         names.add("subway", by_hand("subway", None));
         names.add("script", shared_scripts().chain(by_hand("event", None)));
-        names.add("look", looks());
+        names.add("look", looks(bridge));
         // One command takes both: a jingle can play as music.
         let sounds = sounds(bridge);
         names.add("music", sounds.iter().cloned());
@@ -529,9 +529,31 @@ fn sounds(bridge: &Bridge) -> Vec<(u32, String)> {
     numbered(all.iter().map(|(n, name)| (*n, name.as_str())).collect())
 }
 
+/// A game look's name.
+pub fn look_name(code: u16) -> Option<&'static str> {
+    table().looks.get(&code.into()).copied()
+}
+
+/// The name of every look that has one: the game's, and the mod's own
+/// characters (crate::overworld) over them.
+fn look_names(bridge: &Bridge) -> HashMap<u32, String> {
+    let mut all: HashMap<u32, String> = table()
+        .looks
+        .iter()
+        .map(|(n, name)| (*n, name.to_string()))
+        .collect();
+    if let Some(project) = bridge.project() {
+        for (code, name) in crate::overworld::names(project) {
+            all.insert(code.into(), name);
+        }
+    }
+    all
+}
+
 /// Every look that has a name.
-fn looks() -> Vec<(u32, String)> {
-    let mut all: Vec<_> = table().looks.iter().map(|(n, name)| (*n, *name)).collect();
+fn looks(bridge: &Bridge) -> Vec<(u32, String)> {
+    let names = look_names(bridge);
+    let mut all: Vec<_> = names.iter().map(|(n, name)| (*n, name.as_str())).collect();
     all.sort_unstable();
     numbered(all)
 }
@@ -583,8 +605,8 @@ fn people(bridge: &Bridge, file: u16) -> Result<Vec<(u32, String)>, Error> {
             }
         });
     }
-    let known = &table().looks;
-    let name = |(who, look): (u32, Option<u32>)| Some((who, *known.get(&look?)?));
+    let known = look_names(bridge);
+    let name = |(who, look): (u32, Option<u32>)| Some((who, known.get(&look?)?.as_str()));
     let mut named: Vec<_> = looks.into_iter().filter_map(name).collect();
     for (who, look) in added {
         named.push(name((who, look)).unwrap_or((who, "Added person")));
@@ -869,10 +891,11 @@ fn all_uses(bridge: &Bridge) -> Result<Arc<Uses>, Error> {
                 each_stmt(body, &mut |u| uses_of(&u, &mut add));
             }
         }
+        let looks = look_names(bridge);
         for zone in world::zones(bridge)?.iter() {
             for p in scripts::people(bridge, zone.id).unwrap_or_default() {
                 if p.flag > 0 {
-                    let name = table().looks.get(&p.look.into()).copied();
+                    let name = looks.get(&p.look.into()).map(String::as_str);
                     uses.entry(("flag", p.flag.into()))
                         .or_default()
                         .insert(NameUse {

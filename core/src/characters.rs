@@ -1,6 +1,11 @@
 //! New overworld characters: a picture set and an object record added next
 //! to the game's own.
 //!
+//! The Characters screen adds characters with eidos's overworld.txt
+//! (crate::overworld), which merges between mods. This module's rows are
+//! what an a/0/4/8 that a mod changes itself holds; both share the codes
+//! and the row limit.
+//!
 //! A character is a record in the object code table (a/0/4/8 member 0: a
 //! u32 count, then 28-byte records) and a billboard texture member in
 //! a/0/4/9 whose id sits in the record at 0x10. `add_character` copies a
@@ -105,18 +110,18 @@ pub fn added_characters(bridge: &Bridge) -> Result<Vec<NewCharacter>, Error> {
     Ok(out)
 }
 
-/// The shared palette of a set of frames: up to 15 colours (index 0 stays
-/// transparent), as 15-bit colours. `hist` is (colour, pixel count).
-fn palette_of(mut hist: Vec<(u16, u32)>) -> Vec<u16> {
+/// The shared palette of a set of frames: up to `cap` colours, as 15-bit
+/// colours. `hist` is (colour, pixel count).
+pub(crate) fn palette_of(mut hist: Vec<(u16, u32)>, cap: usize) -> Vec<u16> {
     hist.sort_unstable();
-    if hist.len() <= 15 {
+    if hist.len() <= cap {
         return hist.into_iter().map(|(c, _)| c).collect();
     }
     // Median cut: split the box with the widest channel at the weighted
-    // median until there are 15, then average each box.
+    // median until there are `cap`, then average each box.
     let channel = |c: u16, k: usize| ((c >> (5 * k)) & 31) as i32;
     let mut boxes: Vec<Vec<(u16, u32)>> = vec![hist];
-    while boxes.len() < 15 {
+    while boxes.len() < cap {
         let spread = |b: &Vec<(u16, u32)>| {
             (0..3)
                 .map(|k| {
@@ -173,7 +178,7 @@ fn palette_of(mut hist: Vec<(u16, u32)>) -> Vec<u16> {
 }
 
 /// The nearest palette entry (1-based) to a colour.
-fn nearest(palette: &[u16], c: u16) -> u8 {
+pub(crate) fn nearest(palette: &[u16], c: u16) -> u8 {
     let [r, g, b, _] = bgr555_to_rgba(c);
     palette
         .iter()
@@ -288,7 +293,7 @@ pub fn build_texture(like_member: &[u8], frames: &[Vec<u8>]) -> Result<Vec<u8>, 
             }
         }
     }
-    let colors = palette_of(counts.into_iter().collect());
+    let colors = palette_of(counts.into_iter().collect(), 15);
     let mut out = like_member.to_vec();
     for (i, img) in images.iter().enumerate() {
         let at = *pos
@@ -348,8 +353,22 @@ pub fn add_character(
         .ok_or_else(|| bad(format!("character {like} is not a picture character")))?;
     let tex_like = rd16(original, 0x10).unwrap_or(0);
     let mut record = original.to_vec();
-    let used: HashSet<u16> = all.iter().map(|(c, _)| *c).collect();
-    if all.len() >= MOST_ROWS {
+    // The codes of the mod's overworld.txt lines are taken too, and its
+    // new ones will be rows when eidos runs.
+    let lines = bridge
+        .project()
+        .map(|p| crate::overworld::lines(p))
+        .unwrap_or_default();
+    let used: HashSet<u16> = all
+        .iter()
+        .map(|(c, _)| *c)
+        .chain(lines.iter().map(|l| l.code))
+        .collect();
+    let new_lines = lines
+        .iter()
+        .filter(|l| !all.iter().any(|(c, _)| *c == l.code))
+        .count();
+    if all.len() + new_lines >= MOST_ROWS {
         return Err(bad(format!(
             "the field reaches {MOST_ROWS} characters, and the table has them all"
         )));
@@ -393,14 +412,14 @@ mod tests {
 
     #[test]
     fn few_colours_are_kept() {
-        let p = palette_of(vec![(1, 5), (2, 5), (3, 1)]);
+        let p = palette_of(vec![(1, 5), (2, 5), (3, 1)], 15);
         assert_eq!(p, vec![1, 2, 3]);
     }
 
     #[test]
     fn many_colours_make_fifteen() {
         let hist: Vec<(u16, u32)> = (0..200u16).map(|i| (i * 3, 1 + (i as u32 % 5))).collect();
-        let p = palette_of(hist);
+        let p = palette_of(hist, 15);
         assert!(p.len() <= 15 && p.len() >= 8, "{}", p.len());
         assert_eq!(nearest(&p, p[3]), 4);
     }

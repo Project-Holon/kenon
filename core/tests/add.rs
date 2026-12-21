@@ -41,9 +41,8 @@ fn a_character_is_added_and_reads_back() {
     };
     // Character 3 has four 32x32 pictures.
     let like = 3u16;
-    let sprites = object_sprites(&bridge).unwrap();
-    let source = sprites[like as usize].unwrap();
-    let originals = frames_of(&bridge, source.tex);
+    let source_tex = object_textures(&bridge).unwrap()[like as usize].unwrap();
+    let originals = frames_of(&bridge, source_tex);
     let pngs: Vec<Vec<u8>> = originals.iter().map(encode_png).collect();
 
     let before = object_textures(&bridge).unwrap().len();
@@ -55,7 +54,6 @@ fn a_character_is_added_and_reads_back() {
     // The listing sees it with the same number of frames.
     let sprites = object_sprites(&bridge).unwrap();
     let mine = sprites[added.code as usize].unwrap();
-    assert_eq!(mine.tex, added.tex);
     assert_eq!(mine.frames as usize, originals.len());
     assert_eq!(added_characters(&bridge).unwrap(), vec![added.clone()]);
 
@@ -86,7 +84,7 @@ fn a_character_is_added_and_reads_back() {
     let new_rec = rec(n - 1);
     assert_eq!(&new_rec[2..0x10], &like_rec[2..0x10]);
     assert_eq!(&new_rec[0x12..], &like_rec[0x12..]);
-    assert_eq!(frames_of(&bridge, source.tex).len(), originals.len());
+    assert_eq!(frames_of(&bridge, source_tex).len(), originals.len());
 
     // A second one gets the next code and the next member.
     let second = add_character(&bridge, &pngs, like).unwrap();
@@ -99,9 +97,8 @@ fn a_character_needs_its_pictures() {
     let Some((bridge, _dir)) = bridge() else {
         return;
     };
-    let sprites = object_sprites(&bridge).unwrap();
-    let source = sprites[3].unwrap();
-    let pngs: Vec<Vec<u8>> = frames_of(&bridge, source.tex)
+    let source_tex = object_textures(&bridge).unwrap()[3].unwrap();
+    let pngs: Vec<Vec<u8>> = frames_of(&bridge, source_tex)
         .iter()
         .map(encode_png)
         .collect();

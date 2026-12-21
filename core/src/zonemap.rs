@@ -14,7 +14,7 @@
 //!         terrain id, bits 16-30 flags)
 //! ```
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 
@@ -292,6 +292,41 @@ fn event_file(bridge: &Bridge, zone_id: usize) -> Result<(Member, Vec<u8>), Erro
         index: zone.event_data as usize,
     };
     Ok((m, bridge.member(m)?))
+}
+
+/// The names of the maps whose people include one that looks like `code`.
+pub fn zones_placing(bridge: &Bridge, code: u16) -> Result<Vec<String>, Error> {
+    let zones = world::zones(bridge)?;
+    let mut seen: HashSet<u16> = HashSet::new();
+    let mut out: Vec<String> = Vec::new();
+    for zone in zones.iter() {
+        if !seen.insert(zone.event_data) {
+            continue;
+        }
+        let Ok(file) = bridge.member(Member {
+            arc: EVENT_FILES,
+            index: zone.event_data as usize,
+        }) else {
+            continue;
+        };
+        for (array, (start, count)) in event_arrays().iter().zip(array_spans(&file)) {
+            if array.name != "npc" {
+                continue;
+            }
+            let places = (0..count).any(|i| {
+                get(
+                    &file,
+                    start + i * array.record_size,
+                    &array.fields,
+                    "objCode",
+                ) == code as i64
+            });
+            if places && !out.contains(&zone.name) {
+                out.push(zone.name.clone());
+            }
+        }
+    }
+    Ok(out)
 }
 
 fn array_index(kind: &str) -> Result<usize, Error> {
@@ -679,11 +714,10 @@ pub fn set_music(bridge: &Bridge, zone_id: usize, music: [u16; 4]) -> Result<(),
     crate::catalog::write_member(bridge, m, &headers)
 }
 
-/// A character's picture: its a/0/4/9 member and how many frames it has.
+/// A character's picture: how many frames it has.
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Sprite {
-    pub tex: u16,
     pub frames: u16,
 }
 
@@ -700,31 +734,25 @@ pub fn sprite_frame(frames: u16, dir: i64) -> (usize, bool) {
     }
 }
 
-/// For each object code, its billboard picture with its frame count.
+/// For each object code, its billboard picture with its frame count: the
+/// game's, or the mod's from overworld.txt (crate::overworld), new codes
+/// included. Draw one with `overworld::frame` (asset `character/<code>/<frame>`).
 pub fn object_sprites(bridge: &Bridge) -> Result<std::sync::Arc<Vec<Option<Sprite>>>, Error> {
     bridge.cached("objsprites", || {
-        let textures = object_textures(bridge)?;
-        let mut counts: HashMap<u16, u16> = HashMap::new();
-        Ok(textures
-            .iter()
-            .map(|t| {
-                let tex = (*t)?;
-                let frames = *counts.entry(tex).or_insert_with(|| {
-                    bridge
-                        .member(Member {
-                            arc: 49,
-                            index: tex as usize,
-                        })
-                        .ok()
-                        .and_then(|b| {
-                            let block = crate::g3d::find_tex0(&b).into_iter().next()?;
-                            crate::g3d::Tex0::parse(block).map(|t| t.textures.len() as u16)
-                        })
-                        .unwrap_or(0)
-                });
-                (frames > 0).then_some(Sprite { tex, frames })
-            })
-            .collect())
+        let mut out: Vec<Option<Sprite>> = Vec::new();
+        for c in crate::overworld::list(bridge)? {
+            if c.frames == 0 {
+                continue;
+            }
+            let code = c.code as usize;
+            if out.len() <= code {
+                out.resize(code + 1, None);
+            }
+            out[code] = Some(Sprite {
+                frames: c.frames as u16,
+            });
+        }
+        Ok(out)
     })
 }
 

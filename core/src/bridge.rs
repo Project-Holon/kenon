@@ -633,6 +633,26 @@ impl Bridge {
                 }
                 Ok(json(format!("[{}]", list.join(","))))
             }
+            Some("character") if parts.len() == 3 => {
+                // A frame of a character's sprite as the field draws it:
+                // the game's, or the mod's (crate::overworld).
+                let code =
+                    u16::try_from(number(1)?).map_err(|_| Error::BadPath(path.to_string()))?;
+                let img = crate::overworld::frame(self, code, number(2)?)?
+                    .ok_or_else(|| Error::Missing(path.to_string()))?;
+                Ok(png(img))
+            }
+            Some("charactersheet") if parts.len() == 2 => {
+                // A character's sprite as a sheet to draw over: its frames
+                // left to right, 16 palette colours (crate::overworld).
+                let code =
+                    u16::try_from(number(1)?).map_err(|_| Error::BadPath(path.to_string()))?;
+                Ok(Asset {
+                    mime: "image/png",
+                    bytes: crate::overworld::sheet(self, code)?,
+                    origin: None,
+                })
+            }
             Some("texture") if parts.len() == 4 => {
                 let bytes = self.member(member(1)?)?;
                 let blocks = crate::g3d::find_tex0(&bytes);

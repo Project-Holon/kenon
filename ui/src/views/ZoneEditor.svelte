@@ -16,6 +16,7 @@
   import { itemIcon, loadIcons, trainerIcon } from "../lib/icons.svelte";
   import { fromEditText, toEditText } from "../lib/msgtokens";
   import { eventTypeName, eventTypeOptions, FACING, flagNote, isVariableCharacter, moveName, moveOptions, scriptKind, soundLabel } from "../lib/fieldnames";
+  import { characterFrame } from "../lib/characterPics.svelte";
 
   // One map: click things to edit them, drag to move them, paint tiles.
   let {
@@ -362,7 +363,7 @@
   // The Values tab shows plain numbers instead of names.
   let showNumbers = $state(false);
   // Object code -> its billboard texture member, for drawing people.
-  let objTex = $state<({ tex: number; frames: number } | null)[]>([]);
+  let objTex = $state<({ frames: number } | null)[]>([]);
   let spritePicker = $state(false);
   // What each event says and does, and text being edited (bank:id -> text).
   let scripts = $state<EventScript[]>([]);
@@ -660,7 +661,7 @@
     tableEntries("species").then((t) => (species = t)).catch(() => {});
     invoke<ZoneInfo[]>("zones").then((z) => (allZones = z)).catch(() => {});
     invoke<Record<number, string>>("script_titles").then((t) => (scriptTitles = t)).catch(() => {});
-    once("objsprites", () => invoke<({ tex: number; frames: number } | null)[]>("object_sprites"))
+    once("objsprites", () => invoke<({ frames: number } | null)[]>("object_sprites"))
       .then((t) => (objTex = t))
       .catch(() => {});
     sounds()
@@ -1726,7 +1727,7 @@
     const sp = objTex[code];
     if (!sp) return null;
     for (const frame of [frameOf(sp.frames, dir)[0], 0]) {
-      const url = asset(`texture/49:${sp.tex}/0/${frame}`);
+      const url = characterFrame(code, frame);
       if (!failed.has(url)) return url;
     }
     return null;

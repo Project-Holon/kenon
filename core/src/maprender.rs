@@ -64,7 +64,6 @@ const BUILDINGS_INDOOR: u16 = 229;
 const BUILDING_TEXTURES_OUTDOOR: u16 = 177;
 const BUILDING_TEXTURES_INDOOR: u16 = 176;
 const LIGHT_TABLES: u16 = 61;
-const PERSON_TEXTURES: u16 = 49;
 const TEXTURE_SRT: u16 = 69;
 const TEXTURE_SWAPS: u16 = 70;
 const ZONE_FOG: u16 = 81;
@@ -1200,18 +1199,11 @@ fn people(bridge: &Bridge, zone: usize) -> Vec<Person> {
             continue;
         };
         let (frame, mirror) = zonemap::sprite_frame(sprite.frames, value("dirHeader").unwrap_or(1));
-        let member = sprite.tex;
         let tex = cache
-            .entry((member, frame, mirror))
+            .entry((code as u16, frame, mirror))
             .or_insert_with(|| {
-                let bytes = bridge
-                    .member(Member {
-                        arc: PERSON_TEXTURES,
-                        index: member as usize,
-                    })
-                    .ok()?;
-                let block = g3d::find_tex0(&bytes).into_iter().next()?;
-                let mut img = g3d::Tex0::parse(block)?.decode(frame)?;
+                // The game's sprite, or the mod's (crate::overworld).
+                let mut img = crate::overworld::frame(bridge, code as u16, frame).ok()??;
                 if mirror {
                     let w = img.width;
                     for row in img.pixels.chunks_mut(w * 4) {

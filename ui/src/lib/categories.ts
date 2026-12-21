@@ -10,6 +10,7 @@ export type Category =
   | { id: string; label: string; kind: "table"; tables: string[] }
   | { id: string; label: string; kind: "files" }
   | { id: string; label: string; kind: "cries" }
+  | { id: string; label: string; kind: "characters" }
   | { id: string; label: string; kind: "worldmap" }
   | { id: string; label: string; kind: "scripts" }
   | { id: string; label: string; kind: "abilities" }
@@ -103,7 +104,7 @@ export const GROUPS: Group[] = [
       { id: "map-textures", label: "Map textures", kind: "textures", archive: 14, noun: "Area" },
       { id: "building-out", label: "Building exteriors", kind: "textures", archive: 176, noun: "Set" },
       { id: "building-in", label: "Building interiors", kind: "textures", archive: 177, noun: "Set" },
-      { id: "overworld-objects", label: "Characters and objects", kind: "textures", archive: 49, noun: "Object" },
+      { id: "overworld-objects", label: "Characters", kind: "characters" },
       { id: "field-effects", label: "Field effects", kind: "textures", archive: 75, noun: "Effect" },
     ],
   },

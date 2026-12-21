@@ -653,6 +653,65 @@ async fn add_character(
     kenon_core::characters::add_character(&bridge, &frames, like).map_err(|e| e.to_string())
 }
 
+/// Every overworld character: the game's, the mod's rows and new codes.
+#[tauri::command]
+async fn characters(
+    state: State<'_, AppState>,
+) -> Result<Vec<kenon_core::overworld::Character>, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::overworld::list(&bridge).map_err(|e| e.to_string())
+}
+
+/// Gives a character a new sprite from a PNG sheet.
+#[tauri::command]
+async fn set_character_sprite(
+    state: State<'_, AppState>,
+    code: u16,
+    path: PathBuf,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    let png = std::fs::read(&path).map_err(|e| format!("could not read the file: {e}"))?;
+    kenon_core::overworld::set_sprite(&bridge, code, &png).map_err(|e| e.to_string())
+}
+
+/// Adds a character that starts from `like`, with a PNG sheet. Returns its code.
+#[tauri::command]
+async fn add_overworld_character(
+    state: State<'_, AppState>,
+    like: u16,
+    path: PathBuf,
+    name: String,
+) -> Result<u16, String> {
+    let bridge = state.need_bridge()?;
+    let png = std::fs::read(&path).map_err(|e| format!("could not read the file: {e}"))?;
+    kenon_core::overworld::add(&bridge, like, &png, &name).map_err(|e| e.to_string())
+}
+
+/// Gives a character the game's sprite back.
+#[tauri::command]
+async fn restore_character(state: State<'_, AppState>, code: u16) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::overworld::restore(&bridge, code).map_err(|e| e.to_string())
+}
+
+/// Removes a character the mod added.
+#[tauri::command]
+async fn remove_character(state: State<'_, AppState>, code: u16) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::overworld::remove(&bridge, code).map_err(|e| e.to_string())
+}
+
+/// Names a character the mod gives a sprite.
+#[tauri::command]
+async fn rename_character(
+    state: State<'_, AppState>,
+    code: u16,
+    name: String,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::overworld::rename(&bridge, code, &name).map_err(|e| e.to_string())
+}
+
 /// The characters added to the project.
 #[tauri::command]
 async fn added_characters(
@@ -3480,6 +3539,12 @@ pub fn run() {
             add_sound,
             add_character,
             added_characters,
+            characters,
+            set_character_sprite,
+            add_overworld_character,
+            restore_character,
+            remove_character,
+            rename_character,
             text_bank,
             save_text_bank,
             sheet_data,
