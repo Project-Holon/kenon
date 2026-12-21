@@ -195,10 +195,6 @@ struct Btx {
     frames: usize,
     cw: usize,
     ch: usize,
-    /// Every frame's texture says colour 0 is not drawn (bit 29). The game
-    /// draws colour 0 see-through whatever this says (BILLBOARD_Draw sets the
-    /// bit itself); only eidos's overworld.txt pictures go by it.
-    see_through: bool,
     /// Where each frame's texels are.
     texel: Vec<usize>,
     /// Where the first palette's 16 colours are.
@@ -241,7 +237,6 @@ fn btx(d: &[u8]) -> Option<Btx> {
         frames: count,
         cw: 0,
         ch: 0,
-        see_through: true,
         texel: Vec::with_capacity(count),
         palette: 0,
     };
@@ -254,7 +249,6 @@ fn btx(d: &[u8]) -> Option<Btx> {
         }
         b.cw = w;
         b.ch = h;
-        b.see_through &= (p >> 29) & 1 == 1;
         let at = tex_data + (((p & 0xFFFF) as usize) << 3);
         if at + w * h / 2 > n {
             return None;
@@ -387,11 +381,10 @@ fn read_png(bytes: &[u8]) -> Result<Picture, Error> {
 /// The picture's frames for a template, in eidos's rules: the template's
 /// frame count of its frame size, left to right then top to bottom; with a
 /// palette, colour numbers 0 to 15; without one, each pixel fully
-/// see-through or fully drawn and at most 15 colours (16 when colour 0 is
-/// drawn), numbered as they appear. eidos takes `see_through` from the
-/// template's bit 29; kenon's own sprites always have it, as the game draws
-/// them.
-fn png_frames(pic: &Picture, b: &Btx, see_through: bool) -> Result<(Vec<u8>, [u16; 16]), String> {
+/// see-through or fully drawn and at most 15 colours, numbered as they
+/// appear. Colour 0 is the see-through one: the game never draws it
+/// (BILLBOARD_Draw sets that itself, whatever a texture's bit 29 says).
+fn png_frames(pic: &Picture, b: &Btx) -> Result<(Vec<u8>, [u16; 16]), String> {
     let (w, h) = pic.size();
     if w % b.cw != 0 || h % b.ch != 0 || (w / b.cw) * (h / b.ch) != b.frames {
         return Err(format!(
@@ -404,7 +397,7 @@ fn png_frames(pic: &Picture, b: &Btx, see_through: bool) -> Result<(Vec<u8>, [u1
     let per = b.cw * b.ch;
     let mut cells = vec![0u8; b.frames * per];
     let mut colours = [0u16; 16];
-    let mut used: Vec<u16> = if see_through { vec![0] } else { Vec::new() };
+    let mut used: Vec<u16> = vec![0];
     if let Picture::Indexed { palette, .. } = pic {
         for (i, c) in palette.iter().take(16).enumerate() {
             colours[i] = cut(c[0], c[1], c[2]);
@@ -432,23 +425,15 @@ fn png_frames(pic: &Picture, b: &Btx, see_through: bool) -> Result<(Vec<u8>, [u1
                         ));
                     }
                     if p[3] == 0 {
-                        if !see_through {
-                            return Err(format!(
-                                "pixel ({x}, {y}) is see-through; the template draws every colour"
-                            ));
-                        }
                         0
                     } else {
                         let c = cut(p[0], p[1], p[2]);
-                        let first = see_through as usize;
-                        match used[first..].iter().position(|&u| u == c) {
-                            Some(k) => (k + first) as u8,
-                            None if used.len() == 16 => {
-                                return Err(format!(
-                                "more than {} colours; save it with fewer, or as palette colours",
-                                if see_through { 15 } else { 16 }
-                            ))
-                            }
+                        match used[1..].iter().position(|&u| u == c) {
+                            Some(k) => (k + 1) as u8,
+                            None if used.len() == 16 => return Err(
+                                "more than 15 colours; save it with fewer, or as palette colours"
+                                    .into(),
+                            ),
                             None => {
                                 colours[used.len()] = c;
                                 used.push(c);
@@ -618,7 +603,7 @@ fn applied(bridge: &Bridge) -> Result<Arc<HashMap<u16, Made>>, Error> {
                     )
                 })?;
                 let (cells, colours) =
-                    png_frames(&pic, &b, b.see_through).map_err(|why| format!("{}: {why}", l.png))?;
+                    png_frames(&pic, &b).map_err(|why| format!("{}: {why}", l.png))?;
                 Ok(Arc::new(make_sprite(&tmpl, &b, &cells, &colours)))
             })();
             if result.is_ok() && own.is_none() {
@@ -869,7 +854,7 @@ fn fitted(b: &Btx, png: &[u8]) -> Result<(Vec<u8>, [u16; 16]), Error> {
             Picture::Rgba(img)
         }
     };
-    png_frames(&picture, b, true).map_err(bad)
+    png_frames(&picture, b).map_err(bad)
 }
 
 /// A code's row that draws a flat sprite, with its sprite file.
