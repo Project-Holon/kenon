@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use kenon_core::bridge::{encode_png, Bridge, Member};
 use kenon_core::catalog;
-use kenon_core::characters::{add_character, added_characters, FIRST_NEW_CODE};
+use kenon_core::characters::{add_character, added_characters, FIRST_NEW_CODE, LAST_NEW_CODE};
 use kenon_core::g3d::{find_tex0, Tex0};
 use kenon_core::project::Project;
 use kenon_core::rom::Rom;
@@ -48,7 +48,7 @@ fn a_character_is_added_and_reads_back() {
 
     let before = object_textures(&bridge).unwrap().len();
     let added = add_character(&bridge, &pngs, like).unwrap();
-    assert!(added.code >= FIRST_NEW_CODE);
+    assert!((FIRST_NEW_CODE..=LAST_NEW_CODE).contains(&added.code));
     assert_eq!(added.frames, originals.len());
     assert!(before <= added.code as usize + 1);
 

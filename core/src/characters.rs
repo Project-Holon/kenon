@@ -16,8 +16,12 @@
 //! other code maps to record 10. A record added at the end is therefore not
 //! reached by any code until something maps a code to it. The zone preload
 //! caches (a/0/5/8) match by code, but they are loaded after a map's people
-//! are placed, and 387 of the 427 zones use none. New codes start at
-//! 0x3000, which the game's table does not use.
+//! are placed, and 387 of the 427 zones use none. New codes are
+//! 0x3000..=0x3EFF, which the game's table does not use: eidos finds a
+//! code there by the code its row holds, in rows past the game's 799
+//! (0x3F00 and up are eidos's own, 0x4000 and up read as script
+//! variables). The field reaches 2341 rows (a u16 offset into the table),
+//! of which eidos appends 16.
 
 use std::collections::HashSet;
 
@@ -33,6 +37,11 @@ const RECORD: usize = 28;
 /// New codes start here, above the game's own (0..0xDE, 0x1000..0x1235,
 /// 0x2000..0x2009).
 pub const FIRST_NEW_CODE: u16 = 0x3000;
+/// The last code a mod's character can have.
+pub const LAST_NEW_CODE: u16 = 0x3EFF;
+/// The most rows the table can have for a mod (2341 the field reaches,
+/// less eidos's 16).
+pub const MOST_ROWS: usize = 2341 - 16;
 
 fn bad(msg: impl Into<String>) -> Error {
     Error::Format(msg.into())
@@ -76,7 +85,7 @@ pub fn added_characters(bridge: &Bridge) -> Result<Vec<NewCharacter>, Error> {
     })?;
     let mut out = Vec::new();
     for (code, r) in records(&table) {
-        if code < FIRST_NEW_CODE {
+        if !(FIRST_NEW_CODE..=LAST_NEW_CODE).contains(&code) {
             continue;
         }
         let tex = rd16(r, 0x10).unwrap_or(0);
@@ -340,7 +349,12 @@ pub fn add_character(
     let tex_like = rd16(original, 0x10).unwrap_or(0);
     let mut record = original.to_vec();
     let used: HashSet<u16> = all.iter().map(|(c, _)| *c).collect();
-    let code = (FIRST_NEW_CODE..=u16::MAX)
+    if all.len() >= MOST_ROWS {
+        return Err(bad(format!(
+            "the field reaches {MOST_ROWS} characters, and the table has them all"
+        )));
+    }
+    let code = (FIRST_NEW_CODE..=LAST_NEW_CODE)
         .find(|c| !used.contains(c))
         .ok_or_else(|| bad("no object code is free"))?;
     let like_member = bridge.member(Member {
