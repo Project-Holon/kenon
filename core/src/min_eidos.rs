@@ -197,6 +197,27 @@ pub fn uses(project: &Project) -> Vec<String> {
     if forms {
         out.push("a/0/1/6 forms".into());
     }
+    // Overworld characters the mod adds: a row of the object code table
+    // with a mod's code (eidos finds those by code).
+    let codes = std::fs::read(a.join("0/4/8/0")).is_ok_and(|t| {
+        let count = t
+            .get(..4)
+            .map_or(0, |c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]));
+        t.get(4..).is_some_and(|rows| {
+            rows.as_chunks::<28>()
+                .0
+                .iter()
+                .take(count as usize)
+                .any(|r| {
+                    let code = u16::from_le_bytes([r[0], r[1]]);
+                    (crate::characters::FIRST_NEW_CODE..=crate::characters::LAST_NEW_CODE)
+                        .contains(&code)
+                })
+        })
+    });
+    if codes {
+        out.push("a/0/4/8 codes".into());
+    }
     // The mod's own words: strings files and the interface's words per
     // language, at the mod's root.
     for l in std::iter::once("").chain(crate::project::LANGUAGES.iter().copied()) {
@@ -478,6 +499,27 @@ mod lang_tests {
         assert_eq!(project.msg_lines_in(2, 199, Some("fr"))[&17], "Fée");
         assert!(uses(&project).contains(&"a/0/0/2 lang".to_string()));
         assert!(project.members(2).is_empty(), "a line file is not a member");
+    }
+
+    #[test]
+    fn a_character_the_mod_adds_needs_the_code_lookup() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = Project::create(&dir.path().join("m"), "Test", None).unwrap();
+        let table = |code: u16| {
+            let mut t = 2u32.to_le_bytes().to_vec();
+            t.extend([0u8; 28]);
+            let mut row = [0u8; 28];
+            row[..2].copy_from_slice(&code.to_le_bytes());
+            t.extend(row);
+            t
+        };
+        // A game code changed in place: no lookup needed.
+        project.write_member(48, 0, &table(0x0D)).unwrap();
+        assert!(!uses(&project).contains(&"a/0/4/8 codes".to_string()));
+        project.write_member(48, 0, &table(0x3005)).unwrap();
+        assert!(uses(&project).contains(&"a/0/4/8 codes".to_string()));
+        let need = need(&project, &Features::parse(BUNDLED).unwrap());
+        assert_eq!(need.version, Version::parse("0.2.14"));
     }
 
     #[test]
