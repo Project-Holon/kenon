@@ -3,6 +3,7 @@
   // Pokemon the field can place, with its sprite. A new sprite goes into
   // the game's sprite file (a/0/4/9), and a new character is a row of
   // a/0/4/8 with a sprite file of its own.
+  import { untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { open } from "@tauri-apps/plugin-dialog";
   import { debounced, forget } from "morphe/cache.svelte";
@@ -49,8 +50,10 @@
   $effect(() => {
     // (an undo in the changes list bumps `version`)
     void version;
-    characterPics.version++;
-    load();
+    untrack(() => {
+      characterPics.version++;
+      load();
+    });
   });
 
   const hex = (code: number) => `0x${code.toString(16).toUpperCase().padStart(4, "0")}`;
