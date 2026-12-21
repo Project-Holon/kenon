@@ -1,26 +1,22 @@
-//! Overworld sprites from PNG files: eidos `eidos/tables/overworld.txt`
-//! (0.2.14; eidos docs/game-tables.md and sdk/ow_sprites.c).
+//! Overworld characters: each object code's a/0/4/8 row (draw type, size,
+//! shadow, footprints, walk) and, for a flat sprite, its a/0/4/9 sprite
+//! file (a BTX0 of 4-bit frames and a palette).
 //!
-//! ```text
-//! <code> = <picture.png> [like <code>]    # <name>
-//! ```
+//! kenon changes the game's own data. A new picture goes into the code's
+//! sprite file, or into a file of its own past the game's when other codes
+//! share it (the row then points there). A new character is a row
+//! appended past the game's 799, copied from another code's row, with a
+//! code from 0x3000 to 0x3EFF and a sprite file of its own: eidos (0.2.14)
+//! finds such a row by the code it holds (sdk/ow_sprites.c). Names live
+//! in the project's names file (crate::scriptnames, `look` lines).
 //!
-//! A line gives an object code a sprite from a PNG in the mod. A game code
-//! keeps its a/0/4/8 row (size, shadow, footprints, walk) and draws the new
-//! frames. A new code from 0x3000 to 0x3EFF copies the row of its `like`
-//! code and starts from that code's sprite. At the run's start eidos builds
-//! each sprite from its template's a/0/4/9 file, the PNG's frames and its 16
-//! colours, and leaves out a line that does not fit, with a message. This
-//! module reads the lines by the same rules, so the editor draws what the
-//! game draws. It writes them with the pictures as 4-bit palette PNGs in
-//! `eidos/sprites/<code>.png`: one row of frames, colour 0 see-through,
-//! the layout of eidos's EIDOS_OW_EXPORT. The text after `#` is the
-//! character's name in kenon, and eidos skips it.
-//!
-//! kenon adds characters as lines, not as rows appended to a/0/4/8
-//! (crate::characters). A mod's a/0/4/8 replaces the whole table, so two
-//! mods that both append rows keep only the last one's, while lines merge
-//! code by code. Rows a mod already has are listed and keep their codes.
+//! A mod can also give sprites with eidos's `eidos/tables/overworld.txt`
+//! (eidos docs/game-tables.md), `<code> = <picture.png> [like <code>]`.
+//! This module reads those lines by eidos's rules, so the editor draws what
+//! the game draws and shows the lines eidos leaves out. A new picture for
+//! a line's code goes into the data and the line goes. PNG sheets in and
+//! out hold the frames left to right, 16 colours with colour 0 see-through
+//! (the layout of eidos's EIDOS_OW_EXPORT).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -190,11 +186,6 @@ fn write(project: &Project, lines: &[Line]) -> Result<(), Error> {
     }
     eidos_mod::manifest::write_atomic(&path, text.as_bytes()).map_err(io)?;
     Ok(())
-}
-
-/// Where kenon keeps a code's picture.
-fn sprite_path(code: u16) -> String {
-    format!("{SPRITES}/{code:04x}.png")
 }
 
 // The sprite file (eidos sdk/ow_sprites.c `btx_parse`).
@@ -525,6 +516,46 @@ impl Table {
     fn member(&self, r: usize) -> u16 {
         rd16(self.row(r), 0x10).unwrap_or(0)
     }
+
+    /// The game's own table, as the cartridge has it.
+    fn base(bridge: &Bridge) -> Result<Table, Error> {
+        let base = bridge.base_archive(OBJECT_CODES)?;
+        let raw = base
+            .raw(0)
+            .map_err(|_| bad("the game has no character table"))?;
+        let bytes = crate::lz::decompress_if_compressed(raw).to_vec();
+        let rows = bytes.len().saturating_sub(4) / ROW;
+        Ok(Table { bytes, rows })
+    }
+
+    fn set_member(&mut self, r: usize, member: u16) {
+        let at = 4 + r * ROW + 0x10;
+        self.bytes[at..at + 2].copy_from_slice(&member.to_le_bytes());
+    }
+
+    fn push(&mut self, row: &[u8]) {
+        let end = 4 + self.rows * ROW;
+        self.bytes.splice(end..end, row.iter().copied());
+        self.rows += 1;
+    }
+
+    fn remove(&mut self, r: usize) {
+        self.bytes.drain(4 + r * ROW..4 + (r + 1) * ROW);
+        self.rows -= 1;
+    }
+
+    /// Writes the table to the mod, its first word the row count.
+    fn write(&mut self, bridge: &Bridge) -> Result<(), Error> {
+        self.bytes[0..4].copy_from_slice(&(self.rows as u32).to_le_bytes());
+        crate::catalog::write_member(
+            bridge,
+            Member {
+                arc: OBJECT_CODES,
+                index: 0,
+            },
+            &self.bytes,
+        )
+    }
 }
 
 /// What one line makes: its sprite file, or why eidos leaves it out.
@@ -687,7 +718,7 @@ pub struct Character {
     pub code: u16,
     /// The name kenon knows it by: the mod's, else the game's look name.
     pub name: Option<String>,
-    /// "game", "row" (a row the mod appended to a/0/4/8) or "new" (a line).
+    /// "game", or "new": a row the mod added, or an overworld.txt line.
     pub kind: &'static str,
     /// Drawn as a flat sprite: its picture can change.
     pub sprite: bool,
@@ -710,14 +741,22 @@ pub fn is_variable(code: u16) -> bool {
     (162..=177).contains(&code)
 }
 
-/// Every character, the game's first, then the mod's rows and new codes.
+/// Every character, the game's first, then the mod's.
 pub fn list(bridge: &Bridge) -> Result<Vec<Character>, Error> {
     let table = Table::read(bridge)?;
+    let base = Table::base(bridge)?;
     let made = applied(bridge)?;
     let lines: HashMap<u16, Line> = bridge
         .project()
         .map(|p| lines(p).into_iter().map(|l| (l.code, l)).collect())
         .unwrap_or_default();
+    let names = crate::scriptnames::look_names(bridge);
+    let name = |code: u16| names.get(&code.into()).cloned();
+    let own_file = |m: u16| {
+        bridge
+            .project()
+            .is_some_and(|p| p.member(OBJECT_TEXTURES, m as usize).is_some())
+    };
     let size = |code: u16| {
         sprite(bridge, code)
             .ok()
@@ -739,20 +778,21 @@ pub fn list(bridge: &Bridge) -> Result<Vec<Character>, Error> {
             .filter(|m| m.result.is_ok())
             .and_then(|m| table.row_of(m.from))
             .unwrap_or(r);
+        let game = r < GAME_ROWS;
+        let own = table.draws_sprite(r)
+            && (own_file(table.member(r))
+                || (game && r < base.rows && base.member(r) != table.member(r)));
         out.push(Character {
             code,
-            name: line
-                .map(|l| l.name.clone())
-                .filter(|n| !n.is_empty())
-                .or_else(|| crate::scriptnames::look_name(code).map(str::to_string)),
-            kind: if r < GAME_ROWS { "game" } else { "row" },
+            name: name(code),
+            kind: if game { "game" } else { "new" },
             sprite: table.draws_sprite(drawn_from) && !is_variable(code),
             variable: is_variable(code),
             frames,
             width,
             height,
             like: line.and_then(|l| l.like),
-            replaced: m.is_some_and(|m| m.result.is_ok()),
+            replaced: own || m.is_some_and(|m| m.result.is_ok()),
             problem: m.and_then(|m| m.result.clone().err()),
         });
     }
@@ -761,7 +801,7 @@ pub fn list(bridge: &Bridge) -> Result<Vec<Character>, Error> {
         let (frames, width, height) = size(*code);
         out.push(Character {
             code: *code,
-            name: Some(l.name.clone()).filter(|n| !n.is_empty()),
+            name: name(*code),
             kind: "new",
             sprite: true,
             variable: false,
@@ -773,11 +813,12 @@ pub fn list(bridge: &Bridge) -> Result<Vec<Character>, Error> {
             problem: m.and_then(|m| m.result.clone().err()),
         });
     }
-    out[listed.len()..].sort_by_key(|c| c.code);
+    let game = out.iter().filter(|c| c.kind == "game").count();
+    out[game..].sort_by_key(|c| c.code);
     Ok(out)
 }
 
-/// The names the mod gives its characters.
+/// The names the mod's overworld.txt gives its characters.
 pub fn names(project: &Project) -> Vec<(u16, String)> {
     lines(project)
         .into_iter()
@@ -786,18 +827,20 @@ pub fn names(project: &Project) -> Vec<(u16, String)> {
         .collect()
 }
 
-// Changes.
+// Changes: the game's own data, a/0/4/8's rows and a/0/4/9's sprite files.
 
 fn project_of(bridge: &Bridge) -> Result<&Arc<Project>, Error> {
     bridge.project().ok_or_else(|| bad("open a project first"))
 }
 
-/// A PNG made into a sheet for a template: as it is when it fits eidos's
-/// rules, else with its see-through and colours made to fit. A pixel at
-/// least half opaque is drawn, and past 15 colours (16 when the template
-/// draws colour 0) the colours are merged by median cut, as kenon does for
-/// every picture it brings into the game.
-fn fitted(b: &Btx, png: &[u8]) -> Result<Vec<u8>, Error> {
+const VARIABLE: &str = "the game picks this character's look from a script variable";
+
+/// A PNG's frames and colours for a sprite file: as they are when the PNG
+/// fits eidos's rules, else with its see-through and colours made to fit.
+/// A pixel at least half opaque is drawn, and past 15 colours (16 when the
+/// sprite draws colour 0) the colours are merged by median cut, as kenon
+/// does for every picture it brings into the game.
+fn fitted(b: &Btx, png: &[u8]) -> Result<(Vec<u8>, [u16; 16]), Error> {
     let pic = read_png(png)?;
     let picture = match pic {
         Picture::Indexed { .. } => pic,
@@ -828,104 +871,82 @@ fn fitted(b: &Btx, png: &[u8]) -> Result<Vec<u8>, Error> {
             Picture::Rgba(img)
         }
     };
-    let (cells, colours) = png_frames(&picture, b).map_err(bad)?;
-    Ok(sheet_png(b, &cells, &colours))
+    png_frames(&picture, b).map_err(bad)
 }
 
-/// The template sprite a code starts from: (its code, its file).
-fn template(bridge: &Bridge, from: u16) -> Result<Btx, Error> {
-    let table = Table::read(bridge)?;
+/// A code's row that draws a flat sprite, with its sprite file.
+fn sprite_row(bridge: &Bridge, table: &Table, code: u16) -> Result<(usize, Vec<u8>, Btx), Error> {
+    if is_variable(code) {
+        return Err(bad(VARIABLE));
+    }
     let r = table
-        .row_of(from)
-        .ok_or_else(|| bad(format!("there is no character 0x{from:04X}")))?;
+        .row_of(code)
+        .ok_or_else(|| bad(format!("there is no character 0x{code:04X}")))?;
     if !table.draws_sprite(r) {
         return Err(bad(format!(
-            "character 0x{from:04X} is drawn as a 3D model, not a flat sprite"
+            "character 0x{code:04X} is drawn as a 3D model, not a flat sprite"
         )));
     }
     let file = bridge.member(Member {
         arc: OBJECT_TEXTURES,
         index: table.member(r) as usize,
     })?;
-    btx(&file).ok_or_else(|| bad("this character's sprite file cannot be changed"))
+    let b = btx(&file).ok_or_else(|| bad("this character's sprite file cannot be changed"))?;
+    Ok((r, file, b))
 }
 
-/// Removes a picture kenon wrote when no line uses it any more.
-fn drop_picture(project: &Project, lines: &[Line], png: &str) -> Result<(), Error> {
-    if png.starts_with(&format!("{SPRITES}/")) && !lines.iter().any(|l| l.png == png) {
-        let path = project.root.join(png);
-        if path.is_file() {
-            std::fs::remove_file(path).map_err(io)?;
-        }
+/// The first a/0/4/9 member past the game's that the mod does not use.
+fn next_sprite_member(bridge: &Bridge) -> Result<u16, Error> {
+    let mut index = bridge.base_archive(OBJECT_TEXTURES)?.len();
+    while bridge
+        .project()
+        .is_some_and(|p| p.member(OBJECT_TEXTURES, index).is_some())
+    {
+        index += 1;
     }
-    Ok(())
+    u16::try_from(index).map_err(|_| bad("the sprite archive is full"))
 }
 
-fn save_picture(project: &Project, code: u16, sheet: &[u8]) -> Result<String, Error> {
-    let png = sprite_path(code);
-    let path = project.root.join(&png);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(io)?;
-    }
-    eidos_mod::manifest::write_atomic(&path, sheet).map_err(io)?;
-    Ok(png)
+fn write_sprite(bridge: &Bridge, index: u16, bytes: &[u8]) -> Result<(), Error> {
+    crate::catalog::write_member(
+        bridge,
+        Member {
+            arc: OBJECT_TEXTURES,
+            index: index as usize,
+        },
+        bytes,
+    )
 }
 
-/// Gives a character a new picture (a PNG with its frames).
-pub fn set_sprite(bridge: &Bridge, code: u16, png: &[u8]) -> Result<(), Error> {
+/// Drops a sprite file the mod added when no row uses it any more; the
+/// mod's later files move down one, so the archive has no gap.
+fn free_sprite(bridge: &Bridge, table: &mut Table, index: u16) -> Result<(), Error> {
     let project = project_of(bridge)?;
-    if is_variable(code) {
-        return Err(bad(
-            "the game picks this character's look from a script variable",
-        ));
+    let first = bridge.base_archive(OBJECT_TEXTURES)?.len();
+    if (index as usize) < first || (0..table.rows).any(|r| table.member(r) == index) {
+        return Ok(());
     }
-    let mut all = lines(project);
-    let at = all.iter().position(|l| l.code == code);
-    let like = at.and_then(|i| all[i].like);
-    if at.is_none() && Table::read(bridge)?.row_of(code).is_none() {
-        return Err(bad(format!("there is no character 0x{code:04X}")));
-    }
-    let b = template(bridge, like.unwrap_or(code))?;
-    let sheet = fitted(&b, png)?;
-    let path = save_picture(project, code, &sheet)?;
-    match at {
-        Some(i) => {
-            let old = std::mem::replace(&mut all[i].png, path);
-            drop_picture(project, &all, &old)?;
+    let mut at = index as usize;
+    while let Some(next) = project.member(OBJECT_TEXTURES, at + 1) {
+        project
+            .write_member(OBJECT_TEXTURES, at, &next)
+            .map_err(io)?;
+        for r in 0..table.rows {
+            if table.member(r) as usize == at + 1 {
+                table.set_member(r, at as u16);
+            }
         }
-        None => all.push(Line {
-            code,
-            png: path,
-            like: None,
-            name: String::new(),
-        }),
+        at += 1;
     }
-    write(project, &all)?;
+    project.revert_member(OBJECT_TEXTURES, at).map_err(io)?;
+    table.write(bridge)?;
     bridge.invalidate();
     Ok(())
 }
 
-/// Adds a character that starts from `like`'s row and sprite, with its own
-/// picture. Returns its code.
-pub fn add(bridge: &Bridge, like: u16, png: &[u8], name: &str) -> Result<u16, Error> {
-    let project = project_of(bridge)?;
-    let mut all = lines(project);
-    let table = Table::read(bridge)?;
-    // A new code's row comes from the table, so a copy of one starts
-    // from what it starts from.
-    let like = match all.iter().find(|l| l.code == like) {
-        Some(l) if table.row_of(like).is_none() => l
-            .like
-            .ok_or_else(|| bad(format!("character 0x{like:04X} has no row to copy")))?,
-        _ => like,
-    };
-    if is_variable(like) {
-        return Err(bad(
-            "the game picks this character's look from a script variable",
-        ));
-    }
-    let b = template(bridge, like)?;
-    let new_lines = all
+/// A free code for a new character.
+fn free_code(table: &Table, lines: &[Line]) -> Result<u16, Error> {
+    let new_lines = lines
         .iter()
         .filter(|l| table.row_of(l.code).is_none())
         .count();
@@ -936,72 +957,154 @@ pub fn add(bridge: &Bridge, like: u16, png: &[u8], name: &str) -> Result<u16, Er
     }
     let used: HashSet<u16> = (0..table.rows)
         .map(|r| table.code(r))
-        .chain(all.iter().map(|l| l.code))
+        .chain(lines.iter().map(|l| l.code))
         .collect();
-    let code = (FIRST_NEW_CODE..=LAST_NEW_CODE)
+    (FIRST_NEW_CODE..=LAST_NEW_CODE)
         .find(|c| !used.contains(c))
-        .ok_or_else(|| bad("no character code is free"))?;
-    let sheet = fitted(&b, png)?;
-    let path = save_picture(project, code, &sheet)?;
-    all.push(Line {
-        code,
-        png: path,
-        like: Some(like),
-        name: name.trim().to_string(),
-    });
-    write(project, &all)?;
+        .ok_or_else(|| bad("no character code is free"))
+}
+
+/// Appends a row for `code` copied from `like`'s, with a sprite file of
+/// its own from the PNG.
+fn add_row(bridge: &Bridge, code: u16, like: u16, png: &[u8]) -> Result<(), Error> {
+    let mut table = Table::read(bridge)?;
+    let (src, file, b) = sprite_row(bridge, &table, like)?;
+    let (cells, colours) = fitted(&b, png)?;
+    let index = next_sprite_member(bridge)?;
+    write_sprite(bridge, index, &make_sprite(&file, &b, &cells, &colours))?;
+    let mut row = table.row(src).to_vec();
+    row[0..2].copy_from_slice(&code.to_le_bytes());
+    table.push(&row);
+    table.set_member(table.rows - 1, index);
+    table.write(bridge)
+}
+
+/// Gives a character a new picture (a PNG of its frames): written into its
+/// sprite file, or into a file of its own when other characters share it.
+pub fn set_sprite(bridge: &Bridge, code: u16, png: &[u8]) -> Result<(), Error> {
+    let project = project_of(bridge)?;
+    let mut table = Table::read(bridge)?;
+    if table.row_of(code).is_none() {
+        // A new code from an overworld.txt line becomes a row of its own.
+        let line = lines(project).into_iter().find(|l| l.code == code);
+        let like = line
+            .and_then(|l| l.like)
+            .ok_or_else(|| bad(format!("there is no character 0x{code:04X}")))?;
+        add_row(bridge, code, like, png)?;
+        return drop_line(bridge, project, code);
+    }
+    let (r, file, b) = sprite_row(bridge, &table, code)?;
+    let (cells, colours) = fitted(&b, png)?;
+    let bytes = make_sprite(&file, &b, &cells, &colours);
+    let member = table.member(r);
+    if (0..table.rows).any(|o| o != r && table.member(o) == member) {
+        let index = next_sprite_member(bridge)?;
+        write_sprite(bridge, index, &bytes)?;
+        table.set_member(r, index);
+        table.write(bridge)?;
+    } else {
+        write_sprite(bridge, member, &bytes)?;
+    }
+    // A line for the code would draw over the file in eidos.
+    drop_line(bridge, project, code)
+}
+
+/// Adds a character that starts from `like`'s row (size, shadow, walk) and
+/// sprite, with its own picture. Returns its code.
+pub fn add(bridge: &Bridge, like: u16, png: &[u8], name: &str) -> Result<u16, Error> {
+    let project = project_of(bridge)?;
+    let all = lines(project);
+    let table = Table::read(bridge)?;
+    // A code that is only an overworld.txt line starts from its own `like`.
+    let like = match all.iter().find(|l| l.code == like) {
+        Some(l) if table.row_of(like).is_none() => l
+            .like
+            .ok_or_else(|| bad(format!("character 0x{like:04X} has no row to copy")))?,
+        _ => like,
+    };
+    let code = free_code(&table, &all)?;
+    add_row(bridge, code, like, png)?;
+    if !name.trim().is_empty() {
+        crate::scriptnames::set_look_name(bridge, code, name)?;
+    }
     bridge.invalidate();
     Ok(code)
 }
 
-/// Gives a game character (or a row the mod appended) its own picture
-/// back: drops its line.
+/// Gives a game character its own sprite back.
 pub fn restore(bridge: &Bridge, code: u16) -> Result<(), Error> {
     let project = project_of(bridge)?;
-    if Table::read(bridge)?.row_of(code).is_none() {
-        return Err(bad("a new character is removed, not restored"));
+    let mut table = Table::read(bridge)?;
+    let base = Table::base(bridge)?;
+    let r = table
+        .row_of(code)
+        .filter(|&r| r < GAME_ROWS && r < base.rows)
+        .ok_or_else(|| bad("a new character is removed, not restored"))?;
+    let (now, was) = (table.member(r), base.member(r));
+    if now != was {
+        table.set_member(r, was);
+        table.write(bridge)?;
+        free_sprite(bridge, &mut table, now)?;
+    } else if !(0..table.rows).any(|o| o != r && table.member(o) == now) {
+        crate::catalog::revert(
+            bridge,
+            Member {
+                arc: OBJECT_TEXTURES,
+                index: now as usize,
+            },
+        )?;
     }
     drop_line(bridge, project, code)
 }
 
-/// Removes a character the mod added with a line. Refused while a map
-/// still places it.
+/// Removes a character the mod added. Refused while a map still places it.
 pub fn remove(bridge: &Bridge, code: u16) -> Result<(), Error> {
     let project = project_of(bridge)?;
-    if Table::read(bridge)?.row_of(code).is_some() {
-        return Err(bad("only a new character can be removed"));
+    let mut table = Table::read(bridge)?;
+    let r = table.row_of(code);
+    if r.is_some_and(|r| r < GAME_ROWS) {
+        return Err(bad("a game character is restored, not removed"));
     }
     let places = crate::zonemap::zones_placing(bridge, code)?;
     if !places.is_empty() {
         return Err(bad(format!("still placed in: {}", places.join(", "))));
     }
+    if let Some(r) = r {
+        let member = table.member(r);
+        table.remove(r);
+        table.write(bridge)?;
+        free_sprite(bridge, &mut table, member)?;
+    }
+    crate::scriptnames::set_look_name(bridge, code, "")?;
     drop_line(bridge, project, code)
 }
 
 fn drop_line(bridge: &Bridge, project: &Project, code: u16) -> Result<(), Error> {
     let mut all = lines(project);
-    let Some(i) = all.iter().position(|l| l.code == code) else {
-        return Ok(());
-    };
-    let old = all.remove(i);
-    drop_picture(project, &all, &old.png)?;
-    write(project, &all)?;
+    if let Some(i) = all.iter().position(|l| l.code == code) {
+        let old = all.remove(i);
+        drop_picture(project, &all, &old.png)?;
+        write(project, &all)?;
+    }
     bridge.invalidate();
     Ok(())
 }
 
-/// Names a character the mod has a line for.
-pub fn rename(bridge: &Bridge, code: u16, name: &str) -> Result<(), Error> {
-    let project = project_of(bridge)?;
-    let mut all = lines(project);
-    let line = all
-        .iter_mut()
-        .find(|l| l.code == code)
-        .ok_or_else(|| bad("only a character with the mod's own picture has a name here"))?;
-    line.name = name.trim().to_string();
-    write(project, &all)?;
-    bridge.invalidate();
+/// Removes a picture in the mod's sprite folder when no line uses it any more.
+fn drop_picture(project: &Project, lines: &[Line], png: &str) -> Result<(), Error> {
+    if png.starts_with(&format!("{SPRITES}/")) && !lines.iter().any(|l| l.png == png) {
+        let path = project.root.join(png);
+        if path.is_file() {
+            std::fs::remove_file(path).map_err(io)?;
+        }
+    }
     Ok(())
+}
+
+/// Names a character for the mod (the script editor and the maps use the
+/// name too). An empty name gives the game's back.
+pub fn rename(bridge: &Bridge, code: u16, name: &str) -> Result<(), Error> {
+    crate::scriptnames::set_look_name(bridge, code, name)
 }
 
 #[cfg(test)]

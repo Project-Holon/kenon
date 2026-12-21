@@ -1,8 +1,8 @@
 <script lang="ts">
   // The overworld's characters (core overworld.rs): every person and
-  // Pokemon the field can place, with its sprite. A sprite changes and a
-  // character is added through eidos/tables/overworld.txt and a PNG sheet
-  // in eidos/sprites.
+  // Pokemon the field can place, with its sprite. A new sprite goes into
+  // the game's sprite file (a/0/4/9), and a new character is a row of
+  // a/0/4/8 with a sprite file of its own.
   import { invoke } from "@tauri-apps/api/core";
   import { open } from "@tauri-apps/plugin-dialog";
   import { debounced, forget } from "morphe/cache.svelte";
@@ -17,7 +17,7 @@
   interface Character {
     code: number;
     name: string | null;
-    kind: "game" | "row" | "new";
+    kind: "game" | "new";
     sprite: boolean;
     variable: boolean;
     frames: number;
@@ -183,19 +183,15 @@
     {#if selected}
       {@const c = selected}
       <div class="head">
-        {#if c.kind === "new" || c.replaced || c.problem}
-          <input
-            class="name"
-            aria-label="Name"
-            placeholder={nameOf(c)}
-            disabled={readOnly || busy}
-            bind:value={nameDraft}
-            onblur={() => rename(c)}
-            onkeydown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-          />
-        {:else}
-          <h2 class="title">{nameOf(c)}</h2>
-        {/if}
+        <input
+          class="name"
+          aria-label="Name"
+          placeholder={nameOf(c)}
+          disabled={readOnly || busy}
+          bind:value={nameDraft}
+          onblur={() => rename(c)}
+          onkeydown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+        />
         <span class="muted code">{hex(c.code)}</span>
       </div>
 
@@ -244,7 +240,7 @@
         {#if c.sprite}
           <p class="muted small">
             A sheet holds the {c.frames} frames left to right, {c.width}x{c.height} each, with at most 15 colours and see-through
-            pixels. Save the sprite sheet to start from the current one. Requires eidos 0.2.14 or later.
+            pixels. Save the sprite sheet to start from the current one. Added characters require eidos 0.2.14 or later.
           </p>
         {/if}
       </div>
@@ -326,10 +322,6 @@
     gap: 0.75rem;
     padding: 0.75rem 1rem;
     border-bottom: 2px solid var(--outline);
-  }
-  .title {
-    margin: 0;
-    font-size: 1.1rem;
   }
   .name {
     font-size: 1.05rem;

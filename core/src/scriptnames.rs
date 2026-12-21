@@ -534,9 +534,10 @@ pub fn look_name(code: u16) -> Option<&'static str> {
     table().looks.get(&code.into()).copied()
 }
 
-/// The name of every look that has one: the game's, and the mod's own
-/// characters (crate::overworld) over them.
-fn look_names(bridge: &Bridge) -> HashMap<u32, String> {
+/// The name of every look that has one: the game's, then over them the
+/// names in the mod's overworld.txt (crate::overworld) and the mod's own
+/// `look | code | name` lines.
+pub fn look_names(bridge: &Bridge) -> HashMap<u32, String> {
     let mut all: HashMap<u32, String> = table()
         .looks
         .iter()
@@ -547,7 +548,36 @@ fn look_names(bridge: &Bridge) -> HashMap<u32, String> {
             all.insert(code.into(), name);
         }
     }
+    all.extend(own_names(bridge, "look", None));
     all
+}
+
+/// Names a look (an overworld character) for the project. An empty name
+/// gives the game's name back.
+pub fn set_look_name(bridge: &Bridge, code: u16, name: &str) -> Result<(), Error> {
+    let name = name.trim();
+    if name.contains(['|', '\n']) {
+        return Err(Error::Refused("A name has no |".into()));
+    }
+    let project = bridge
+        .project()
+        .ok_or_else(|| Error::Refused("No project is open".into()))?;
+    let text = project.script_names().unwrap_or_default();
+    let keep = |l: &&str| {
+        line(l)
+            .is_none_or(|l| (l.0, l.1, number_of("look", l.2)) != ("look", None, Some(code.into())))
+    };
+    let mut lines: Vec<String> = text.lines().filter(keep).map(String::from).collect();
+    if !name.is_empty() {
+        lines.push(format!("look | {code} | {name}"));
+    }
+    lines.sort();
+    let text = lines.join("\n") + "\n";
+    project
+        .write_script_names((!lines.is_empty()).then_some(text.as_str()))
+        .map_err(|e| Error::Missing(e.to_string()))?;
+    bridge.invalidate();
+    Ok(())
 }
 
 /// Every look that has a name.

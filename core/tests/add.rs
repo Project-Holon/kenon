@@ -1,17 +1,14 @@
-//! Adding characters and sounds against the user's ROM. Set `KENON_ROM` to
+//! Adding sounds against the user's ROM. Set `KENON_ROM` to
 //! run them; without it they pass without doing anything.
 
 use std::sync::Arc;
 
-use kenon_core::bridge::{encode_png, Bridge, Member};
+use kenon_core::bridge::Bridge;
 use kenon_core::catalog;
-use kenon_core::characters::{add_character, added_characters, FIRST_NEW_CODE, LAST_NEW_CODE};
-use kenon_core::g3d::{find_tex0, Tex0};
 use kenon_core::project::Project;
 use kenon_core::rom::Rom;
 use kenon_core::sdat::Kind;
 use kenon_core::sound_add::{add_music, add_sound_effect};
-use kenon_core::zonemap::{object_sprites, object_textures};
 
 fn bridge() -> Option<(Bridge, tempfile::TempDir)> {
     let path = std::env::var_os("KENON_ROM")?;
@@ -19,95 +16,6 @@ fn bridge() -> Option<(Bridge, tempfile::TempDir)> {
     let project = Arc::new(Project::create(&dir.path().join("m"), "Test", None).unwrap());
     let bridge = Bridge::new(Rom::open(path.as_ref()).unwrap()).with_project(Some(project));
     Some((bridge, dir))
-}
-
-fn frames_of(bridge: &Bridge, tex: u16) -> Vec<kenon_core::image::Rgba> {
-    let bytes = bridge
-        .member(Member {
-            arc: 49,
-            index: tex as usize,
-        })
-        .unwrap();
-    let t = Tex0::parse(find_tex0(&bytes)[0]).unwrap();
-    (0..t.textures.len())
-        .map(|i| t.decode(i).unwrap())
-        .collect()
-}
-
-#[test]
-fn a_character_is_added_and_reads_back() {
-    let Some((bridge, _dir)) = bridge() else {
-        return;
-    };
-    // Character 3 has four 32x32 pictures.
-    let like = 3u16;
-    let source_tex = object_textures(&bridge).unwrap()[like as usize].unwrap();
-    let originals = frames_of(&bridge, source_tex);
-    let pngs: Vec<Vec<u8>> = originals.iter().map(encode_png).collect();
-
-    let before = object_textures(&bridge).unwrap().len();
-    let added = add_character(&bridge, &pngs, like).unwrap();
-    assert!((FIRST_NEW_CODE..=LAST_NEW_CODE).contains(&added.code));
-    assert_eq!(added.frames, originals.len());
-    assert!(before <= added.code as usize + 1);
-
-    // The listing sees it with the same number of frames.
-    let sprites = object_sprites(&bridge).unwrap();
-    let mine = sprites[added.code as usize].unwrap();
-    assert_eq!(mine.frames as usize, originals.len());
-    assert_eq!(added_characters(&bridge).unwrap(), vec![added.clone()]);
-
-    // The pictures decode back to what was given.
-    let back = frames_of(&bridge, added.tex);
-    assert_eq!(back.len(), originals.len());
-    for (a, b) in originals.iter().zip(&back) {
-        assert_eq!((a.width, a.height), (b.width, b.height));
-        for (p, q) in a
-            .pixels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .zip(b.pixels.as_chunks::<4>().0)
-        {
-            assert_eq!(p[3] >= 128, q[3] >= 128);
-            if p[3] >= 128 {
-                assert_eq!(&p[..3], &q[..3]);
-            }
-        }
-    }
-
-    // The copied character is untouched, and the record is a copy.
-    let table = bridge.member(Member { arc: 48, index: 0 }).unwrap();
-    let n = u32::from_le_bytes(table[0..4].try_into().unwrap()) as usize;
-    let rec = |i: usize| &table[4 + i * 28..4 + (i + 1) * 28];
-    let like_rec = rec(like as usize);
-    let new_rec = rec(n - 1);
-    assert_eq!(&new_rec[2..0x10], &like_rec[2..0x10]);
-    assert_eq!(&new_rec[0x12..], &like_rec[0x12..]);
-    assert_eq!(frames_of(&bridge, source_tex).len(), originals.len());
-
-    // A second one gets the next code and the next member.
-    let second = add_character(&bridge, &pngs, like).unwrap();
-    assert_eq!(second.code, added.code + 1);
-    assert_eq!(second.tex, added.tex + 1);
-}
-
-#[test]
-fn a_character_needs_its_pictures() {
-    let Some((bridge, _dir)) = bridge() else {
-        return;
-    };
-    let source_tex = object_textures(&bridge).unwrap()[3].unwrap();
-    let pngs: Vec<Vec<u8>> = frames_of(&bridge, source_tex)
-        .iter()
-        .map(encode_png)
-        .collect();
-    assert!(add_character(&bridge, &pngs[1..], 3).is_err());
-    let small = encode_png(&kenon_core::image::Rgba::new(16, 16));
-    let wrong: Vec<Vec<u8>> = pngs.iter().map(|_| small.clone()).collect();
-    assert!(add_character(&bridge, &wrong, 3).is_err());
-    assert!(add_character(&bridge, &pngs, 0xFFF0).is_err());
-    assert!(added_characters(&bridge).unwrap().is_empty());
 }
 
 /// A mono 16-bit WAV of a sine wave.

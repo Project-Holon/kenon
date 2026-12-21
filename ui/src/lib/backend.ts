@@ -184,13 +184,6 @@ export interface NewSound {
   note: string | null;
 }
 export const addSound = (name: string, path: string, music: boolean) => invoke<NewSound>("add_sound", { name, path, music });
-export interface NewCharacter {
-  code: number;
-  tex: number;
-  frames: number;
-}
-export const addCharacter = (paths: string[], like: number) => invoke<NewCharacter>("add_character", { paths, like });
-export const addedCharacters = () => invoke<NewCharacter[]>("added_characters");
 export const textBank = (arc: number, bank: number) => invoke<string[]>("text_bank", { arc, bank });
 export const saveTextBank = (arc: number, bank: number, strings: string[]) =>
   invoke<void>("save_text_bank", { arc, bank, strings });

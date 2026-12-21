@@ -638,21 +638,6 @@ async fn add_sound(
     .map_err(|e| e.to_string())
 }
 
-/// Adds a character that looks like `like`, with its pictures from PNG files.
-#[tauri::command]
-async fn add_character(
-    state: State<'_, AppState>,
-    paths: Vec<PathBuf>,
-    like: u16,
-) -> Result<kenon_core::characters::NewCharacter, String> {
-    let bridge = state.need_bridge()?;
-    let frames = paths
-        .iter()
-        .map(|p| std::fs::read(p).map_err(|e| format!("could not read {}: {e}", p.display())))
-        .collect::<Result<Vec<_>, _>>()?;
-    kenon_core::characters::add_character(&bridge, &frames, like).map_err(|e| e.to_string())
-}
-
 /// Every overworld character: the game's, the mod's rows and new codes.
 #[tauri::command]
 async fn characters(
@@ -701,7 +686,7 @@ async fn remove_character(state: State<'_, AppState>, code: u16) -> Result<(), S
     kenon_core::overworld::remove(&bridge, code).map_err(|e| e.to_string())
 }
 
-/// Names a character the mod gives a sprite.
+/// Names a character for the mod (empty: the game's name).
 #[tauri::command]
 async fn rename_character(
     state: State<'_, AppState>,
@@ -710,15 +695,6 @@ async fn rename_character(
 ) -> Result<(), String> {
     let bridge = state.need_bridge()?;
     kenon_core::overworld::rename(&bridge, code, &name).map_err(|e| e.to_string())
-}
-
-/// The characters added to the project.
-#[tauri::command]
-async fn added_characters(
-    state: State<'_, AppState>,
-) -> Result<Vec<kenon_core::characters::NewCharacter>, String> {
-    let bridge = state.need_bridge()?;
-    kenon_core::characters::added_characters(&bridge).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -3537,8 +3513,6 @@ pub fn run() {
             revert_sound,
             audio_changes,
             add_sound,
-            add_character,
-            added_characters,
             characters,
             set_character_sprite,
             add_overworld_character,
