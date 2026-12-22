@@ -914,23 +914,38 @@
     const lv = s.columns.findIndex((c) => c.name === "level");
     return lv > 0 && s.columns.some((c) => c.name === "move") ? [lv, ...idx.filter((i) => i !== lv)] : idx;
   }
-  // The party list's columns: each sized to what it holds, the remove
-  // button last.
+  // The party list's columns: each sized to what it holds (its least width
+  // in rem, and its share of the room left), Extras and the remove button
+  // last. Fixed widths, so the header lines up with every member's row.
+  function partyWidth(s: Extract<Section, { kind: "list" }>, ci: number): { rem: number; share: number } {
+    const c = s.columns[ci];
+    const kind = c.enum && names[c.enum]?.length ? pickKind(c.enum) : null;
+    if (kind === "seg") {
+      const list = names[c.enum!] ?? [];
+      const chars = list.reduce((t, n) => t + n.length, 0);
+      return { rem: Math.ceil(chars * 0.55 + list.length * 1.4), share: 0 };
+    }
+    if (kind === "search" || kind === "popup") return { rem: 9, share: 1.3 };
+    if (kind === "select") return { rem: 7, share: 1 };
+    return { rem: 4.6, share: 0 };
+  }
+  const EXTRAS_REM = 4.4;
+  const REMOVE_REM = 1.8;
   function partyColumns(s: Extract<Section, { kind: "list" }>, who: number[]): string {
-    const width = (ci: number) => {
-      const c = s.columns[ci];
-      const kind = c.enum && names[c.enum]?.length ? pickKind(c.enum) : null;
-      // A fixed width, so the header lines up with every member's row.
-      if (kind === "seg") {
-        const list = names[c.enum!] ?? [];
-        const chars = list.reduce((t, n) => t + n.length, 0);
-        return `${Math.ceil(chars * 0.55 + list.length * 1.4)}rem`;
-      }
-      if (kind === "search" || kind === "popup") return "minmax(9rem, 1.3fr)";
-      if (kind === "select") return "minmax(7rem, 1fr)";
-      return "4.6rem";
-    };
-    return [...who.map(width), "auto", "1.8rem"].join(" ");
+    const css = who.map((ci) => {
+      const { rem, share } = partyWidth(s, ci);
+      return share ? `minmax(${rem}rem, ${share}fr)` : `${rem}rem`;
+    });
+    return [...css, `${EXTRAS_REM}rem`, `${REMOVE_REM}rem`].join(" ");
+  }
+  // Whether those columns fit beside the picture (6.8rem with its gap, and
+  // 0.5rem between columns). When they do not, each member's row wraps and
+  // names its own boxes.
+  let partyRoom = $state(0);
+  function partyWraps(s: Extract<Section, { kind: "list" }>, who: number[]): boolean {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const need = who.reduce((t, ci) => t + partyWidth(s, ci).rem, 0) + EXTRAS_REM + REMOVE_REM + (who.length + 1) * 0.5 + 6.8;
+    return partyRoom > 0 && partyRoom < need * rem;
   }
   function columnSize(s: Extract<Section, { kind: "list" }>, c: Column, row: number[]): string {
     const en = columnEnum(s, c, row);
@@ -1350,12 +1365,15 @@
                 {@const moves = order.filter((ci) => /^move\d$/.test(s.columns[ci].name))}
                 {@const spi = s.columns.findIndex((c) => c.name === "species")}
                 {@const who = order.filter((ci) => !moves.includes(ci) && ci !== spi)}
-                <div class="party">
-                  <div class="pline phead" style:grid-template-columns={partyColumns(s, who)}>
-                    {#each who as ci}<span>{s.columns[ci].label}</span>{/each}
-                    <span></span>
-                    <span></span>
-                  </div>
+                {@const wraps = partyWraps(s, who)}
+                <div class="party" class:wraps bind:clientWidth={partyRoom}>
+                  {#if !wraps}
+                    <div class="pline phead" style:grid-template-columns={partyColumns(s, who)}>
+                      {#each who as ci}<span>{s.columns[ci].label}</span>{/each}
+                      <span></span>
+                      <span></span>
+                    </div>
+                  {/if}
                   {#each s.rows as row, rn}
                     {@const diff = s.columns.findIndex((c) => c.name === "difficulty")}
                     {@const sp = Number(row[spi])}
@@ -1373,12 +1391,14 @@
                         </div>
                       </div>
                       <div class="lines">
-                      <div class="pline" style:grid-template-columns={partyColumns(s, who)}>
+                      <div class="pline pwho" style:grid-template-columns={partyColumns(s, who)}>
                         {#each who as ci}
                           {@const c = s.columns[ci]}
-                          <div class="pcell">{@render pick(row, ci, columnEnum(s, c, row), c.min, c.max, readOnly, c.label)}</div>
+                          {@const w = partyWidth(s, ci)}
+                          <div class="pcell" style:flex="{w.share} 0 {w.rem}rem">{#if wraps}<span class="plabel">{c.label}</span>{/if}{@render pick(row, ci, columnEnum(s, c, row), c.min, c.max, readOnly, c.label)}</div>
                         {/each}
                         <!-- IVs, EVs, nature, shiny, friendship, ability (eidos trainer_mons). -->
+                        <div class="pend">
                         <button
                           class="quiet more"
                           class:set={memberExtras[rn] && !extrasEmpty(memberExtras[rn])}
@@ -1389,6 +1409,7 @@
                         {#if !s.fixed && !readOnly}
                           <button class="quiet x" onclick={() => removeMember(s, rn)} aria-label="Remove member {rn + 1}" title="Remove">×</button>
                         {:else}<span></span>{/if}
+                        </div>
                       </div>
                       {#if moves.length}
                         <div class="pline pmoves">
@@ -1954,6 +1975,30 @@
   }
   .pcell {
     min-width: 0;
+  }
+  .wraps .pwho {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+  /* Extras and the remove button: two columns, or one pair at the end. */
+  .pend {
+    display: contents;
+  }
+  .wraps .pend {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+  .wraps .pmoves {
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  }
+  .plabel {
+    display: block;
+    margin-bottom: 0.1rem;
+    font-size: 0.8rem;
+    color: var(--muted);
   }
   /* A member's Extras button; marked when it holds the mod's own numbers. */
   .more {
