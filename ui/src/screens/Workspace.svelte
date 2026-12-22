@@ -203,15 +203,15 @@
         <strong>Game data</strong>
         <span class="tag" title="You are looking at the game. Open a project to change it.">read only</span>
       {:else if status.project}
-        <strong>{status.project.name}</strong>
+        <strong title={status.project.name}>{status.project.name}</strong>
         <button class="tag changes" class:changed={changes > 0} onclick={() => ((showChanges = true), play("decide"))} title="See and undo what this project changes">{changeText}</button>
       {/if}
     </div>
     <div class="right">
       {#if !readOnly && status.project}
         <label class="lang" title="Language for mod text">
-          Text language
-          <select bind:value={textLang.current}>
+          <span class="caption">Text language</span>
+          <select bind:value={textLang.current} aria-label="Text language">
             {#each LANGUAGES as [code, name]}<option value={code}>{name}{code === textLang.base ? "" : " (translation)"}</option>{/each}
           </select>
         </label>
@@ -338,8 +338,9 @@
   .bar {
     grid-column: 1 / -1;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 1rem;
+    gap: 0.5rem 1rem;
     padding: 0.5rem 1rem;
     background: var(--panel);
     border-bottom: 2px solid var(--outline);
@@ -354,7 +355,12 @@
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
-    flex: 1;
+    /* (below this much room for the name, the buttons take a second line) */
+    flex: 1 1 11rem;
+  }
+  .where .tag {
+    flex: none;
+    white-space: nowrap;
   }
   .where strong {
     overflow: hidden;
@@ -363,9 +369,31 @@
   }
   .right {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    flex: none;
+    justify-content: flex-end;
+    margin-left: auto;
     gap: 0.5rem;
+  }
+  /* A window near the first size (1024 wide): one line, set tighter. */
+  @media (max-width: 1240px) {
+    .bar {
+      gap: 0.5rem 0.75rem;
+      padding: 0.5rem 0.75rem;
+    }
+    .right {
+      gap: 0.35rem;
+    }
+    .right > button {
+      padding-inline: 0.6rem;
+      font-size: 0.92rem;
+    }
+    .caption {
+      display: none;
+    }
+    .lang select {
+      width: 7.5rem;
+    }
   }
   .sidebar {
     overflow-y: auto;
