@@ -97,6 +97,8 @@ impl Features {
 
 /// The features a mod folder uses, in the list's key shape.
 pub fn uses(project: &Project) -> Vec<String> {
+    /// The game's own sprite files in a/0/4/9: later ones are the mod's.
+    const GAME_SPRITES: u16 = 764;
     let mut out = Vec::new();
     for line in &project.manifest.other {
         if let Some((k, _)) = line.split('#').next().unwrap_or("").split_once('=') {
@@ -198,7 +200,9 @@ pub fn uses(project: &Project) -> Vec<String> {
         out.push("a/0/1/6 forms".into());
     }
     // Overworld characters the mod adds: a row of the object code table
-    // with a mod's code (eidos finds those by code).
+    // with a mod's code (eidos finds those by code). And a game character
+    // given a sprite file of its own: some zones keep a copy of its row
+    // (a/0/5/8), which the same eidos release brings in line.
     let codes = std::fs::read(a.join("0/4/8/0")).is_ok_and(|t| {
         let count = t
             .get(..4)
@@ -210,8 +214,10 @@ pub fn uses(project: &Project) -> Vec<String> {
                 .take(count as usize)
                 .any(|r| {
                     let code = u16::from_le_bytes([r[0], r[1]]);
+                    let sprite = u16::from_le_bytes([r[0x10], r[0x11]]);
                     (crate::characters::FIRST_NEW_CODE..=crate::characters::LAST_NEW_CODE)
                         .contains(&code)
+                        || (r[2] == 1 && sprite >= GAME_SPRITES)
                 })
         })
     });
@@ -516,6 +522,16 @@ mod lang_tests {
         // A game code changed in place: no lookup needed.
         project.write_member(48, 0, &table(0x0D)).unwrap();
         assert!(!uses(&project).contains(&"a/0/4/8 codes".to_string()));
+        // A game character with a sprite file of its own: eidos has to bring
+        // the zones' copies of its row in line.
+        let mut own = table(0x0D);
+        own[4 + 28 + 2] = 1;
+        own[4 + 28 + 0x10..4 + 28 + 0x12].copy_from_slice(&763u16.to_le_bytes());
+        project.write_member(48, 0, &own).unwrap();
+        assert!(!uses(&project).contains(&"a/0/4/8 codes".to_string()));
+        own[4 + 28 + 0x10..4 + 28 + 0x12].copy_from_slice(&764u16.to_le_bytes());
+        project.write_member(48, 0, &own).unwrap();
+        assert!(uses(&project).contains(&"a/0/4/8 codes".to_string()));
         project.write_member(48, 0, &table(0x3005)).unwrap();
         assert!(uses(&project).contains(&"a/0/4/8 codes".to_string()));
         let need = need(&project, &Features::parse(BUNDLED).unwrap());
