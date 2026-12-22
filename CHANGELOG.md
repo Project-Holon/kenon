@@ -1,0 +1,25 @@
+# Changelog
+
+## 0.2.7
+
+Adds a script editor and pages for overworld characters, starters, and battle gimmicks.
+
+### Scripts
+- **Script Editor**: Added a `Scripts` page showing any field script side by side as blocks and text. Both views edit the same script and share one undo history. Messages are edited in place, and people, flags, variables, sounds, and maps appear by name.
+- **Scripts from the Map Editor**: Added a `Scripts` button to maps and `Edit script` to people and signs. Scripts shared across maps can be copied for a single map, including their messages.
+- **Custom Script Commands**: Mods can define custom script commands as C functions in the mod's code. Requires eidos 0.2.14.
+
+### Characters
+- **Characters Page**: Added a page listing every overworld character and its sprite frames. Sprites can be saved as a PNG sheet, replaced from a PNG, or restored. Images with more than 15 colors are reduced to 15. Replacing a sprite that several characters share requires eidos 0.2.14.
+- **New Characters**: New characters are based on an existing one, each with its own sprite and name. Requires eidos 0.2.14.
+
+### Pokémon & Battles
+- **Starters**: Added a `Starters` page to set the three starter Pokémon and their level, with a warning when rival teams still use the original starters. Mod-added starters require eidos 0.2.10.
+- **Battle Gimmicks**: Added a `Battle gimmicks` page for Mega Evolution, Z-Moves, Dynamax, and Terastallization. Trainer Pokémon can have a Tera type, Dynamax level, and Gigantamax. Items can change these when used. Requires eidos 0.2.10.
+- **New Forms**: Base-game Pokémon without forms can now be given new forms, such as Mega and Gigantamax.
+
+### Fixes
+- **Trainer Parties**: Fixed the `Extras` and remove buttons overflowing the `Party` tab in windows narrower than about 1400 pixels.
+- **Top Bar**: Fixed the project name disappearing and the change count overlapping `Text language` at the default window size.
+- **Pokédex Height and Weight**: Fixed Pokédex entries keeping the old height and weight after changes in `Stats and moves`. Entries now update in every language using each language's units.
+- **Translations of Added Pokémon**: Fixed translated names and Pokédex text shifting to the wrong Pokémon after removing an added Pokémon or renumbering a form.
