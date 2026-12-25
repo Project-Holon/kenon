@@ -26,14 +26,20 @@
   import { invoke } from "@tauri-apps/api/core";
   import NewProjectDialog from "../lib/NewProjectDialog.svelte";
   import PatchImportDialog from "../lib/PatchImportDialog.svelte";
+  import { autoUpdate, setAutoUpdate, updates } from "../lib/updater.svelte";
 
   let {
     status,
+    working = $bindable(false),
+    onCheckUpdate,
     onStatus,
     onView,
     onProject,
   }: {
     status: Status;
+    /// A dialog is open or a task runs.
+    working?: boolean;
+    onCheckUpdate: () => void;
     onStatus: (s: Status) => void;
     onView: () => void;
     onProject: (s: Status) => void;
@@ -46,6 +52,13 @@
   let recent = $state<RecentProject[]>([]);
   let spriteOk = $state(true);
   let imported = $state<PatchImport | null>(null);
+
+  let auto = $state(autoUpdate());
+  const up = $derived(updates.state);
+
+  $effect(() => {
+    working = busy || creating || imported !== null;
+  });
 
   const ready = $derived(isReady(status));
   const identity = $derived(status.check?.state === "rom" ? status.check.identity : null);
@@ -356,6 +369,29 @@
       </div>
     </section>
   {/if}
+
+  <footer>
+    <span>kenon {updates.version}</span>
+    {#if up.kind === "link"}
+      <span>Version {up.version} is available.</span>
+      <button onclick={() => run(() => invoke("open_latest_release"))}>Download</button>
+    {:else if updates.mode !== "off"}
+      <span role="status" class:bad={up.kind === "failed"} title={up.kind === "failed" ? up.detail : undefined}>
+        {#if up.kind === "checking"}Checking for updates
+        {:else if up.kind === "current"}Up to date
+        {:else if up.kind === "later"}Version {up.version} installs at the next start.
+        {:else if up.kind === "failed"}{up.message}
+        {/if}
+      </span>
+      <button disabled={up.kind === "checking"} onclick={onCheckUpdate}>Check now</button>
+    {/if}
+    {#if updates.mode !== "off"}
+      <label>
+        <input type="checkbox" bind:checked={auto} onchange={() => setAutoUpdate(auto)} />
+        {updates.mode === "self" ? "Update automatically" : "Check for updates at start"}
+      </label>
+    {/if}
+  </footer>
 </div>
 
 {#if creating}
@@ -403,6 +439,21 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+  }
+  footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: auto;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  footer label {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-left: auto;
   }
   .eyebrow {
     margin: 0;

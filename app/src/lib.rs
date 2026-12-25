@@ -3392,10 +3392,41 @@ fn member([arc, index]: [usize; 2]) -> Member {
     }
 }
 
+/// How this build gets a new version (ui/src/lib/updater.svelte.ts): "self"
+/// installs it, "link" only says there is one (deb and rpm packages belong
+/// to the system's package manager), "off" for a build that was not
+/// installed.
+#[tauri::command]
+fn update_mode() -> &'static str {
+    use tauri::utils::{config::BundleType, platform::bundle_type};
+    if cfg!(debug_assertions) {
+        return "off";
+    }
+    match bundle_type() {
+        Some(BundleType::Deb | BundleType::Rpm) => "link",
+        Some(_) => "self",
+        None => "off",
+    }
+}
+
+/// Opens the newest release's page in the browser. Only the Linux packages
+/// need it.
+#[tauri::command]
+fn open_latest_release() -> Result<(), String> {
+    const PAGE: &str = "https://github.com/Project-Holon/kenon/releases/latest";
+    std::process::Command::new("xdg-open")
+        .arg(PAGE)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("could not open {PAGE}: {e}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         // Keep where the window is and whether it is maximized, so the next
         // start opens it the same way at once.
         .on_window_event(|window, event| {
@@ -3479,6 +3510,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_status,
+            update_mode,
+            open_latest_release,
             set_rom,
             new_project,
             open_project,

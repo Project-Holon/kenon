@@ -3,7 +3,9 @@ name: Release
 # Builds the app for Windows, Linux and macOS and publishes it as a GitHub
 # release. Runs when a version tag is pushed (v0.2.0), which must match the
 # version in Cargo.toml, package.json and app/tauri.conf.json
-# (node tools/set-version.mjs 0.2.0 sets all three).
+# (node tools/set-version.mjs 0.2.0 sets all three). The release stays a draft
+# until every system is built, so an installed kenon never finds half of one
+# (docs/updates.md).
 
 on:
   push:
@@ -18,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.v.outputs.version }}
-      notes: ${{ steps.notes.outputs.notes }}
+      release: ${{ steps.draft.outputs.id }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -42,6 +44,28 @@ jobs:
             echo "$notes"
             echo "KENON_NOTES_END"
           } >> "$GITHUB_OUTPUT"
+      # Made once here, so the builds do not each make a draft.
+      - id: draft
+        name: Draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ steps.v.outputs.version }}
+          NOTES: ${{ steps.notes.outputs.notes }}
+        run: |
+          find_id() {
+            gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -1
+          }
+          id=$(find_id)
+          if [ -z "$id" ]; then
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "kenon ${TAG#v}" --notes "$NOTES"
+            for _ in 1 2 3 4 5; do
+              id=$(find_id)
+              [ -n "$id" ] && break
+              sleep 3
+            done
+          fi
+          test -n "$id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
   build:
     needs: version
@@ -86,12 +110,13 @@ jobs:
         id: tauri
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signs the updates (docs/updates.md). The key has no password.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         with:
-          tagName: v${{ needs.version.outputs.version }}
-          releaseName: kenon ${{ needs.version.outputs.version }}
-          releaseBody: ${{ needs.version.outputs.notes }}
-          releaseDraft: false
-          prerelease: false
+          releaseId: ${{ needs.version.outputs.release }}
+          # The publish job writes latest.json from all three builds.
+          includeUpdaterJson: false
           args: ${{ matrix.args }}
 
       # Copies without the version in their names, so a link like
@@ -118,3 +143,31 @@ jobs:
           done
           ls plain
           gh release upload "$TAG" plain/* --clobber
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: v${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: latest.json, what an installed kenon updates from
+        run: |
+          mkdir sigs
+          gh release download "$TAG" --dir sigs --pattern "*.sig"
+          node tools/update-json.mjs "${TAG#v}" sigs > latest.json
+          cat latest.json
+          gh release view "$TAG" --json assets --jq '.assets[].name' > assets.txt
+          node -e '
+            const names = new Set(require("fs").readFileSync("assets.txt", "utf8").split("\n"));
+            for (const p of Object.values(require("./latest.json").platforms)) {
+              const name = p.url.split("/").pop();
+              if (!names.has(name)) throw new Error("the release has no " + name);
+            }'
+          gh release upload "$TAG" latest.json --clobber
+      - name: Publish
+        run: gh release edit "$TAG" --draft=false --latest

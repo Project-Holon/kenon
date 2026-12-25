@@ -71,14 +71,18 @@ time; it ships no game data. Edits are saved as a mod folder that
 - [ ] **Milestone 8**: Releases
   - [x] Release builds for Windows, Linux and macOS (CI)
   - [ ] App icons
-  - [ ] First release
+  - [x] First release
+  - [x] Automatic updates
 
 ## Releases
 
 Pushing a tag `vX.Y.Z` builds the app for Windows, Linux and macOS and
 publishes the builds as a GitHub release. Set the version first with
 `npm run set-version -- X.Y.Z` (it updates `Cargo.toml`, `package.json`
-and `app/tauri.conf.json`), commit, then tag. The builds are not signed.
+and `app/tauri.conf.json`), commit, then tag. The builds are not signed by a
+certificate. Updates are signed with kenon's own key: [docs/updates.md](docs/updates.md).
+To build an installer without that key, run
+`npm run tauri -- build --config '{"bundle":{"createUpdaterArtifacts":false}}'`.
 
 ## Community
 

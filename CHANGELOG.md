@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.2.8
+
+Adds automatic updates and double battles with one trainer. Install this version by hand. Later versions install themselves.
+
+### Updates
+- **Automatic Updates**: kenon now checks for a new version at start, installs it, and restarts. It asks first when a project is open. Turn it off with `Update automatically` on the start screen.
+- **Linux Packages**: The deb and rpm packages show a download link when a new version is out. The AppImage updates itself.
 
 ### Trainers
 - **Double Battles with One Trainer**: Added a note to Double trainers that stand alone on a map. Requires an eidos version after 0.3.0. Older versions freeze when the trainer spots the player.

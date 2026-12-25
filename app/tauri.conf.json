@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "kenon",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "identifier": "org.project-holon.kenon",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -15,9 +15,17 @@
       "csp": "default-src 'self'; img-src 'self' data: blob: kenon: http://kenon.localhost; media-src 'self' kenon: http://kenon.localhost; connect-src 'self' ipc: http://ipc.localhost kenon: http://kenon.localhost; style-src 'self' 'unsafe-inline'"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE0MkU3OEEyNkEwRTU0REQKUldUZFZBNXFvbmd1cEFRd1ZFc1hpbXlKek5nNUw2M0RVQzRDcFdMcW50Mjk3eVZ6NlRST0d4MEIK",
+      "endpoints": ["https://github.com/Project-Holon/kenon/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

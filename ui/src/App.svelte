@@ -6,6 +6,8 @@
   import { enableSfx } from "./lib/sfx";
   import { forgetAll } from "morphe/cache.svelte";
   import { clearEnums } from "./lib/tables";
+  import UpdateDialog from "./lib/UpdateDialog.svelte";
+  import { checkForUpdate } from "./lib/updater.svelte";
 
   let status = $state<Status | null>(null);
   // "view" is the game as it is, read only; "project" edits a mod.
@@ -21,6 +23,11 @@
     enableSfx(isReady(next));
   }
 
+  // Something is open that a restart would close: a game or project, a
+  // dialog, or work the start screen is doing.
+  let startBusy = $state(false);
+  const working = () => screen !== "start" || startBusy;
+
   let failure = $state<string | null>(null);
 
   onMount(async () => {
@@ -29,6 +36,7 @@
     } catch (e) {
       failure = String(e);
     }
+    checkForUpdate(working);
   });
 </script>
 
@@ -37,6 +45,8 @@
 {:else if screen === "start"}
   <Start
     {status}
+    bind:working={startBusy}
+    onCheckUpdate={() => checkForUpdate(working, true)}
     onStatus={update}
     onView={() => (screen = "view")}
     onProject={(s) => {
@@ -52,6 +62,8 @@
     onHome={() => (screen = "start")}
   />
 {/if}
+
+<UpdateDialog />
 
 <style>
   .loading {
