@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Trainers
+- **Double Battles with One Trainer**: Added a note to Double trainers that stand alone on a map. Requires an eidos version after 0.3.0. Older versions freeze when the trainer spots the player.
+- **Trainer Lines**: The `Says` tab now offers only the lines a trainer can say, including `Too few Pokémon` for Double, Triple, and Rotation battles.
+
 ## 0.2.7
 
 Adds a script editor and pages for overworld characters, starters, and battle gimmicks.

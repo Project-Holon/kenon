@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { asset, saveTextBank, sounds, textBank, type SoundInfo } from "../lib/backend";
-  import { tableEntries, type Entry, type Value } from "../lib/tables";
+  import { tableEntries, tableRecord, type Entry, type Value } from "../lib/tables";
   import { play } from "../lib/sfx";
   import { once } from "morphe/cache.svelte";
   import { FLAG_BLOCKED, kindName, tileCss, tileLabel, tileRgb } from "../lib/terrain";
@@ -80,13 +80,21 @@
     [0, "Before battle"],
     [1, "Defeated"],
     [2, "After battle"],
-    [19, "Last Pokemon"],
+    [19, "Last Pokémon"],
     [3, "Before battle (pair, first)"],
     [5, "After battle (pair, first)"],
     [7, "Before battle (pair, second)"],
     [8, "Defeated (pair, second)"],
     [9, "After battle (pair, second)"],
+    [6, "Too few Pokémon (pair, first)"],
+    [10, "Too few Pokémon (pair, second)"],
+    [24, "Too few Pokémon"],
   ];
+  // The lines only a trainer with a partner on the map says, the ones such a
+  // trainer never says, and the one a Single trainer never says.
+  const PAIR_LINES = [3, 5, 6, 7, 8, 9, 10];
+  const LONE_LINES = [0, 2, 24];
+  const TOO_FEW = 24;
   interface ScriptInfo {
     id: number;
     messages: MessageRef[];
@@ -246,6 +254,34 @@
       .catch(() => (speech = []));
   });
 
+  // The picked trainer's battle format (1 is Double), read again after a save
+  // in the Trainer tab.
+  const DOUBLE = 1;
+  let format = $state<number | null>(null);
+  async function loadFormat(t: number | null) {
+    if (t === null) {
+      format = null;
+      return;
+    }
+    const rec = await tableRecord("trainers", t).catch(() => null);
+    if (picked?.trainer !== t) return;
+    const fields = rec?.sections.flatMap((s) => (s.kind === "fields" ? s.values : [])) ?? [];
+    format = fields.find((v) => v.key === "battleFormat")?.value ?? null;
+  }
+  $effect(() => {
+    format = null;
+    loadFormat(pickedTrainer);
+  });
+  // Another person on the map with the same trainer who also looks for the
+  // player: the partner the game searches for.
+  const hasPartner = (ev: MapEvent) =>
+    !!map?.events.some(
+      (e) => e.kind === "npc" && e.index !== ev.index && e.trainer === ev.trainer && [1, 2].includes(value(e, "eventType")),
+    );
+  const unsaid = (ev: MapEvent) =>
+    format === DOUBLE && hasPartner(ev) ? LONE_LINES : format === 0 ? [...PAIR_LINES, TOO_FEW] : PAIR_LINES;
+  const loneDouble = (ev: MapEvent) => format === DOUBLE && ev.trainer !== null && !hasPartner(ev);
+
   async function saveSpeech(l: TrainerLine) {
     const key = `${l.bankArc}/${l.bank}:${l.id}`;
     const text = lines[key];
@@ -266,11 +302,11 @@
     }
   }
 
-  async function addSpeech(trainer: number) {
+  async function addSpeech(trainer: number, kind: number) {
     if (!newText.trim()) return;
     busy = true;
     try {
-      await invoke("add_trainer_line", { trainer, kind: newKind, text: fromEdit(newText) });
+      await invoke("add_trainer_line", { trainer, kind, text: fromEdit(newText) });
       newText = "";
       speech = await invoke<TrainerLine[]>("trainer_lines", { trainer });
       play("save");
@@ -2203,6 +2239,13 @@
             <p class="muted small">This script gives no item.</p>
           {/if}
         {/snippet}
+        {#snippet loneDoubleNote(ev: MapEvent)}
+          {#if loneDouble(ev)}
+            <p class="muted small">
+              A double battle with one trainer requires an eidos version after 0.3.0. Older versions freeze when the trainer spots the player.
+            </p>
+          {/if}
+        {/snippet}
         {#snippet characterField(ev: MapEvent)}
           <div class="field">
             <span>Looks like</span>
@@ -2281,6 +2324,7 @@
                 onchange={(v) => setTrainer(ev, v < 0 ? null : v)}
               />
             </label>
+            {@render loneDoubleNote(ev)}
           {/if}
           {@render characterField(ev)}
           <label class="field">
@@ -2368,14 +2412,17 @@
                 <p class="muted">This trainer says nothing.</p>
               {/each}
               {#if !readOnly}
-                {@const free = LINE_KINDS.filter(([k]) => !speech!.some((l) => l.kind === k))}
+                {@const free = LINE_KINDS.filter(
+                  ([k]) => !unsaid(ev).includes(k) && !speech!.some((l) => l.kind === k),
+                )}
                 {#if free.length}
                   <h3>Add a line</h3>
-                  <select bind:value={newKind} aria-label="When">
+                  {@const kind = free.some(([k]) => k === newKind) ? newKind : free[0][0]}
+                  <select value={kind} onchange={(e) => (newKind = Number((e.currentTarget as HTMLSelectElement).value))} aria-label="When">
                     {#each free as [k, label]}<option value={k}>{label}</option>{/each}
                   </select>
                   <textarea rows="2" bind:value={newText} placeholder="Text"></textarea>
-                  <button disabled={busy || !newText.trim()} onclick={() => addSpeech(ev.trainer!)}>Add</button>
+                  <button disabled={busy || !newText.trim()} onclick={() => addSpeech(ev.trainer!, kind)}>Add</button>
                 {/if}
               {/if}
             {/if}
@@ -2537,6 +2584,7 @@
         {/if}
 
         {#if (ptab === "trainer" || ptab === "party") && ev.trainer !== null}
+          {#if ptab === "trainer"}{@render loneDoubleNote(ev)}{/if}
           <div class="embed">
             {#key ev.trainer}
               <TableEditor
@@ -2546,7 +2594,10 @@
                 start={ev.trainer}
                 {readOnly}
                 version={0}
-                {onSaved}
+                onSaved={() => {
+                  onSaved();
+                  loadFormat(ev.trainer);
+                }}
               />
             {/key}
           </div>
