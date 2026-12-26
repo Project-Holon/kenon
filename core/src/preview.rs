@@ -131,12 +131,14 @@ fn local_build(user: &Path) -> Option<PathBuf> {
     find_exe(&local)
 }
 
-/// The game's own profile for a game code (White for IRA*, else Black).
+/// The game's own profile for a game code (IRB* Black, IRA* White, Black
+/// too when the code is not known); none for another game's.
 pub fn profile_dir(game_code: &str) -> Option<PathBuf> {
-    let name = if game_code.starts_with("IRA") {
-        "White"
-    } else {
-        "Black"
+    let name = match game_code.get(..3) {
+        Some("IRA") => "White",
+        Some("IRB") => "Black",
+        _ if game_code.is_empty() => "Black",
+        _ => return None,
     };
     Some(eidos_user_folder()?.join("profiles").join(name))
 }
@@ -199,6 +201,8 @@ mod tests {
         assert_eq!(compare("1.0.0", "1.0.0-rc1"), Ordering::Greater);
         assert_eq!(profile_dir("IRAO").unwrap().file_name().unwrap(), "White");
         assert_eq!(profile_dir("IRBJ").unwrap().file_name().unwrap(), "Black");
+        assert_eq!(profile_dir("IREO"), None);
+        assert_eq!(profile_dir("").unwrap().file_name().unwrap(), "Black");
     }
 
     fn touch(p: &Path) -> PathBuf {
