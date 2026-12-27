@@ -26,6 +26,10 @@
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": true,
+    "linux": {
+      "appimage": { "bundleMediaFramework": true },
+      "deb": { "depends": ["gstreamer1.0-plugins-good"] }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

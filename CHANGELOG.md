@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.9
+
+Fixes the Linux AppImage freezing when kenon plays a sound.
+
+### Linux
+- **Freeze at the First Sound**: Fixed the AppImage freezing after adding a ROM or clicking `New project` with sound on. The AppImage now includes the audio plugins it needs, and the deb package installs them. If the update does not install itself, download the AppImage by hand.
+
+### ROM Hacks
+- **Patches for Other Games**: Importing an xdelta patch now displays an error message when the open ROM is not Black or White.
+
 ## 0.2.8
 
 Adds automatic updates and double battles with one trainer. Install this version by hand. Later versions install themselves.

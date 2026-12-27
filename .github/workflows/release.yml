@@ -90,7 +90,7 @@ jobs:
         timeout-minutes: 15
         uses: awalsh128/cache-apt-pkgs-action@v1.4.3
         with:
-          packages: libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          packages: libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf gstreamer1.0-plugins-base gstreamer1.0-plugins-good
           version: "1"
 
       - uses: actions/setup-node@v5
@@ -118,6 +118,19 @@ jobs:
           # The publish job writes latest.json from all three builds.
           includeUpdaterJson: false
           args: ${{ matrix.args }}
+
+      # Without these plugins the window freezes at the first sound.
+      - name: The AppImage can play sound
+        if: runner.os == 'Linux'
+        env:
+          PATHS: ${{ steps.tauri.outputs.artifactPaths }}
+        run: |
+          image=$(echo "$PATHS" | jq -r '.[] | select(endswith(".AppImage"))')
+          cd "$(mktemp -d)"
+          "$image" --appimage-extract > /dev/null
+          for p in coreelements playback typefindfunctions wavparse audioconvert audioresample autodetect pulseaudio; do
+            test -f "squashfs-root/usr/lib/gstreamer-1.0/libgst$p.so" || { echo "missing: $p"; exit 1; }
+          done
 
       # Copies without the version in their names, so a link like
       # releases/latest/download/kenon-windows-setup.exe always works.
