@@ -266,6 +266,7 @@ fn new_project(
 #[tauri::command]
 fn open_project(state: State<AppState>, root: PathBuf) -> Result<Status, String> {
     let project = Project::open(&root).map_err(|e| e.to_string())?;
+    kenon_core::blank_sprite::repair(&project).map_err(|e| e.to_string())?;
     remember(&state, &root)?;
     set_project(&state, Some(project));
     Ok(status(&state))

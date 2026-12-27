@@ -28,6 +28,7 @@ use crate::bridge::{Bridge, Error, Member};
 use crate::lz;
 use crate::ncgr::Ncgr;
 use crate::nitro;
+use crate::project::Project;
 
 /// The sizes the New Pokemon dialog offers before Custom.
 pub const SIZES: [(u16, u16); 3] = [(64, 64), (96, 96), (128, 128)];
@@ -168,16 +169,67 @@ fn cells(w: u16, h: u16) -> Vec<u8> {
     // The cell's bounding circle radius over 4, as the game's cells hold
     // it (slot 0's 96x96 cell: 0x11).
     let radius = ((w as f64 / 2.0).hypot(h as f64 / 2.0)).ceil() as u16;
+    let mut head = Vec::new();
+    head.extend_from_slice(&(pieces.len() as u16).to_le_bytes());
+    head.extend_from_slice(&((radius >> 2) & 0x3F).to_le_bytes());
+    head.extend_from_slice(&0u32.to_le_bytes()); // its OBJs start
+    cell_bank(1, &head, &objs)
+}
+
+/// Writes a project's cell banks from kenon 0.2.6 to 0.2.8 again: they had a
+/// block head of 16 bytes, with the cells where the game reads offsets.
+/// Returns how many there were.
+pub fn repair(project: &Project) -> std::io::Result<usize> {
+    let mut done = 0;
+    for index in project.members(SPRITE_ARC) {
+        if !matches!(index % 20, 4 | 13) {
+            continue;
+        }
+        let Some(raw) = project.member(SPRITE_ARC, index) else {
+            continue;
+        };
+        let (kind, file) = match (lz::sniff(&raw), lz::decompress(&raw)) {
+            (Some((kind, _)), Ok(file)) => (Some(kind), file),
+            _ => (None, raw),
+        };
+        let Some(file) = long_head(&file) else {
+            continue;
+        };
+        let bytes = kind.map_or_else(|| file.clone(), |k| lz::compress(k, &file));
+        project.write_member(SPRITE_ARC, index, &bytes)?;
+        done += 1;
+    }
+    Ok(done)
+}
+
+/// A one-block cell bank with a 16 byte head, with the 24 byte one.
+fn long_head(file: &[u8]) -> Option<Vec<u8>> {
+    let block = nitro::blocks(file, crate::ncer::MAGIC).ok()?;
+    let [block] = &block[..] else { return None };
+    let body = block.body;
+    if &block.magic != b"KBEC" || body.get(4..8)? != 16u32.to_le_bytes() {
+        return None;
+    }
+    let mut new = body[..16].to_vec();
+    new[4..8].copy_from_slice(&24u32.to_le_bytes());
+    new.extend_from_slice(&[0; 8]);
+    new.extend_from_slice(&body[16..]);
+    Some(nitro::build(crate::ncer::MAGIC, &[(b"KBEC", &new)]))
+}
+
+/// A cell bank file from its cells' heads and OBJs. The block's head is 24
+/// bytes, as in every one of the game's: the game reads all of it, and takes
+/// an offset that is not 0 for a pointer.
+pub(crate) fn cell_bank(cells: u16, heads: &[u8], objs: &[u8]) -> Vec<u8> {
     let mut body = Vec::new();
-    body.extend_from_slice(&1u16.to_le_bytes()); // cells
+    body.extend_from_slice(&cells.to_le_bytes());
     body.extend_from_slice(&0u16.to_le_bytes()); // no bounding boxes
-    body.extend_from_slice(&16u32.to_le_bytes()); // cells start
+    body.extend_from_slice(&24u32.to_le_bytes()); // cells start
     body.extend_from_slice(&4u32.to_le_bytes()); // 2D mapping
-    body.extend_from_slice(&0u32.to_le_bytes()); // no VRAM transfer data
-    body.extend_from_slice(&(pieces.len() as u16).to_le_bytes());
-    body.extend_from_slice(&((radius >> 2) & 0x3F).to_le_bytes());
-    body.extend_from_slice(&0u32.to_le_bytes()); // its OBJs start
-    body.extend_from_slice(&objs);
+    body.extend_from_slice(&[0; 12]); // no VRAM transfer, names or extra data
+    body.extend_from_slice(heads);
+    body.extend_from_slice(objs);
+    body.resize(body.len().next_multiple_of(4), 0);
     nitro::build(crate::ncer::MAGIC, &[(b"KBEC", &body)])
 }
 
@@ -255,6 +307,10 @@ mod tests {
 
     #[test]
     fn cell_bank_reads_back() {
+        // The block's head as in the game's own files: cells at 24, then no
+        // VRAM transfer, names or extra data.
+        assert_eq!(&cells(96, 72)[0x1C..0x20], &24u32.to_le_bytes());
+        assert_eq!(&cells(96, 72)[0x24..0x30], &[0; 12]);
         let bank = crate::ncer::Ncer::parse(&cells(96, 72)).unwrap();
         assert_eq!(bank.cells.len(), 1);
         let objs = &bank.cells[0].objs;
@@ -275,6 +331,28 @@ mod tests {
             let (x, y) = ((o.x as i32 + 48) as u16, (o.y as i32 + 36) as u16);
             assert_eq!(o.tile, (y / 8) * 32 + x / 8);
         }
+    }
+
+    #[test]
+    fn old_cell_banks_are_written_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = Project::create(dir.path(), "test", None).unwrap();
+        // As 0.2.8 wrote it: no string and extra data words, cells at 16.
+        let good = cells(96, 72);
+        let mut body = good[0x18..].to_vec();
+        body[4..8].copy_from_slice(&16u32.to_le_bytes());
+        body.drain(16..24);
+        let old = nitro::build(crate::ncer::MAGIC, &[(b"KBEC", &body)]);
+        project.write_member(SPRITE_ARC, 14304, &old).unwrap();
+        let kind = lz::sniff(&lz::compress(lz::Kind::Lz11, &old)).unwrap().0;
+        let packed = lz::compress(kind, &old);
+        project.write_member(SPRITE_ARC, 14313, &packed).unwrap();
+        project.write_member(SPRITE_ARC, 14304 + 20, &good).unwrap();
+        assert_eq!(repair(&project).unwrap(), 2);
+        assert_eq!(project.member(SPRITE_ARC, 14304).unwrap(), good);
+        let file = project.member(SPRITE_ARC, 14313).unwrap();
+        assert_eq!(lz::decompress(&file).unwrap(), good);
+        assert_eq!(repair(&project).unwrap(), 0);
     }
 
     #[test]

@@ -667,16 +667,7 @@ fn cells(b: &Book, spots: &[Spot]) -> Vec<u8> {
             }
         }
     }
-    let mut body = Vec::new();
-    body.extend_from_slice(&(spots.len() as u16).to_le_bytes());
-    body.extend_from_slice(&0u16.to_le_bytes()); // no bounding boxes
-    body.extend_from_slice(&16u32.to_le_bytes()); // cells start
-    body.extend_from_slice(&4u32.to_le_bytes()); // 2D mapping
-    body.extend_from_slice(&0u32.to_le_bytes()); // no VRAM transfer data
-    body.extend_from_slice(&heads);
-    body.extend_from_slice(&objs);
-    body.resize(body.len().next_multiple_of(4), 0);
-    nitro::build(crate::ncer::MAGIC, &[(b"KBEC", &body)])
+    crate::blank_sprite::cell_bank(spots.len() as u16, &heads, &objs)
 }
 
 /// The cell header: the size and place of what the sprite draws, and one
