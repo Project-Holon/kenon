@@ -564,7 +564,7 @@ pub fn best_cell_bank(bridge: &Bridge, chr: Member) -> Result<Option<usize>, Err
     Ok(best.map(|(_, _, i)| i))
 }
 
-fn project_of(bridge: &Bridge) -> Result<&Arc<crate::project::Project>, Error> {
+pub(crate) fn project_of(bridge: &Bridge) -> Result<&Arc<crate::project::Project>, Error> {
     bridge
         .project()
         .ok_or_else(|| Error::BadPath("no project is open: changes need a mod to go in".into()))

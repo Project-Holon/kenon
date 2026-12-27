@@ -35,11 +35,11 @@ pub const SIZES: [(u16, u16); 3] = [(64, 64), (96, 96), (128, 128)];
 pub const MAX_WIDTH: u16 = 256;
 pub const MAX_HEIGHT: u16 = 128;
 /// Where the picture's bottom sits below the origin (see the module note).
-const FEET: i16 = 4;
+pub(crate) const FEET: i16 = 4;
 
-const SPRITE_ARC: u16 = 4;
+pub(crate) const SPRITE_ARC: u16 = 4;
 /// The game's slot whose still sprite the blank one starts from.
-const TEMPLATE: usize = 0;
+pub(crate) const TEMPLATE: usize = 0;
 
 /// The size rules: at least 1 pixel, at most the sheet.
 pub fn check(width: u16, height: u16) -> Result<(), String> {
@@ -107,10 +107,16 @@ const SHAPES: [(u16, u16, u16, u16); 12] = [
     (32, 64, 2, 3),
 ];
 
+/// The shape and size codes of an OBJ [`cover`] gives.
+pub(crate) fn shape(w: u16, h: u16) -> (u16, u16) {
+    let s = SHAPES.iter().find(|s| s.0 == w && s.1 == h).unwrap();
+    (s.2, s.3)
+}
+
 /// OBJs (x, y, width, height) covering a `w` x `h` area, each one of the
 /// shapes the hardware has: powers of two from 64 down along each side,
 /// a piece that has no shape split in half along its longer side.
-fn cover(w: u16, h: u16) -> Vec<(u16, u16, u16, u16)> {
+pub(crate) fn cover(w: u16, h: u16) -> Vec<(u16, u16, u16, u16)> {
     let runs = |n: u16| {
         let mut out = Vec::new();
         let (mut at, mut left) = (0, n);
@@ -151,7 +157,7 @@ fn cells(w: u16, h: u16) -> Vec<u8> {
     let mut objs = Vec::new();
     let pieces = cover(w.div_ceil(8) * 8, h.div_ceil(8) * 8);
     for &(x, y, pw, ph) in &pieces {
-        let &(_, _, shape, size) = SHAPES.iter().find(|s| s.0 == pw && s.1 == ph).unwrap();
+        let (shape, size) = shape(pw, ph);
         let attr0 = ((top + y as i32) as u16 & 0xFF) | shape << 14;
         let attr1 = ((left + x as i32) as u16 & 0x1FF) | size << 14;
         let attr2 = ((y / 8) * 32 + x / 8) & 0x3FF;
@@ -197,14 +203,18 @@ fn header(w: u16, h: u16) -> Vec<u8> {
 /// The template's multi-cell file with its one node raised so the
 /// picture's bottom sits `FEET` below the origin.
 fn moved_node(file: &[u8], h: u16) -> Result<Vec<u8>, Error> {
+    // The picture runs from h / 2 above the node to the rest below it.
+    with_node_y(file, FEET - (h - h / 2) as i16)
+}
+
+/// A one-node multi-cell file with its node at height `y`.
+pub(crate) fn with_node_y(file: &[u8], y: i16) -> Result<Vec<u8>, Error> {
     let fmt = |e: nitro::Error| Error::Format(e.to_string());
     let body = nitro::block_offset(file, crate::rig::MAGIC, b"KBCM").map_err(fmt)?;
     let groups = body + nitro::read_u32(file, body + 4).map_err(fmt)? as usize;
     let nodes = body + nitro::read_u32(file, body + 8).map_err(fmt)? as usize;
     let node = nodes + nitro::read_u32(file, groups + 4).map_err(fmt)? as usize;
     let mut out = file.to_vec();
-    // The picture runs from h / 2 above the node to the rest below it.
-    let y = FEET - (h - h / 2) as i16;
     out.get_mut(node + 4..node + 6)
         .ok_or_else(|| Error::Format("multi-cell node past the file".into()))?
         .copy_from_slice(&y.to_le_bytes());

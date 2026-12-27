@@ -199,6 +199,18 @@ pub fn uses(project: &Project) -> Vec<String> {
     if forms {
         out.push("a/0/1/6 forms".into());
     }
+    // Battle sprites with a sheet of more than one page (crate::flipbook).
+    let paged = std::fs::read_dir(a.join("0/0/4")).is_ok_and(|it| {
+        it.flatten().any(|e| {
+            let index = e.file_name().to_string_lossy().parse::<usize>();
+            index.is_ok_and(|i| {
+                std::fs::read(e.path()).is_ok_and(|b| crate::flipbook::is_paged(i, &b))
+            })
+        })
+    });
+    if paged {
+        out.push("a/0/0/4 pages".into());
+    }
     // Overworld characters the mod adds: a row of the object code table
     // with a mod's code (eidos finds those by code). And a game character
     // given a sprite file of its own: some zones keep a copy of its row

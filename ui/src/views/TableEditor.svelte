@@ -1187,6 +1187,8 @@
         <SpeciesPictures
           slot={current}
           {version}
+          {readOnly}
+          name={nameOf(current)}
           blank={!readOnly && (speciesNew.includes(current) || Object.values(speciesForms).some((v) => v.includes(current!)))}
           onChanged={() => (onSaved(), reloadIcons())}
         />

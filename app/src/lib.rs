@@ -2258,6 +2258,105 @@ fn species_blank_sprites(
     Ok(())
 }
 
+/// A frame of a battle animation as the window has it: PNGs as base64.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct AnimFrame {
+    picture: String,
+    shiny: Option<String>,
+    ticks: u16,
+    own: bool,
+    #[serde(default)]
+    width: usize,
+    #[serde(default)]
+    height: usize,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct AnimSide {
+    frames: Vec<AnimFrame>,
+    lift: i16,
+}
+
+fn anim_frames(frames: &[kenon_core::flipbook::Frame]) -> Vec<AnimFrame> {
+    use base64::prelude::*;
+    let png = |p| BASE64_STANDARD.encode(kenon_core::bridge::encode_png(p));
+    frames
+        .iter()
+        .map(|f| AnimFrame {
+            picture: png(&f.picture),
+            shiny: f.shiny.as_ref().map(png),
+            ticks: f.ticks,
+            own: f.own,
+            width: f.picture.width,
+            height: f.picture.height,
+        })
+        .collect()
+}
+
+fn anim_side(side: AnimSide) -> Result<kenon_core::flipbook::Side, String> {
+    use base64::prelude::*;
+    let picture = |s: &String| {
+        let bytes = BASE64_STANDARD.decode(s).map_err(|e| e.to_string())?;
+        kenon_core::import::decode_png(&bytes).map_err(|e| e.to_string())
+    };
+    Ok(kenon_core::flipbook::Side {
+        frames: side
+            .frames
+            .iter()
+            .map(|f| {
+                Ok(kenon_core::flipbook::Frame {
+                    picture: picture(&f.picture)?,
+                    shiny: f.shiny.as_ref().map(picture).transpose()?,
+                    ticks: f.ticks,
+                    own: f.own,
+                })
+            })
+            .collect::<Result<_, String>>()?,
+        lift: side.lift,
+    })
+}
+
+/// The frames of GIF and PNG files, in the order given.
+#[tauri::command]
+async fn animation_files(paths: Vec<PathBuf>) -> Result<Vec<AnimFrame>, String> {
+    let frames = kenon_core::flipbook::read_files(&paths).map_err(|e| e.to_string())?;
+    Ok(anim_frames(&frames))
+}
+
+/// One side of a slot's battle sprites as whole frames.
+#[tauri::command]
+async fn animation_read(
+    state: State<'_, AppState>,
+    slot: usize,
+    back: bool,
+) -> Result<AnimSide, String> {
+    let bridge = state.need_bridge()?;
+    let side = kenon_core::flipbook::read(&bridge, slot, back).map_err(|e| e.to_string())?;
+    Ok(AnimSide {
+        frames: anim_frames(&side.frames),
+        lift: side.lift,
+    })
+}
+
+/// Writes a slot's battle sprites from whole frames; a side left out stays.
+#[tauri::command]
+async fn animation_apply(
+    state: State<'_, AppState>,
+    slot: usize,
+    front: Option<AnimSide>,
+    back: Option<AnimSide>,
+) -> Result<kenon_core::flipbook::Applied, String> {
+    let bridge = state.need_bridge()?;
+    let (front, back) = (
+        front.map(anim_side).transpose()?,
+        back.map(anim_side).transpose()?,
+    );
+    let done = kenon_core::flipbook::apply(&bridge, slot, front.as_ref(), back.as_ref())
+        .map_err(|e| e.to_string())?;
+    reload_project(&state)?;
+    Ok(done)
+}
+
 /// Removes a form of a Pokemon the mod adds.
 #[tauri::command]
 fn species_remove_form(
@@ -3629,6 +3728,9 @@ pub fn run() {
             set_dex_search,
             species_add_form,
             species_blank_sprites,
+            animation_files,
+            animation_read,
+            animation_apply,
             species_remove_form,
             species_add_game_form,
             species_game_form_counts,

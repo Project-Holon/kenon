@@ -25,6 +25,7 @@ pub mod dex_search;
 pub mod effscript;
 pub mod fielditems;
 pub mod fieldscript;
+pub mod flipbook;
 pub mod g3d;
 pub mod gimmicks;
 pub mod grid;

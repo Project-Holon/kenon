@@ -9,17 +9,22 @@
   import { picturePath } from "./graphicsMenu";
   import { play } from "./sfx";
   import SpriteSize from "./SpriteSize.svelte";
+  import { editAnimation } from "./battleAnimation";
 
   let {
     slot,
     version,
     blank = false,
+    readOnly = false,
+    name = "",
     onChanged,
   }: {
     slot: number;
     version: number;
     /// Offer blank battle sprites (a Pokemon or form the mod adds).
     blank?: boolean;
+    readOnly?: boolean;
+    name?: string;
     onChanged?: () => void;
   } = $props();
 
@@ -110,6 +115,11 @@
           <span>{p.label}</span>
         </button>
       {/each}
+    </div>
+  {/if}
+  {#if !readOnly && slot > 0}
+    <div class="blank">
+      <button onclick={() => (play("decide"), editAnimation(slot, name, () => onChanged?.()))}>Battle animation...</button>
     </div>
   {/if}
   {#if blank}

@@ -1,4 +1,5 @@
 // The right-click menu of a picture, for the graphics list and the editor.
+import { editAnimation } from "./battleAnimation";
 import { archiveLabel } from "./archiveLabels";
 import { animBank, asset, cellBank, revert, sheetData, type Layout, type Ref } from "./backend";
 import { copyText, fileName, guarded, openInFiles, saveAssets, saveMember, savePng, saveText } from "./exporter";
@@ -155,6 +156,14 @@ export function pictureMenu(
             run: guarded(async () =>
               importPng(opts.importAs?.target ?? (await importTarget(p)), opts.onChanged),
             ),
+          },
+        ]),
+    ...(opts.readOnly || p.arc !== 4 || !p.rig
+      ? []
+      : [
+          {
+            label: "Battle animation...",
+            run: () => editAnimation(Math.floor(p.chr / 20), p.label, opts.onChanged),
           },
         ]),
     "-",

@@ -2,7 +2,11 @@
 
 ## 0.2.9
 
-Fixes the Linux AppImage freezing when kenon plays a sound.
+Adds GIF import for battle sprites, and fixes the Linux AppImage freezing when kenon plays a sound.
+
+### Battle Sprites
+- **GIF Import**: Added `Battle animation...` to a Pokémon's `Pictures` tab. It imports a GIF for the front or back sprite, with an optional shiny GIF. Front and back share 15 colors. Animations too large for one sprite sheet require eidos 0.3.1.
+- **Animations from Scratch**: The same window adds PNG or blank frames, duplicates, reorders and deletes them, and sets the time of each one.
 
 ### Linux
 - **Freeze at the First Sound**: Fixed the AppImage freezing after adding a ROM or clicking `New project` with sound on. The AppImage now includes the audio plugins it needs, and the deb package installs them. If the update does not install itself, download the AppImage by hand.

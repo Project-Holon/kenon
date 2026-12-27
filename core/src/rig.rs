@@ -274,7 +274,8 @@ pub struct Animation {
 }
 
 /// Plays the first moving group of a rig over one loop of its longest node sequence
-/// (capped at 10 seconds), keeping only the moments something changes, all
+/// (capped at 10 seconds; a sprite of whole frames, crate::flipbook, plays in
+/// full), keeping only the moments something changes, all
 /// on one canvas so the frames line up.
 pub fn animate(
     sheet: &Ncgr,
@@ -302,7 +303,7 @@ pub fn animate(
         .map(total)
         .max()
         .unwrap_or(1)
-        .clamp(1, 600);
+        .clamp(1, if nodes.len() == 1 { u32::MAX } else { 600 });
     // The times a node's frame changes within one period.
     let mut times = vec![0u32];
     for n in nodes {
@@ -324,7 +325,9 @@ pub fn animate(
     }
     times.sort_unstable();
     times.dedup();
-    times.truncate(240);
+    if nodes.len() > 1 {
+        times.truncate(240);
+    }
 
     let poses: Vec<Vec<Piece>> = times
         .iter()
