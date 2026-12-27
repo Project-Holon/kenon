@@ -68,6 +68,7 @@ pub mod starters;
 pub mod tables;
 pub mod text_from;
 pub mod trainer_mons;
+pub mod trainer_picture;
 pub mod trainer_text;
 pub mod translations;
 pub mod type_items;

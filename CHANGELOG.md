@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+### Battle Sprites
+- **Summary Pictures from GIFs**: Fixed the summary and Pokédex picture of an imported animation having scrambled tiles. Projects made with 0.2.9 are repaired when opened. Export the mod again to include the fix.
+
+### Trainers
+- **Front Sprites in Battle**: Fixed edits to a trainer's front sprite not appearing in battle. Projects made with earlier versions are updated when opened. Export the mod again to include the fix.
+
 ## 0.2.9
 
 Adds GIF import for battle sprites and battle effects that depend on terrain or weather, and fixes the Linux AppImage freezing when kenon plays a sound.

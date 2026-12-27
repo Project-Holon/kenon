@@ -4,8 +4,10 @@
 use std::sync::Arc;
 
 use kenon_core::bridge::{Bridge, Member};
-use kenon_core::flipbook::{apply, decode_gif, is_paged, read, Frame, Side};
+use kenon_core::catalog::{sheet_data, write_member, Layout};
+use kenon_core::flipbook::{apply, decode_gif, is_paged, read, repair_stills, Frame, Side};
 use kenon_core::image::Rgba;
+use kenon_core::ncgr::Ncgr;
 use kenon_core::nclr::{bgr555_to_rgba, rgb_to_bgr555};
 use kenon_core::project::Project;
 use kenon_core::rom::Rom;
@@ -247,4 +249,64 @@ fn the_loop_has_no_pause_and_fliers_stay_fliers() {
     assert_eq!(ends(17), [0xFF, 1, 0, 0]);
     apply(&bridge, 17, Some(&one), None).unwrap();
     assert_eq!(ends(17), [0, 1, 0, 0]);
+}
+
+/// The still picture as the game's one cell lays it out.
+fn still(bridge: &Bridge, slot: usize) -> Vec<usize> {
+    let m = |index| Member { arc: 4, index };
+    let layout = Layout::Cells { cer: [4, 4] };
+    let d = sheet_data(bridge, m(20 * slot), m(20 * slot + 18), &layout).unwrap();
+    assert_eq!((d.width, d.height), (96, 96));
+    d.map
+        .iter()
+        .map(|&at| match at {
+            0.. => d.tiles[at as usize / 64][at as usize % 64] as usize,
+            _ => 0,
+        })
+        .collect()
+}
+
+#[test]
+fn the_still_picture_is_the_first_frame() {
+    let Some((bridge, _dir)) = bridge() else {
+        return;
+    };
+    // 90 x 90, so it covers all four pieces of the game's cell.
+    let side = walk(4, 90, 90, [250, 80, 40, 255], None);
+    apply(&bridge, 26, Some(&side), None).unwrap();
+    let drawn: Vec<bool> = still(&bridge, 26).iter().map(|&v| v != 0).collect();
+    let want: Vec<bool> = (0..96 * 96)
+        .map(|i| {
+            let (x, y) = (i % 96 - 3, i / 96 - 6);
+            (0..90).contains(&x)
+                && (0..90).contains(&y)
+                && side.frames[0].picture.pixels[(y * 90 + x) as usize * 4 + 3] != 0
+        })
+        .collect();
+    assert!(drawn == want);
+
+    // kenon 0.2.9 wrote the tiles row by row: opening repairs them once.
+    let project = bridge.project().unwrap().clone();
+    assert_eq!(repair_stills(&project).unwrap(), 0);
+    let m = Member { arc: 4, index: 520 };
+    let good = bridge.member(m).unwrap();
+    let sheet = Ncgr::parse(&good).unwrap();
+    let mut rows = sheet.clone();
+    let columns = [(0, 8), (64, 4), (96, 8), (128, 4)];
+    for y in 0..12 {
+        for x in 0..12 {
+            let (first, wide) = columns[(x / 8) + 2 * (y / 8)];
+            let tile = sheet.tile(first + y % 8 * wide + x % 8, false, false);
+            for (p, &v) in tile.iter().enumerate() {
+                rows.set_pixel(y * 12 + x, p % 8, p / 8, v);
+            }
+        }
+    }
+    let old = Ncgr::with_data(&good, &rows.data).unwrap();
+    assert!(old != good);
+    write_member(&bridge, m, &old).unwrap();
+    assert_eq!(repair_stills(&project).unwrap(), 1);
+    bridge.invalidate();
+    assert!(bridge.member(m).unwrap() == good);
+    assert_eq!(repair_stills(&project).unwrap(), 0);
 }

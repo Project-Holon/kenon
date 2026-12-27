@@ -26,7 +26,8 @@ use crate::import::{decode_png, quantize};
 use crate::nanr::Nanr;
 use crate::ncgr::Ncgr;
 use crate::nclr::{bgr555_to_rgba, rgb_to_bgr555, Palette};
-use crate::nitro;
+use crate::project::Project;
+use crate::{lz, nitro};
 
 /// How long a frame shows when its file does not say, in 60ths of a second.
 pub const DEFAULT_TICKS: u16 = 6;
@@ -566,6 +567,116 @@ pub fn apply(
     Ok(applied)
 }
 
+/// Where the still picture's tile at a column and row is in its file: the
+/// game's one cell lays the picture out as 64x64, 32x64, 64x32 and 32x32
+/// pixels, one after the other.
+fn still_tile(column: usize, row: usize) -> usize {
+    match (column < 8, row < 8) {
+        (true, true) => row * 8 + column,
+        (false, true) => 64 + row * 4 + column - 8,
+        (true, false) => 96 + (row - 8) * 8 + column,
+        (false, false) => 128 + (row - 8) * 4 + column - 8,
+    }
+}
+
+/// Writes a project's still pictures from kenon 0.2.9 again: an imported
+/// animation had their tiles row by row. Only a picture that is part of its
+/// battle sheet when read row by row, and is not when read as the game reads
+/// it, is written. Returns how many there were.
+pub fn repair_stills(project: &Project) -> std::io::Result<usize> {
+    let unpacked = |index: usize| -> Option<(Option<lz::Kind>, Vec<u8>)> {
+        let raw = project.member(SPRITE_ARC, index)?;
+        Some(match (lz::sniff(&raw), lz::decompress(&raw)) {
+            (Some((kind, _)), Ok(file)) => (Some(kind), file),
+            _ => (None, raw),
+        })
+    };
+    let mut done = 0;
+    for index in project.members(SPRITE_ARC) {
+        if !matches!(index % 20, 0 | 9) {
+            continue;
+        }
+        let Some((kind, file)) = unpacked(index) else {
+            continue;
+        };
+        let Some((_, battle)) = unpacked(index + 2) else {
+            continue;
+        };
+        let (Ok(old), Ok(battle)) = (Ncgr::parse(&file), Ncgr::parse(&battle)) else {
+            continue;
+        };
+        if old.tile_count() != 144 || battle.tiles_wide != 32 {
+            continue;
+        }
+        let page = pixels(&battle, 32, 16, |x, y| y * 32 + x);
+        let rows = |x: usize, y: usize| y * 12 + x;
+        if !lies_on(&pixels(&old, 12, 12, rows), &page)
+            || lies_on(&pixels(&old, 12, 12, still_tile), &page)
+        {
+            continue;
+        }
+        let mut new = old.clone();
+        for y in 0..12 {
+            for x in 0..12 {
+                let tile = old.tile(rows(x, y), false, false);
+                for (p, &v) in tile.iter().enumerate() {
+                    new.set_pixel(still_tile(x, y), p % 8, p / 8, v);
+                }
+            }
+        }
+        let Ok(out) = Ncgr::with_data(&file, &new.data) else {
+            continue;
+        };
+        let out = kind.map_or_else(|| out.clone(), |k| lz::compress(k, &out));
+        project.write_member(SPRITE_ARC, index, &out)?;
+        done += 1;
+    }
+    Ok(done)
+}
+
+/// A picture of `wide` x `high` tiles as rows of colour indices.
+fn pixels(
+    sheet: &Ncgr,
+    wide: usize,
+    high: usize,
+    at: impl Fn(usize, usize) -> usize,
+) -> Vec<Vec<u8>> {
+    let mut out = vec![vec![0; wide * 8]; high * 8];
+    for y in 0..high {
+        for x in 0..wide {
+            let tile = sheet.tile(at(x, y), false, false);
+            for (p, &v) in tile.iter().enumerate() {
+                out[y * 8 + p / 8][x * 8 + p % 8] = v;
+            }
+        }
+    }
+    out
+}
+
+/// Whether the drawn part of a picture lies somewhere on a page, pixel for
+/// pixel.
+fn lies_on(picture: &[Vec<u8>], page: &[Vec<u8>]) -> bool {
+    let drawn = |row: &&Vec<u8>| row.iter().any(|&v| v != 0);
+    let (Some(top), Some(bottom)) = (
+        picture.iter().position(|row| drawn(&row)),
+        picture.iter().rposition(|row| drawn(&row)),
+    ) else {
+        return false;
+    };
+    let columns = || (0..picture[0].len()).filter(|&x| picture.iter().any(|row| row[x] != 0));
+    let (Some(left), Some(right)) = (columns().next(), columns().next_back()) else {
+        return false;
+    };
+    let (wide, high) = (right - left + 1, bottom - top + 1);
+    if high > page.len() || wide > page[0].len() {
+        return false;
+    }
+    (0..=page.len() - high).any(|y| {
+        (0..=page[0].len() - wide)
+            .any(|x| (0..high).all(|r| picture[top + r][left..=right] == page[y + r][x..x + wide]))
+    })
+}
+
 /// The still picture (summary, Pokedex): the first frame, centred, with
 /// its feet at the bottom. What passes 96x96 is cut; returns how much.
 fn still(file: &[u8], b: &Book, colors: &Colors) -> Result<(Vec<u8>, usize), Error> {
@@ -582,7 +693,7 @@ fn still(file: &[u8], b: &Book, colors: &Colors) -> Result<(Vec<u8>, usize), Err
             let y = (i / pic.width) as i32 + dy;
             if (0..STILL as i32).contains(&x) && (0..STILL as i32).contains(&y) {
                 let (x, y) = (x as usize, y as usize);
-                sheet.set_pixel(y / 8 * (STILL / 8) + x / 8, x % 8, y % 8, colors.index[p]);
+                sheet.set_pixel(still_tile(x / 8, y / 8), x % 8, y % 8, colors.index[p]);
             } else {
                 cut += 1;
             }

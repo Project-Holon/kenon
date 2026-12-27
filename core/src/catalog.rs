@@ -610,7 +610,7 @@ pub fn write_member(bridge: &Bridge, m: Member, bytes: &[u8]) -> Result<(), Erro
         .write_member(m.arc, m.index, &packed)
         .map_err(|e| Error::Missing(e.to_string()))?;
     bridge.invalidate();
-    Ok(())
+    crate::trainer_picture::follow(bridge, m)
 }
 
 /// Saves edited tiles (64 colour indices each, as `sheet_data` gave them).
@@ -710,7 +710,7 @@ pub fn revert(bridge: &Bridge, m: Member) -> Result<(), Error> {
         .and_then(|()| project.write_side_text(m.arc, m.index, SCRIPT_TEXT, None))
         .map_err(|e| Error::Missing(e.to_string()))?;
     bridge.invalidate();
-    Ok(())
+    crate::trainer_picture::follow(bridge, m)
 }
 
 /// A picture the browser lists by name: its tiles, its palette and the
