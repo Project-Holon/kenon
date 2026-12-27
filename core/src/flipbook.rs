@@ -534,7 +534,10 @@ pub fn apply(
         // (the game's own sprites give it a multiple of their loop).
         let total = b.play.iter().map(|p| p.1).sum();
         out.push((side + 7, timeline(&game(7)?, b"RAMN", &[(0, total)])?));
-        out.push((side + 8, header(b, &spots)));
+        out.push((
+            side + 8,
+            header(b, &spots, floats(&member(bridge, side + 8)?)),
+        ));
     }
     for (k, list) in [(18, &new.normal), (19, &new.shiny)] {
         let mut all = pals[k - 18].clone();
@@ -671,8 +674,10 @@ fn cells(b: &Book, spots: &[Spot]) -> Vec<u8> {
 }
 
 /// The cell header: the size and place of what the sprite draws, and one
-/// rectangle a cell, with no eye rectangle and no stop cells.
-fn header(b: &Book, spots: &[Spot]) -> Vec<u8> {
+/// rectangle a cell, with no eye rectangle. The game holds a sprite for a
+/// moment after one to three loops in battle, unless its number of stop
+/// cells is 0xFF (aletheia ov094/btlv_mcss.c BTLV_MCSS_IdleAnimCallback).
+fn header(b: &Book, spots: &[Spot], floats: u8) -> Vec<u8> {
     let [l, t, r, d] = b.drawn;
     let mut out = Vec::new();
     out.extend_from_slice(&(spots.len() as u32).to_le_bytes());
@@ -695,8 +700,17 @@ fn header(b: &Book, spots: &[Spot]) -> Vec<u8> {
             out.extend_from_slice(&v.to_le_bytes());
         }
     }
-    out.extend_from_slice(&[0; 4]);
+    let stops = if spots.len() > 1 { 0xFF } else { 0 };
+    out.extend_from_slice(&[stops, floats, 0, 0]);
     out
+}
+
+/// The byte after a cell header's number of stop cells, which battle scripts
+/// read: 1 for the game's flying and floating Pokemon. It stays as it was.
+fn floats(header: &[u8]) -> u8 {
+    let count = nitro::read_u32(header, 0).unwrap_or(0) as usize;
+    let table = count.saturating_mul(48).saturating_add(12);
+    header.get(table + 1).copied().unwrap_or(0)
 }
 
 /// An animation file (cells or groups) of one looping sequence: the entry

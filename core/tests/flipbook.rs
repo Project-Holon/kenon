@@ -223,3 +223,28 @@ fn wrong_sizes_are_refused() {
     let side = walk(1, 300, 64, [200, 0, 0, 255], None);
     assert!(apply(&bridge, 1, Some(&side), None).is_err());
 }
+
+#[test]
+fn the_loop_has_no_pause_and_fliers_stay_fliers() {
+    let Some((bridge, _dir)) = bridge() else {
+        return;
+    };
+    let many = walk(3, 40, 40, [200, 60, 30, 255], None);
+    let one = walk(1, 40, 40, [200, 60, 30, 255], None);
+    // Stop cells (0xFF: none and no pause) and the flying mark, which
+    // Pidgeotto has and Raichu does not.
+    let ends = |slot: usize| {
+        let file = bridge.member(Member {
+            arc: 4,
+            index: 20 * slot + 8,
+        });
+        let file = file.unwrap();
+        file[file.len() - 4..].to_vec()
+    };
+    apply(&bridge, 26, Some(&many), None).unwrap();
+    assert_eq!(ends(26), [0xFF, 0, 0, 0]);
+    apply(&bridge, 17, Some(&many), None).unwrap();
+    assert_eq!(ends(17), [0xFF, 1, 0, 0]);
+    apply(&bridge, 17, Some(&one), None).unwrap();
+    assert_eq!(ends(17), [0, 1, 0, 0]);
+}
