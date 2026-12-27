@@ -316,23 +316,8 @@ try {
   // not a git checkout
 }
 
-// The "Not possible yet" page: the after-freeze table of docs/mod-backlog.md,
-// one line for each item (its first sentence).
-const backlog = read("docs/mod-backlog.md");
-const after = backlog.split(/^## After the freeze\s*$/m)[1];
-if (!after) warn("docs/mod-backlog.md has no 'After the freeze' section");
-const gaps = [];
-for (const line of (after ?? "").split("\n")) {
-  if (!line.startsWith("|") || /^\|\s*(Item|-)/.test(line)) continue;
-  const cells = line.split("|").slice(1, -1).map((c) => c.trim());
-  if (cells.length < 2) continue;
-  const item = cells[0].replace(/`/g, "");
-  // A row that says Fixed is done work, not a limit.
-  if (/^Fixed/.test(cells[1])) continue;
-  const plain = curated.limits?.[item];
-  if (!plain) warn(`no plain line for backlog item '${item}' (curated.limits)`);
-  gaps.push(plain ?? `${item}: ${cells[1].match(/^.*?[.!?](?=\s|$)/)?.[0] ?? cells[1]}`);
-}
+// The "Not possible yet" page: kenon's own list (curated.limits).
+const gaps = Object.values(curated.limits ?? {});
 if (!gaps.length) warn("no 'Not possible yet' items found");
 
 // The "Code mods" page lists the core imports and exports of core.json.
@@ -373,7 +358,6 @@ const out = {
       `${apiDir}/enums.json`,
       `${apiDir}/hooks.json`,
       `${apiDir}/eidos_wasm.h`,
-      "docs/mod-backlog.md",
       "ui/src/lib/moddocs/curated.mjs",
     ],
     note: `The structure and the words are eidos's ${apiDir}. kenon's curated text fills what it does not carry.`,

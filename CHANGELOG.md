@@ -19,6 +19,7 @@ Adds custom interiors for any door, and fixes trainer sprites in battle, importe
 
 ### Rules
 - **Rule Checker**: Fixed false errors on fields and actions added in eidos 0.3.0: `shiny_odds` and `shiny_mode` on `mon.create`, and `battle.code` rules.
+- **Mod API Docs**: Added the battle code calls, the `battle` rule action and the events of eidos 0.3.0 to the built-in docs.
 - **Required Version**: Fixed features of eidos 0.3.0 being listed as requiring 0.2.14, a version that was never released.
 
 ## 0.2.9

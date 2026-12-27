@@ -1,7 +1,7 @@
 {
  "meta": {
   "generatedBy": "tools/mod-docs.mjs",
-  "eidosRevision": "fa7ea81",
+  "eidosRevision": "67b44b38",
   "apiVersion": 7,
   "apiStatus": "open",
   "sources": [
@@ -13,7 +13,6 @@
    "sdk/api/v7/enums.json",
    "sdk/api/v7/hooks.json",
    "sdk/api/v7/eidos_wasm.h",
-   "docs/mod-backlog.md",
    "ui/src/lib/moddocs/curated.mjs"
   ],
   "note": "The structure and the words are eidos's sdk/api/v7. kenon's curated text fills what it does not carry."
@@ -980,6 +979,24 @@
      "writable": false,
      "cName": "personality",
      "cType": "u32",
+     "ruleKind": "int"
+    },
+    {
+     "name": "shiny_mode",
+     "type": "uint8_t",
+     "meaning": "the mode the game asked for at the personality roll: EIDOS_SHINY_NEVER (0, a shiny lock), EIDOS_SHINY_ALWAYS (1) or EIDOS_SHINY_ROLL (2, the game's 1 in 8192). Set it to EIDOS_SHINY_ROLL to lift a lock, or to EIDOS_SHINY_NEVER to forbid a shiny one. It acts at POKE_TOOL_CreatePersonalRnd; the POKE_TOOL_CreateEx row reads 2 and ignores a change, as its personality is rolled already. shiny 1 still forces a shiny one.",
+     "writable": true,
+     "cName": "shiny_mode",
+     "cType": "u8",
+     "ruleKind": "int"
+    },
+    {
+     "name": "shiny_odds",
+     "type": "uint16_t",
+     "meaning": "shinies 1 in N at this roll, from 1 to 8191; 0 (or 8192 and up) leaves the game's 1 in 8192.",
+     "writable": true,
+     "cName": "shiny_odds",
+     "cType": "u16",
      "ruleKind": "int"
     }
    ],
@@ -4947,6 +4964,420 @@
     "message"
    ],
    "recipes": []
+  },
+  {
+   "name": "trade.link",
+   "category": "Progress",
+   "since": 7,
+   "where": "POKETRADE_NEGO_StepSendReply 0x021DDCF0 (the port's copy, stubs/ov/patch_ov119_pokemontrade_nego.c): the player's yes to \"Is it OK to trade X for your Y?\"",
+   "refuse": "the answer sent is the game's own \"a Pokemon of this side cannot be traded\": both players see the game's line and choose again",
+   "modifyText": null,
+   "details": "Refused, the trade does not happen: both players see the game's own line for a Pokemon that cannot be traded and choose again.  Each game asks its own mods about its own side.",
+   "notes": [],
+   "payload": [
+    {
+     "name": "given",
+     "type": "EidosMonRef",
+     "meaning": "the player's Pokemon: place EIDOS_MON_PARTY with its slot, or EIDOS_MON_BOX with its box and slot",
+     "writable": false,
+     "cName": "given",
+     "cType": "BwMonRef",
+     "ruleKind": "mon"
+    },
+    {
+     "name": "given_species",
+     "type": "uint16_t",
+     "meaning": "its species",
+     "writable": false,
+     "cName": "given_species",
+     "cType": "u16",
+     "ruleKind": "int"
+    },
+    {
+     "name": "received_species",
+     "type": "uint16_t",
+     "meaning": "the partner's Pokemon's species",
+     "writable": false,
+     "cName": "received_species",
+     "cType": "u16",
+     "ruleKind": "int"
+    },
+    {
+     "name": "received_level",
+     "type": "uint8_t",
+     "meaning": "its level",
+     "writable": false,
+     "cName": "received_level",
+     "cType": "u8",
+     "ruleKind": "int"
+    },
+    {
+     "name": "received_form",
+     "type": "uint8_t",
+     "meaning": "its form",
+     "writable": false,
+     "cName": "received_form",
+     "cType": "u8",
+     "ruleKind": "int"
+    },
+    {
+     "name": "partner",
+     "type": "uint8_t",
+     "meaning": "the partner's player number in a multiplayer game (1 the host); 0 outside one, or when the partner was not heard on the game's air",
+     "writable": false,
+     "cName": "partner",
+     "cType": "u8",
+     "ruleKind": "int"
+    },
+    {
+     "name": "pad",
+     "type": "uint8_t",
+     "meaning": "0",
+     "writable": false,
+     "cName": "pad",
+     "cType": "u8",
+     "ruleKind": "int"
+    },
+    {
+     "name": "received_personality",
+     "type": "uint32_t",
+     "meaning": "the partner's Pokemon's personality value",
+     "writable": false,
+     "cName": "received_personality",
+     "cType": "u32",
+     "ruleKind": "int"
+    },
+    {
+     "name": "received_trainer_id",
+     "type": "uint32_t",
+     "meaning": "its original trainer's id",
+     "writable": false,
+     "cName": "received_trainer_id",
+     "cType": "u32",
+     "ruleKind": "int"
+    }
+   ],
+   "cStruct": "EidosTradeLink",
+   "numId": 130,
+   "refusable": true,
+   "ruleEvent": true,
+   "id": "event:trade.link",
+   "when": "The player said yes to a trade with another player (the Union Room's trade, or any link trade), and the game is about to tell the partner.",
+   "functions": [
+    "party_get",
+    "party_set",
+    "zone",
+    "flag",
+    "flag_set",
+    "message"
+   ],
+   "recipes": []
+  },
+  {
+   "name": "battle.link",
+   "category": "Progress",
+   "since": 7,
+   "where": "UNION_ONESELF_CheckEntryParties 0x0217BAA8 (the port's copy, stubs/ov/patch_ov019_union_oneself.c): the party check where the player chooses a battle, accepts one, or accepts a multi battle",
+   "refuse": "the check answers that the party cannot enter: the game's own line, and no battle",
+   "modifyText": null,
+   "details": "Refused, the game answers as for a party that does not meet them (its own line), and there is no battle.",
+   "notes": [],
+   "payload": [
+    {
+     "name": "kind",
+     "type": "uint8_t",
+     "meaning": "the Union Room's battle choice, the game's own number (the battle format and its rules)",
+     "writable": false,
+     "cName": "kind",
+     "cType": "u8",
+     "ruleKind": "int"
+    },
+    {
+     "name": "partner",
+     "type": "uint8_t",
+     "meaning": "as trade.link's",
+     "writable": false,
+     "cName": "partner",
+     "cType": "u8",
+     "ruleKind": "int"
+    },
+    {
+     "name": "pad",
+     "type": "uint8_t[2]",
+     "meaning": "0",
+     "writable": false,
+     "cName": "pad",
+     "cType": "u8[2]",
+     "ruleKind": "list"
+    }
+   ],
+   "cStruct": "EidosBattleLink",
+   "numId": 131,
+   "refusable": true,
+   "ruleEvent": true,
+   "id": "event:battle.link",
+   "when": "The player chose or accepted a battle with another player (the Union Room's battles), and the game checks the party against the battle's rules.",
+   "functions": [
+    "zone",
+    "flag",
+    "flag_set",
+    "message"
+   ],
+   "recipes": []
+  },
+  {
+   "name": "battle.gimmick",
+   "category": "Progress",
+   "since": 7,
+   "where": "the port's gimmick step before the turn's first move (stubs/ov/patch_ov093_btl_server_flow_gimmick.c, in place of BTL_SERVER_FLOW_ProcPreTurnMoveCheck), once per Pokemon whose trainer chose a gimmick",
+   "refuse": "the Pokemon uses its move as it is, and the trainer keeps the gimmick",
+   "modifyText": "value (the Mega form taken)",
+   "details": "kind is 1 Mega Evolution, 2 Z-Move, 3 Dynamax, 4 Terastallization, past 4 a mod's own.  value is what it gives: for Mega Evolution the form it takes. Refused, the Pokemon uses its move as it is and the trainer keeps the gimmick.  A changed value is the form taken. battle.gimmick_end (version 7): a gimmick that lasts ends (its turns are over or the Pokemon leaves the field).  The same payload.",
+   "notes": [],
+   "payload": [
+    {
+     "name": "mon",
+     "type": "EidosMonRef",
+     "meaning": "the Pokemon",
+     "writable": false,
+     "cName": "mon",
+     "cType": "BwMonRef",
+     "ruleKind": "mon"
+    },
+    {
+     "name": "kind",
+     "type": "uint16_t",
+     "meaning": "1 Mega Evolution, 2 Z-Move, 3 Dynamax, 4 Terastallization, past 4 a mod's own",
+     "writable": false,
+     "cName": "kind",
+     "cType": "u16",
+     "ruleKind": "int"
+    },
+    {
+     "name": "species",
+     "type": "uint16_t",
+     "meaning": "its species",
+     "writable": false,
+     "cName": "species",
+     "cType": "u16",
+     "ruleKind": "int"
+    },
+    {
+     "name": "value",
+     "type": "uint16_t",
+     "meaning": "what the gimmick gives: for Mega Evolution the form taken (writable in battle.gimmick)",
+     "writable": false,
+     "cName": "value",
+     "cType": "u16",
+     "ruleKind": "int"
+    },
+    {
+     "name": "side",
+     "type": "uint8_t",
+     "meaning": "0 the player's side, 1 the opponent's",
+     "writable": false,
+     "cName": "side",
+     "cType": "u8",
+     "ruleKind": "int"
+    },
+    {
+     "name": "pad",
+     "type": "uint8_t",
+     "meaning": "Padding; it holds nothing.",
+     "writable": false,
+     "cName": "pad",
+     "cType": "u8",
+     "ruleKind": "int"
+    }
+   ],
+   "cStruct": "EidosBattleGimmick",
+   "numId": 132,
+   "refusable": true,
+   "ruleEvent": true,
+   "id": "event:battle.gimmick",
+   "when": "A Pokemon is about to use a battle gimmick its trainer chose with its move (docs/battle-gimmicks.md).",
+   "functions": [
+    "party_get",
+    "party_set",
+    "zone",
+    "flag",
+    "flag_set",
+    "dex_caught",
+    "message"
+   ],
+   "recipes": []
+  },
+  {
+   "name": "battle.gimmick_end",
+   "category": "Progress",
+   "since": 7,
+   "where": "a gimmick that lasts ends: its turns are over or the Pokemon leaves the field",
+   "refuse": null,
+   "modifyText": null,
+   "details": "kind is 1 Mega Evolution, 2 Z-Move, 3 Dynamax, 4 Terastallization, past 4 a mod's own.  value is what it gives: for Mega Evolution the form it takes. Refused, the Pokemon uses its move as it is and the trainer keeps the gimmick.  A changed value is the form taken. battle.gimmick_end (version 7): a gimmick that lasts ends (its turns are over or the Pokemon leaves the field).  The same payload.",
+   "notes": [],
+   "payload": [
+    {
+     "name": "mon",
+     "type": "EidosMonRef",
+     "meaning": "the Pokemon",
+     "writable": false,
+     "cName": "mon",
+     "cType": "BwMonRef",
+     "ruleKind": "mon"
+    },
+    {
+     "name": "kind",
+     "type": "uint16_t",
+     "meaning": "1 Mega Evolution, 2 Z-Move, 3 Dynamax, 4 Terastallization, past 4 a mod's own",
+     "writable": false,
+     "cName": "kind",
+     "cType": "u16",
+     "ruleKind": "int"
+    },
+    {
+     "name": "species",
+     "type": "uint16_t",
+     "meaning": "its species",
+     "writable": false,
+     "cName": "species",
+     "cType": "u16",
+     "ruleKind": "int"
+    },
+    {
+     "name": "value",
+     "type": "uint16_t",
+     "meaning": "what the gimmick gives: for Mega Evolution the form taken (writable in battle.gimmick)",
+     "writable": false,
+     "cName": "value",
+     "cType": "u16",
+     "ruleKind": "int"
+    },
+    {
+     "name": "side",
+     "type": "uint8_t",
+     "meaning": "0 the player's side, 1 the opponent's",
+     "writable": false,
+     "cName": "side",
+     "cType": "u8",
+     "ruleKind": "int"
+    },
+    {
+     "name": "pad",
+     "type": "uint8_t",
+     "meaning": "Padding; it holds nothing.",
+     "writable": false,
+     "cName": "pad",
+     "cType": "u8",
+     "ruleKind": "int"
+    }
+   ],
+   "cStruct": "EidosBattleGimmick",
+   "numId": 133,
+   "refusable": false,
+   "ruleEvent": true,
+   "id": "event:battle.gimmick_end",
+   "when": "A Pokemon is about to use a battle gimmick its trainer chose with its move (docs/battle-gimmicks.md).",
+   "functions": [
+    "party_get",
+    "party_set",
+    "zone",
+    "flag",
+    "flag_set",
+    "dex_caught",
+    "message"
+   ],
+   "recipes": []
+  },
+  {
+   "name": "battle.code",
+   "category": "Progress",
+   "since": 7,
+   "where": "a code row of the id's factor, at each battle event its line names (BTL_EVENT_DispatchToFactors, stubs/ov/patch_ov093_btl_event.c), or a mod's own field or side effect",
+   "refuse": null,
+   "modifyText": "the event's values, through the battle_* services",
+   "details": "The mod's handler table line names the id with code and the points it answers (300 = code entry turn_end); the event goes to that mod only, the mod whose line it is.  A field or side effect a mod added with battle_field_add answers the same way, with kind EIDOS_BC_FIELD or EIDOS_BC_SIDE. During the handler the battle_* services read and change the event's values (EIDOS_BVAR_*) and queue effects the game shows with its own text and animation, in the order they are called.",
+   "notes": [],
+   "payload": [
+    {
+     "name": "mon",
+     "type": "EidosMonRef",
+     "meaning": "the Pokemon the move, ability or item belongs to",
+     "writable": false,
+     "cName": "mon",
+     "cType": "BwMonRef",
+     "ruleKind": "mon"
+    },
+    {
+     "name": "point",
+     "type": "uint16_t",
+     "meaning": "the battle event, EIDOS_BC_*",
+     "writable": false,
+     "cName": "point",
+     "cType": "u16",
+     "ruleKind": "int"
+    },
+    {
+     "name": "id",
+     "type": "uint16_t",
+     "meaning": "the move, ability or item, or the effect's id",
+     "writable": false,
+     "cName": "id",
+     "cType": "u16",
+     "ruleKind": "int"
+    },
+    {
+     "name": "kind",
+     "type": "uint8_t",
+     "meaning": "0 move, 1 field effect, 2 side effect, 4 ability, 5 item",
+     "writable": false,
+     "cName": "kind",
+     "cType": "u8",
+     "ruleKind": "int"
+    },
+    {
+     "name": "owner",
+     "type": "uint8_t",
+     "meaning": "the Pokemon's battle id, 0 to 23",
+     "writable": false,
+     "cName": "owner",
+     "cType": "u8",
+     "ruleKind": "int"
+    },
+    {
+     "name": "side",
+     "type": "uint8_t",
+     "meaning": "a side effect's side, else 0",
+     "writable": false,
+     "cName": "side",
+     "cType": "u8",
+     "ruleKind": "int"
+    },
+    {
+     "name": "pad",
+     "type": "uint8_t",
+     "meaning": "Padding; it holds nothing.",
+     "writable": false,
+     "cName": "pad",
+     "cType": "u8",
+     "ruleKind": "int"
+    }
+   ],
+   "cStruct": "EidosBattleCode",
+   "numId": 134,
+   "refusable": false,
+   "ruleEvent": true,
+   "id": "event:battle.code",
+   "when": "A battle event reached a move, an ability or a held item whose battle code is a mod's (docs/battle-code.md).",
+   "functions": [
+    "party_get",
+    "party_set",
+    "zone",
+    "flag",
+    "flag_set",
+    "message"
+   ],
+   "recipes": []
   }
  ],
  "enums": [
@@ -5577,6 +6008,24 @@
    ]
   },
   {
+   "title": "How a Pokemon's shininess is decided (mon.create, shiny_mode).",
+   "prefix": "EIDOS_SHINY_",
+   "members": [
+    {
+     "name": "EIDOS_SHINY_NEVER",
+     "value": 0
+    },
+    {
+     "name": "EIDOS_SHINY_ALWAYS",
+     "value": 1
+    },
+    {
+     "name": "EIDOS_SHINY_ROLL",
+     "value": 2
+    }
+   ]
+  },
+  {
    "title": "Which choice the game made for a Pokemon it controls (battle.ai).",
    "prefix": "EIDOS_AI_",
    "members": [
@@ -5601,6 +6050,310 @@
     {
      "name": "EIDOS_WEB_FAILED",
      "value": -1
+    }
+   ]
+  },
+  {
+   "title": "What a battle code belongs to, and the battle events it answers (battle.code).",
+   "prefix": "EIDOS_BC_",
+   "members": [
+    {
+     "name": "EIDOS_BC_MOVE",
+     "value": 0
+    },
+    {
+     "name": "EIDOS_BC_FIELD",
+     "value": 1
+    },
+    {
+     "name": "EIDOS_BC_SIDE",
+     "value": 2
+    },
+    {
+     "name": "EIDOS_BC_ABILITY",
+     "value": 4
+    },
+    {
+     "name": "EIDOS_BC_ITEM",
+     "value": 5
+    },
+    {
+     "name": "EIDOS_BC_PRIORITY",
+     "value": 17
+    },
+    {
+     "name": "EIDOS_BC_SPEED",
+     "value": 19
+    },
+    {
+     "name": "EIDOS_BC_ACCURACY",
+     "value": 52
+    },
+    {
+     "name": "EIDOS_BC_HIT_COUNT",
+     "value": 53
+    },
+    {
+     "name": "EIDOS_BC_CRITICAL",
+     "value": 54
+    },
+    {
+     "name": "EIDOS_BC_POWER",
+     "value": 55
+    },
+    {
+     "name": "EIDOS_BC_POWER_RATIO",
+     "value": 56
+    },
+    {
+     "name": "EIDOS_BC_ATTACK_STAT",
+     "value": 57
+    },
+    {
+     "name": "EIDOS_BC_DEFENSE_STAT",
+     "value": 58
+    },
+    {
+     "name": "EIDOS_BC_AFFINITY",
+     "value": 62
+    },
+    {
+     "name": "EIDOS_BC_SAME_TYPE",
+     "value": 65
+    },
+    {
+     "name": "EIDOS_BC_HIT",
+     "value": 69
+    },
+    {
+     "name": "EIDOS_BC_FIXED_DAMAGE",
+     "value": 70
+    },
+    {
+     "name": "EIDOS_BC_DAMAGE_RATIO",
+     "value": 71
+    },
+    {
+     "name": "EIDOS_BC_DAMAGED",
+     "value": 75
+    },
+    {
+     "name": "EIDOS_BC_DAMAGE_DEALT",
+     "value": 77
+    },
+    {
+     "name": "EIDOS_BC_SWITCH_OUT",
+     "value": 84
+    },
+    {
+     "name": "EIDOS_BC_ENTRY",
+     "value": 85
+    },
+    {
+     "name": "EIDOS_BC_STAT_BLOCK",
+     "value": 91
+    },
+    {
+     "name": "EIDOS_BC_STAT_CHANGED",
+     "value": 93
+    },
+    {
+     "name": "EIDOS_BC_STATUS_BLOCK",
+     "value": 101
+    },
+    {
+     "name": "EIDOS_BC_STATUS_ADDED",
+     "value": 105
+    },
+    {
+     "name": "EIDOS_BC_FLINCH_CHANCE",
+     "value": 108
+    },
+    {
+     "name": "EIDOS_BC_ITEM_USE",
+     "value": 114
+    },
+    {
+     "name": "EIDOS_BC_ENDURE",
+     "value": 116
+    },
+    {
+     "name": "EIDOS_BC_TURN_END",
+     "value": 118
+    },
+    {
+     "name": "EIDOS_BC_TURN_END_LATE",
+     "value": 119
+    },
+    {
+     "name": "EIDOS_BC_TURN_FORMS",
+     "value": 120
+    },
+    {
+     "name": "EIDOS_BC_MOVE_USED",
+     "value": 129
+    },
+    {
+     "name": "EIDOS_BC_MOVE_DONE",
+     "value": 136
+    },
+    {
+     "name": "EIDOS_BC_STATUS_MOVE",
+     "value": 160
+    },
+    {
+     "name": "EIDOS_BC_STATUS_MOVE_ALL",
+     "value": 161
+    },
+    {
+     "name": "EIDOS_BC_MOVE_TYPE",
+     "value": 162
+    },
+    {
+     "name": "EIDOS_BC_LEAVE",
+     "value": 163
+    }
+   ]
+  },
+  {
+   "title": "The values of a battle event (battle_var).",
+   "prefix": "EIDOS_BVAR_",
+   "members": [
+    {
+     "name": "EIDOS_BVAR_POKE",
+     "value": 2
+    },
+    {
+     "name": "EIDOS_BVAR_ATTACKER",
+     "value": 3
+    },
+    {
+     "name": "EIDOS_BVAR_DEFENDER",
+     "value": 4
+    },
+    {
+     "name": "EIDOS_BVAR_DEFENDER_COUNT",
+     "value": 5
+    },
+    {
+     "name": "EIDOS_BVAR_TARGET",
+     "value": 6
+    },
+    {
+     "name": "EIDOS_BVAR_MOVE",
+     "value": 18
+    },
+    {
+     "name": "EIDOS_BVAR_DEFENDER_TYPE",
+     "value": 21
+    },
+    {
+     "name": "EIDOS_BVAR_MOVE_TYPE",
+     "value": 22
+    },
+    {
+     "name": "EIDOS_BVAR_PRIORITY",
+     "value": 24
+    },
+    {
+     "name": "EIDOS_BVAR_CATEGORY",
+     "value": 26
+    },
+    {
+     "name": "EIDOS_BVAR_STATUS",
+     "value": 29
+    },
+    {
+     "name": "EIDOS_BVAR_STATUS_TURNS",
+     "value": 30
+    },
+    {
+     "name": "EIDOS_BVAR_STAT",
+     "value": 31
+    },
+    {
+     "name": "EIDOS_BVAR_STAGES",
+     "value": 32
+    },
+    {
+     "name": "EIDOS_BVAR_EFFECT_CHANCE",
+     "value": 38
+    },
+    {
+     "name": "EIDOS_BVAR_HIT_COUNT",
+     "value": 42
+    },
+    {
+     "name": "EIDOS_BVAR_ACCURACY",
+     "value": 43
+    },
+    {
+     "name": "EIDOS_BVAR_CRIT_RANK",
+     "value": 44
+    },
+    {
+     "name": "EIDOS_BVAR_NEW_ITEM",
+     "value": 45
+    },
+    {
+     "name": "EIDOS_BVAR_POWER",
+     "value": 48
+    },
+    {
+     "name": "EIDOS_BVAR_POWER_RATIO",
+     "value": 49
+    },
+    {
+     "name": "EIDOS_BVAR_DAMAGE",
+     "value": 50
+    },
+    {
+     "name": "EIDOS_BVAR_RATIO",
+     "value": 53
+    },
+    {
+     "name": "EIDOS_BVAR_FIXED_DAMAGE",
+     "value": 55
+    },
+    {
+     "name": "EIDOS_BVAR_AFFINITY",
+     "value": 56
+    },
+    {
+     "name": "EIDOS_BVAR_WEATHER",
+     "value": 57
+    },
+    {
+     "name": "EIDOS_BVAR_ENDURE",
+     "value": 58
+    },
+    {
+     "name": "EIDOS_BVAR_FAIL",
+     "value": 64
+    },
+    {
+     "name": "EIDOS_BVAR_BLOCK",
+     "value": 65
+    },
+    {
+     "name": "EIDOS_BVAR_SAME_TYPE",
+     "value": 68
+    },
+    {
+     "name": "EIDOS_BVAR_CRITICAL",
+     "value": 69
+    },
+    {
+     "name": "EIDOS_BVAR_SUBSTITUTE",
+     "value": 70
+    },
+    {
+     "name": "EIDOS_BVAR_IMMUNITY_OFF",
+     "value": 75
+    },
+    {
+     "name": "EIDOS_BVAR_RESULT",
+     "value": 81
     }
    ]
   },
@@ -5661,6 +6414,18 @@
     {
      "name": "EIDOS_SCRIPT_REPLACE",
      "value": 1
+    },
+    {
+     "name": "EIDOS_SCRIPT_CMD_DONE",
+     "value": 0
+    },
+    {
+     "name": "EIDOS_SCRIPT_CMD_YIELD",
+     "value": 1
+    },
+    {
+     "name": "EIDOS_SCRIPT_CMD_WAIT",
+     "value": 2
     }
    ]
   },
@@ -6121,7 +6886,7 @@
    "readable": true,
    "writableOk": true,
    "subscript": "a number",
-   "value": "Script work variable w: the saved ones (0x4000 to 0x40FF), and the script's own (0x8000 to 0x80FF) while a field script runs a command.",
+   "value": "Script work variable w: the saved ones (0x4000 to 0x413D), and the script's own (0x8000 to 0x805F) while a field script runs a command.",
    "fromC": true
   },
   {
@@ -6574,6 +7339,66 @@
    "subscript": null,
    "value": "Whether a battle is in progress.",
    "fromC": true
+  },
+  {
+   "name": "tera_type",
+   "sub": "mon",
+   "writable": true,
+   "readable": true,
+   "writableOk": true,
+   "subscript": "a Pokemon, usually event.mon",
+   "value": "The Tera type of a Pokemon in the party or a box, -1 when none is set; a rule writes a type id 0 to 30, or -1 to clear it (docs/battle-gimmicks.md).",
+   "fromC": true
+  },
+  {
+   "name": "dynamax_level",
+   "sub": "mon",
+   "writable": true,
+   "readable": true,
+   "writableOk": true,
+   "subscript": "a Pokemon, usually event.mon",
+   "value": "Its Dynamax level, 0 to 10.",
+   "fromC": true
+  },
+  {
+   "name": "gigantamax",
+   "sub": "mon",
+   "writable": true,
+   "readable": true,
+   "writableOk": true,
+   "subscript": "a Pokemon, usually event.mon",
+   "value": "Whether it can Gigantamax, 0 or 1.",
+   "fromC": true
+  },
+  {
+   "name": "battle_value",
+   "sub": "int",
+   "writable": true,
+   "readable": true,
+   "writableOk": true,
+   "subscript": "a number",
+   "value": "In a battle.code rule: the running battle event's value of key k (EIDOS_BVAR_*, docs/battle-code.md).",
+   "fromC": true
+  },
+  {
+   "name": "battle_ratio",
+   "sub": "int",
+   "writable": true,
+   "readable": true,
+   "writableOk": true,
+   "subscript": "a number",
+   "value": "The same value; a write multiplies it by N / 4096.",
+   "fromC": true
+  },
+  {
+   "name": "battle_work",
+   "sub": "int",
+   "writable": true,
+   "readable": true,
+   "writableOk": true,
+   "subscript": "a number",
+   "value": "One of the four numbers (0 to 3) the code's factor keeps.",
+   "fromC": true
   }
  ],
  "actions": [
@@ -6642,6 +7467,12 @@
    "syntax": "do ask <text> [<tag>]",
    "what": "Asks the player a yes/no question with the game's menu. The answer comes as the event confirm.done: event.answer is 1 for yes, 0 for no, and event.tag is the tag (0 when none). A rule sees only its own mod's answers.",
    "example": "do ask @q.trade 2"
+  },
+  {
+   "name": "battle",
+   "syntax": "do battle <verb> <values>",
+   "what": "Uses a battle service in a battle.code rule: heal, damage, stat, status, cure, types, weather, flinch, counter, item, line, banner, field_add or field_remove. Commas may part the values, and a negative value needs one before it.",
+   "example": "do battle heal event.owner, 10"
   },
   {
    "name": "give",
@@ -7023,7 +7854,11 @@
     "item.use",
     "heal.hp",
     "mon.revive",
-    "move.known"
+    "move.known",
+    "trade.link",
+    "battle.gimmick",
+    "battle.gimmick_end",
+    "battle.code"
    ],
    "fromC": true,
    "since": 0
@@ -7065,7 +7900,11 @@
     "mon.helditem",
     "egg.hatch",
     "trade.ingame",
-    "item.use"
+    "item.use",
+    "trade.link",
+    "battle.gimmick",
+    "battle.gimmick_end",
+    "battle.code"
    ],
    "fromC": true,
    "since": 0
@@ -7373,7 +8212,9 @@
     "dex.register",
     "move.forget",
     "starter.choices",
-    "egg.species"
+    "egg.species",
+    "battle.gimmick",
+    "battle.gimmick_end"
    ],
    "fromC": true,
    "since": 0
@@ -7525,7 +8366,12 @@
     "ap",
     "web",
     "setting.button",
-    "confirm.done"
+    "confirm.done",
+    "trade.link",
+    "battle.link",
+    "battle.gimmick",
+    "battle.gimmick_end",
+    "battle.code"
    ],
    "fromC": true,
    "since": 0
@@ -7575,7 +8421,12 @@
     "ap",
     "web",
     "setting.button",
-    "confirm.done"
+    "confirm.done",
+    "trade.link",
+    "battle.link",
+    "battle.gimmick",
+    "battle.gimmick_end",
+    "battle.code"
    ],
    "fromC": true,
    "since": 0
@@ -7625,7 +8476,12 @@
     "ap",
     "web",
     "setting.button",
-    "confirm.done"
+    "confirm.done",
+    "trade.link",
+    "battle.link",
+    "battle.gimmick",
+    "battle.gimmick_end",
+    "battle.code"
    ],
    "fromC": true,
    "since": 0
@@ -8368,7 +9224,12 @@
     "ap",
     "web",
     "setting.button",
-    "confirm.done"
+    "confirm.done",
+    "trade.link",
+    "battle.link",
+    "battle.gimmick",
+    "battle.gimmick_end",
+    "battle.code"
    ],
    "fromC": true,
    "since": 0
@@ -10180,6 +11041,478 @@
    "events": [],
    "fromC": true,
    "since": 7
+  },
+  {
+   "id": "fn:script_command",
+   "kind": "service",
+   "name": "script_command",
+   "cName": "eidos_script_command",
+   "group": "Field scripts and text input",
+   "signature": "int32_t eidos_script_command(const char *name, uint32_t fn_index, int32_t argc)",
+   "params": [
+    "const char *name",
+    "uint32_t fn_index",
+    "int32_t argc"
+   ],
+   "what": "Registers a script command of the mod's own, which map scripts call by name with argc values. In kenon it shows as a block in the script editor.",
+   "result": "0; -1 when the command is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_var",
+   "kind": "service",
+   "name": "battle_var",
+   "cName": "eidos_battle_var",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_var(uint32_t key, int32_t *out)",
+   "params": [
+    "uint32_t key",
+    "int32_t *out"
+   ],
+   "what": "Reads a value of the running battle event (EIDOS_BVAR_).",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_var_set",
+   "kind": "service",
+   "name": "battle_var_set",
+   "cName": "eidos_battle_var_set",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_var_set(uint32_t key, int32_t value)",
+   "params": [
+    "uint32_t key",
+    "int32_t value"
+   ],
+   "what": "Sets a value of the running battle event. The event's own limits hold.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_var_mul",
+   "kind": "service",
+   "name": "battle_var_mul",
+   "cName": "eidos_battle_var_mul",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_var_mul(uint32_t key, uint32_t ratio)",
+   "params": [
+    "uint32_t key",
+    "uint32_t ratio"
+   ],
+   "what": "Multiplies a ratio value of the battle event by ratio / 4096.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_mon",
+   "kind": "service",
+   "name": "battle_mon",
+   "cName": "eidos_battle_mon",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_mon(uint32_t battle_id, EidosMonRef *out)",
+   "params": [
+    "uint32_t battle_id",
+    "EidosMonRef *out"
+   ],
+   "what": "Gives the Pokemon with a battle id, for the state calls.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_banner",
+   "kind": "service",
+   "name": "battle_banner",
+   "cName": "eidos_battle_banner",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_banner(uint32_t battle_id, uint32_t show)",
+   "params": [
+    "uint32_t battle_id",
+    "uint32_t show"
+   ],
+   "what": "Shows (1) or hides (0) the Pokemon's Ability banner.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_line",
+   "kind": "service",
+   "name": "battle_line",
+   "cName": "eidos_battle_line",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_line(uint32_t set, uint32_t line, uint32_t battle_id)",
+   "params": [
+    "uint32_t set",
+    "uint32_t line",
+    "uint32_t battle_id"
+   ],
+   "what": "Shows a battle text line that names the Pokemon: text bank 15 for set 0, the three-line bank 14 for set 1.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_heal",
+   "kind": "service",
+   "name": "battle_heal",
+   "cName": "eidos_battle_heal",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_heal(uint32_t battle_id, uint32_t amount)",
+   "params": [
+    "uint32_t battle_id",
+    "uint32_t amount"
+   ],
+   "what": "Restores HP, with the game's line.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_damage",
+   "kind": "service",
+   "name": "battle_damage",
+   "cName": "eidos_battle_damage",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_damage(uint32_t battle_id, uint32_t amount)",
+   "params": [
+    "uint32_t battle_id",
+    "uint32_t amount"
+   ],
+   "what": "Takes HP.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_stat",
+   "kind": "service",
+   "name": "battle_stat",
+   "cName": "eidos_battle_stat",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_stat(uint32_t battle_id, uint32_t stat, int32_t stages)",
+   "params": [
+    "uint32_t battle_id",
+    "uint32_t stat",
+    "int32_t stages"
+   ],
+   "what": "Changes a stat by -6 to 6 stages (stat 1 is Attack, 7 is Evasion), with the game's line.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_status",
+   "kind": "service",
+   "name": "battle_status",
+   "cName": "eidos_battle_status",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_status(uint32_t battle_id, uint32_t status, uint32_t turns)",
+   "params": [
+    "uint32_t battle_id",
+    "uint32_t status",
+    "uint32_t turns"
+   ],
+   "what": "Adds a status. With turns 0 it lasts as long as the game's own.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_cure",
+   "kind": "service",
+   "name": "battle_cure",
+   "cName": "eidos_battle_cure",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_cure(uint32_t battle_id, uint32_t status)",
+   "params": [
+    "uint32_t battle_id",
+    "uint32_t status"
+   ],
+   "what": "Cures a status. Status 0 cures the major one.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_types",
+   "kind": "service",
+   "name": "battle_types",
+   "cName": "eidos_battle_types",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_types(uint32_t battle_id, uint32_t type1, uint32_t type2)",
+   "params": [
+    "uint32_t battle_id",
+    "uint32_t type1",
+    "uint32_t type2"
+   ],
+   "what": "Sets the Pokemon's types. For one type, pass it twice.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_weather_set",
+   "kind": "service",
+   "name": "battle_weather_set",
+   "cName": "eidos_battle_weather_set",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_weather_set(uint32_t weather, uint32_t turns)",
+   "params": [
+    "uint32_t weather",
+    "uint32_t turns"
+   ],
+   "what": "Starts a weather. With turns 0 it stays.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_flinch",
+   "kind": "service",
+   "name": "battle_flinch",
+   "cName": "eidos_battle_flinch",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_flinch(uint32_t battle_id, uint32_t chance)",
+   "params": [
+    "uint32_t battle_id",
+    "uint32_t chance"
+   ],
+   "what": "Makes the Pokemon flinch, with a chance in percent.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_counter",
+   "kind": "service",
+   "name": "battle_counter",
+   "cName": "eidos_battle_counter",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_counter(uint32_t battle_id, uint32_t counter, uint32_t value)",
+   "params": [
+    "uint32_t battle_id",
+    "uint32_t counter",
+    "uint32_t value"
+   ],
+   "what": "Sets one of the game's battle counters of the Pokemon.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_item",
+   "kind": "service",
+   "name": "battle_item",
+   "cName": "eidos_battle_item",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_item(uint32_t battle_id, uint32_t item)",
+   "params": [
+    "uint32_t battle_id",
+    "uint32_t item"
+   ],
+   "what": "Sets the Pokemon's held item.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_work",
+   "kind": "service",
+   "name": "battle_work",
+   "cName": "eidos_battle_work",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_work(uint32_t slot, int32_t *out)",
+   "params": [
+    "uint32_t slot",
+    "int32_t *out"
+   ],
+   "what": "Reads one of the four numbers (slots 0 to 3) the move, Ability or item keeps while it is on the field.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_work_set",
+   "kind": "service",
+   "name": "battle_work_set",
+   "cName": "eidos_battle_work_set",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_work_set(uint32_t slot, int32_t value)",
+   "params": [
+    "uint32_t slot",
+    "int32_t value"
+   ],
+   "what": "Sets one of the four numbers (slots 0 to 3) the move, Ability or item keeps while it is on the field.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_field_add",
+   "kind": "service",
+   "name": "battle_field_add",
+   "cName": "eidos_battle_field_add",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_field_add(uint32_t kind, uint32_t side, uint32_t id, const uint16_t *points, uint32_t count)",
+   "params": [
+    "uint32_t kind",
+    "uint32_t side",
+    "uint32_t id",
+    "const uint16_t *points",
+    "uint32_t count"
+   ],
+   "what": "Adds a field or side effect of the mod's own that answers the battle events in points. Up to 32 effects are on the field at once.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
+  },
+  {
+   "id": "fn:battle_field_remove",
+   "kind": "service",
+   "name": "battle_field_remove",
+   "cName": "eidos_battle_field_remove",
+   "group": "Battle code",
+   "signature": "int32_t eidos_battle_field_remove(uint32_t kind, uint32_t side, uint32_t id)",
+   "params": [
+    "uint32_t kind",
+    "uint32_t side",
+    "uint32_t id"
+   ],
+   "what": "Removes a field or side effect of the mod's own.",
+   "result": "0; -1 when no battle code runs or the call is refused.",
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 7
   }
  ],
  "functionGroups": [
@@ -10287,6 +11620,7 @@
    "title": "Field scripts and text input",
    "fns": [
     "script_run",
+    "script_command",
     "text_input"
    ]
   },
@@ -10314,6 +11648,31 @@
     "battle_trainer",
     "battle_weather",
     "play_seconds"
+   ]
+  },
+  {
+   "title": "Battle code",
+   "fns": [
+    "battle_var",
+    "battle_var_set",
+    "battle_var_mul",
+    "battle_mon",
+    "battle_banner",
+    "battle_line",
+    "battle_heal",
+    "battle_damage",
+    "battle_stat",
+    "battle_status",
+    "battle_cure",
+    "battle_types",
+    "battle_weather_set",
+    "battle_flinch",
+    "battle_counter",
+    "battle_item",
+    "battle_work",
+    "battle_work_set",
+    "battle_field_add",
+    "battle_field_remove"
    ]
   },
   {
@@ -10724,6 +12083,17 @@
    "protoFromC": true
   },
   {
+   "id": "hook:arm9:0x020173F0",
+   "name": "POKE_TOOL_Create",
+   "region": "arm9",
+   "addr": "0x020173F0",
+   "key": "arm9:0x020173F0",
+   "events": [],
+   "proto": "void * (unsigned short, unsigned short, unsigned long long, unsigned short)",
+   "aliases": [],
+   "protoFromC": true
+  },
+  {
    "id": "hook:arm9:0x02017430",
    "name": "POKE_TOOL_CreateEx",
    "region": "arm9",
@@ -10737,6 +12107,17 @@
    "protoFromC": true
   },
   {
+   "id": "hook:arm9:0x02017588",
+   "name": "POKE_TOOL_SetupPartyParamEx",
+   "region": "arm9",
+   "addr": "0x02017588",
+   "key": "arm9:0x02017588",
+   "events": [],
+   "proto": "void (void *, unsigned short, unsigned short, unsigned long long, unsigned int, unsigned long long)",
+   "aliases": [],
+   "protoFromC": true
+  },
+  {
    "id": "hook:arm9:0x02017988",
    "name": "POKE_TOOL_ChangeForm",
    "region": "arm9",
@@ -10746,6 +12127,28 @@
     "mon.form"
    ],
    "proto": "unsigned int (void *, unsigned int)",
+   "aliases": [],
+   "protoFromC": true
+  },
+  {
+   "id": "hook:arm9:0x02017E1C",
+   "name": "POKE_TOOL_GetPartyValue",
+   "region": "arm9",
+   "addr": "0x02017E1C",
+   "key": "arm9:0x02017E1C",
+   "events": [],
+   "proto": "unsigned int (void *, unsigned int, unsigned int)",
+   "aliases": [],
+   "protoFromC": true
+  },
+  {
+   "id": "hook:arm9:0x02017E40",
+   "name": "POKE_TOOL_SetPartyValue",
+   "region": "arm9",
+   "addr": "0x02017E40",
+   "key": "arm9:0x02017E40",
+   "events": [],
+   "proto": "void (void *, unsigned int, unsigned int)",
    "aliases": [],
    "protoFromC": true
   },
@@ -10927,6 +12330,17 @@
    "key": "arm9:0x020263B0",
    "events": [],
    "proto": "void (void *, unsigned int)",
+   "aliases": [],
+   "protoFromC": true
+  },
+  {
+   "id": "hook:arm9:0x0202A4B4",
+   "name": "TR_TOOL_BuildParty",
+   "region": "arm9",
+   "addr": "0x0202A4B4",
+   "key": "arm9:0x0202A4B4",
+   "events": [],
+   "proto": "void (unsigned int, void *, unsigned short)",
    "aliases": [],
    "protoFromC": true
   },
@@ -13153,6 +14567,17 @@
    "protoFromC": true
   },
   {
+   "id": "hook:ov093:0x021C15AC",
+   "name": "BTL_SERVER_FLOW_PushEffectivenessMessage",
+   "region": "ov093",
+   "addr": "0x021C15AC",
+   "key": "ov093:0x021C15AC",
+   "events": [],
+   "proto": "void (void *, int)",
+   "aliases": [],
+   "protoFromC": true
+  },
+  {
    "id": "hook:ov093:0x021C1910",
    "name": "BTL_SERVER_FLOW_RunDamageDealtEvent",
    "region": "ov093",
@@ -13284,6 +14709,17 @@
     "mon.cure"
    ],
    "proto": "void (void *, void *, int, void *)",
+   "aliases": [],
+   "protoFromC": true
+  },
+  {
+   "id": "hook:ov093:0x021C5840",
+   "name": "BTL_SERVER_FLOW_PushEffectivenessMessageList",
+   "region": "ov093",
+   "addr": "0x021C5840",
+   "key": "ov093:0x021C5840",
+   "events": [],
+   "proto": "void (void *, unsigned int, void *, void *, int)",
    "aliases": [],
    "protoFromC": true
   },
@@ -13746,6 +15182,28 @@
     "battle.item"
    ],
    "proto": "unsigned short (void *)",
+   "aliases": [],
+   "protoFromC": true
+  },
+  {
+   "id": "hook:ov093:0x021EA678",
+   "name": "BTLV_CORE_PrintSideMessage",
+   "region": "ov093",
+   "addr": "0x021EA678",
+   "key": "ov093:0x021EA678",
+   "events": [],
+   "proto": "void (void *, unsigned short, void *)",
+   "aliases": [],
+   "protoFromC": true
+  },
+  {
+   "id": "hook:ov093:0x021EA694",
+   "name": "BTLV_CORE_PrintTaggedMessage",
+   "region": "ov093",
+   "addr": "0x021EA694",
+   "key": "ov093:0x021EA694",
+   "events": [],
+   "proto": "void (void *, unsigned short, void *)",
    "aliases": [],
    "protoFromC": true
   },
