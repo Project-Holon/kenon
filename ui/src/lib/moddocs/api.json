@@ -11055,7 +11055,7 @@
     "int32_t argc"
    ],
    "what": "Registers a script command of the mod's own, which map scripts call by name with argc values. In kenon it shows as a block in the script editor.",
-   "result": "0; -1 when the command is refused.",
+   "result": "0; -1 when another mod already has the name. argc -1 takes any count.",
    "notes": [],
    "tiers": [
     "c"

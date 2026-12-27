@@ -219,7 +219,7 @@ export default {
     battle_work_set: { what: "Sets one of the four numbers (slots 0 to 3) the move, Ability or item keeps while it is on the field.", result: "0; -1 when no battle code runs or the call is refused.", tiers: ["c"] },
     battle_field_add: { what: "Adds a field or side effect of the mod's own that answers the battle events in points. Up to 32 effects are on the field at once.", result: "0; -1 when no battle code runs or the call is refused.", tiers: ["c"] },
     battle_field_remove: { what: "Removes a field or side effect of the mod's own.", result: "0; -1 when no battle code runs or the call is refused.", tiers: ["c"] },
-    script_command: { what: "Registers a script command of the mod's own, which map scripts call by name with argc values. In kenon it shows as a block in the script editor.", result: "0; -1 when the command is refused.", tiers: ["c"] },
+    script_command: { what: "Registers a script command of the mod's own, which map scripts call by name with argc values. In kenon it shows as a block in the script editor.", result: "0; -1 when another mod already has the name. argc -1 takes any count.", tiers: ["c"] },
     species_learns: { what: "Whether a species (and form) can learn a move, and how: by level up (at or below the level given, or at any level for 0), by a TM or HM, or as an egg move.", result: "A bit mask: 1 level up, 2 TM or HM, 4 egg move; 0 when it cannot; -1 for a species or move past the list.", tiers: ["c"] },
     species_shiny: { what: "Whether a personality value is shiny for a species.", tiers: ["c"], rule: "shiny[m]" },
     dex_caught: { what: "Whether a species is registered as caught.", tiers: ["c"], rule: "caught[s]" },
