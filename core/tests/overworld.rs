@@ -365,7 +365,7 @@ fn an_overworld_txt_line_is_shown_and_becomes_a_row() {
 }
 
 #[test]
-fn an_added_character_needs_eidos_0_2_14() {
+fn an_added_character_needs_eidos_0_3_0() {
     let Some((bridge, _dir)) = bridge() else {
         return;
     };
@@ -374,5 +374,5 @@ fn an_added_character_needs_eidos_0_2_14() {
     overworld::add(&bridge, like, &png, "").unwrap();
     let features = Features::parse(include_str!("../src/features.json")).unwrap();
     let project = bridge.project().unwrap();
-    assert_eq!(need(project, &features).version, Version::parse("0.2.14"));
+    assert_eq!(need(project, &features).version, Version::parse("0.3.0"));
 }
