@@ -525,8 +525,14 @@ fn an_added_ability_works_like_another_and_follows_a_removal() {
         Some(row(&[("stages", "9")]))
     )
     .is_err());
-    // The same base twice is refused.
-    let twice = [row(&[]), row(&[])].concat();
+    // The same base twice is refused unless it is marked for it (Intimidate
+    // is, Levitate is not).
+    let twice = {
+        handlers::Row::from([26, 26].map(|base| handlers::Part {
+            base,
+            keys: Default::default(),
+        }))
+    };
     assert!(handlers::set(project, "ability", &params, b, Some(twice)).is_err());
     // Several bases: tuned Intimidate plus Drizzle (2); Levitate (26) and
     // Truant (54) share work slot 0 and are refused together.

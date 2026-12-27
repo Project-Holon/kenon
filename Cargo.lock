@@ -1788,7 +1788,7 @@ dependencies = [
 
 [[package]]
 name = "kenon"
-version = "0.2.8"
+version = "0.2.9"
 dependencies = [
  "base64 0.22.1",
  "kenon-core",
@@ -1804,7 +1804,7 @@ dependencies = [
 
 [[package]]
 name = "kenon-core"
-version = "0.2.8"
+version = "0.2.9"
 dependencies = [
  "eidos-mod",
  "flate2",

@@ -6,6 +6,7 @@ Adds GIF import for battle sprites and battle effects that depend on terrain or 
 
 ### Battle Sprites
 - **GIF Import**: Added `Battle animation...` to a Pokémon's `Pictures` tab. It imports a GIF for the front or back sprite, with an optional shiny GIF. Front and back share 15 colors. Animations too large for one sprite sheet require eidos 0.3.1.
+- **Blank Sprites**: Fixed blank battle sprites from kenon 0.2.6 to 0.2.8, which could crash the game at the start of a battle. Open the project in 0.2.9 and export the mod again.
 - **Animations from Scratch**: The same window adds PNG or blank frames, duplicates, reorders and deletes them, and sets the time of each one.
 
 ### Battle Effects

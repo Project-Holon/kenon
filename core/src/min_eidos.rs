@@ -123,6 +123,19 @@ pub fn uses(project: &Project) -> Vec<String> {
                 let Some((_, value)) = body.split_once('=') else {
                     continue;
                 };
+                // One base twice on a handler line.
+                if name.ends_with("_handlers.txt") {
+                    let mut bases: Vec<&str> = value
+                        .split('+')
+                        .filter_map(|p| p.split_whitespace().next())
+                        .collect();
+                    let all = bases.len();
+                    bases.sort_unstable();
+                    bases.dedup();
+                    if bases.len() < all {
+                        out.push(format!("{file} repeat"));
+                    }
+                }
                 for word in value.split(|c: char| c.is_whitespace() || c == '+') {
                     let w = word.split('=').next().unwrap_or("");
                     if !w.is_empty() {

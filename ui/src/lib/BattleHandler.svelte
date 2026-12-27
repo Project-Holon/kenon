@@ -33,6 +33,8 @@
     keys: Record<string, Builtin>;
     notes: string[];
     work?: number[];
+    /// Of those, the ones that are only worth a warning.
+    work_warn?: number[];
     /// Takes no condition / may come more than once on a line.
     no_while?: boolean;
     repeat?: boolean;
@@ -232,7 +234,7 @@
   // The newest eidos version the chosen effects need, when the installed one is older.
   const needed = $derived(
     parts
-      .flatMap((p) => [keyOf(p.base), ...(p.values.while ? ["while"] : [])])
+      .flatMap((p) => [keyOf(p.base), ...(p.values.while ? ["while"] : []), ...(parts.some((q) => q !== p && q.base === p.base) ? ["repeat"] : [])])
       .map((k) => params?.needs[k])
       .filter((v) => v !== undefined)
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
@@ -290,13 +292,15 @@
   // NO_ABILITY_CODE): a copy would do nothing.
   const NO_CODE = [35, 48, 82, 99, 118, 121];
   const noCode = (b: number) => table === "abilities" && b !== id && NO_CODE.includes(b);
+  const shared = (a: number, b: number) => (entryOf(a)?.work ?? []).filter((s) => entryOf(b)?.work?.includes(s));
+  const warned = (a: number, b: number) => [...(entryOf(a)?.work_warn ?? []), ...(entryOf(b)?.work_warn ?? [])];
+  const risky = $derived(parts.some((p, i) => parts.slice(i + 1).some((q) => shared(p.base, q.base).some((s) => warned(p.base, q.base).includes(s)))));
   function blocked(b: number, at: number) {
     if (noCode(b)) return true;
     // A base whose own line joins several bases cannot be joined again
     // (eidos refuses it).
     if (b !== id && (rows[String(b)]?.length ?? 0) > 1) return true;
-    const slots = entryOf(b)?.work ?? [];
-    return parts.some((p, j) => j !== at && ((p.base === b && !entryOf(b)?.repeat) || (entryOf(p.base)?.work ?? []).some((s) => slots.includes(s))));
+    return parts.some((p, j) => j !== at && ((p.base === b && !entryOf(b)?.repeat) || shared(b, p.base).some((s) => !warned(b, p.base).includes(s))));
   }
   // Number boxes in reading order: what changes, then by how much and how
   // often.
@@ -414,6 +418,7 @@
     {#if table === "abilities" && parts.some((p) => p.base < 0x10000 && p.values.while)}
       <p class="muted note">Trapping and Skill Swap checks ignore the condition.</p>
     {/if}
+    {#if risky}<p class="muted note">These effects share a counter and can interfere with each other.</p>{/if}
     {#if needed}<p class="muted note">Requires eidos {needed} or later.</p>{/if}
   {/if}
 </div>

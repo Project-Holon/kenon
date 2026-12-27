@@ -107,6 +107,10 @@ pub fn params(kind: &str, file: Option<&Path>) -> Result<Params, String> {
     join(&mut out.entries, bundled.get(kind));
     if !knows_while {
         add_marks(&mut out.entries, bundled.get(kind));
+        let feature = format!("tables/{kind}_handlers.txt repeat");
+        if let Some(v) = features.0.get(&feature) {
+            out.needs.insert("repeat".into(), v.to_string());
+        }
     }
     Ok(out)
 }
@@ -344,10 +348,22 @@ fn check_value(keys: &Value, key: &str, value: &str) -> Result<String, String> {
 /// The factor work slots a base's handlers use ("work" in the reference;
 /// none when it does not say).
 fn work(params: &Params, base: usize) -> Vec<u64> {
+    slots(params, base, "work")
+}
+
+/// Whether two bases keep different things in one work slot. A slot marked
+/// `work_warn` on either is only worth a warning: eidos still loads the line.
+fn clash(params: &Params, a: usize, b: usize) -> bool {
+    let (wa, wb) = (work(params, a), work(params, b));
+    let warn = [slots(params, a, "work_warn"), slots(params, b, "work_warn")].concat();
+    wa.iter().any(|s| wb.contains(s) && !warn.contains(s))
+}
+
+fn slots(params: &Params, base: usize, field: &str) -> Vec<u64> {
     params
         .entries
         .get(entry_key(base))
-        .and_then(|e| e.get("work"))
+        .and_then(|e| e.get(field))
         .and_then(Value::as_array)
         .map(|a| a.iter().filter_map(Value::as_u64).collect())
         .unwrap_or_default()
@@ -404,11 +420,7 @@ pub fn set(
         }
         // Bases that keep a counter in the same work slot (Slow Start's
         // turns, Flash Fire's flag) would overwrite each other.
-        let slots = work(params, part.base);
-        if let Some(p) = out
-            .iter()
-            .find(|p| work(params, p.base).iter().any(|s| slots.contains(s)))
-        {
+        if let Some(p) = out.iter().find(|p| clash(params, p.base, part.base)) {
             return Err(format!("{} and {} cannot be combined", p.base, part.base));
         }
         let builtin = params
@@ -560,10 +572,25 @@ mod tests {
         let p = params("ability", Some(&file)).unwrap();
         assert_eq!(p.needs["stat_ratio"], "0.3.1");
         assert_eq!(p.needs["while"], "0.3.1");
+        assert_eq!(p.needs["repeat"], "0.3.1");
         assert!(!p.needs.contains_key("grass_pelt"));
         assert_eq!(p.entries["start_terrain"]["keys"]["terrain"], "electric");
         // Listed for its condition, with no keys that eidos would refuse.
         assert_eq!(p.entries["22"]["keys"], serde_json::json!({}));
+    }
+
+    #[test]
+    fn a_shared_slot_is_refused_or_a_warning() {
+        let entry = |work: Value, warn: Value| serde_json::json!({"keys": {}, "work": work, "work_warn": warn});
+        let mut p = params("ability", None).unwrap();
+        p.entries = serde_json::json!({
+            "1": entry([0].as_slice().into(), Value::Null),
+            "2": entry([0, 1].as_slice().into(), Value::Null),
+            "3": entry([0].as_slice().into(), [0].as_slice().into()),
+        });
+        assert!(clash(&p, 1, 2));
+        assert!(!clash(&p, 1, 3));
+        assert!(!clash(&p, 3, 2));
     }
 
     #[test]
@@ -605,14 +632,14 @@ mod tests {
             "ability",
             &p,
             166,
-            row("22 while=sun + 22 while=rain")
+            row("5 while=sun + 5 while=rain")
         )
         .is_err());
         let mut p = p;
         p.entries["22"]["no_while"] = Value::Bool(true);
         assert!(set(&project, "ability", &p, 165, row("22 while=rain")).is_err());
         let used = crate::min_eidos::uses(&project);
-        for f in ["while", "stat_ratio"] {
+        for f in ["while", "stat_ratio", "repeat"] {
             assert!(used.contains(&format!("tables/ability_handlers.txt {f}")));
         }
     }
