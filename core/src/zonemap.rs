@@ -419,8 +419,9 @@ pub fn add_event(
             set(&mut record, "eventFlag", 0);
         }
         "warp" => {
-            set(&mut record, "x", mx << 4);
-            set(&mut record, "z", mz << 4);
+            // The middle of the tile, as every warp of the game.
+            set(&mut record, "x", (mx << 4) + 8);
+            set(&mut record, "z", (mz << 4) + 8);
             set(&mut record, "sizeX", 1);
             set(&mut record, "sizeZ", 1);
         }

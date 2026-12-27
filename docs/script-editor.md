@@ -228,7 +228,7 @@ A change of a command changes its calls in every saved and open script, its name
 the mod's C files. A value that is new in a call is 0. What the function does with a renamed or removed value is for the
 modder to change: the build shows the lines. A command that a saved script uses cannot be deleted.
 
-**How a call works.** A call is eidos's command 1000, which needs eidos 0.2.14 or later:
+**How a call works.** A call is eidos's command 1000, which needs eidos 0.3.0 or later:
 
 | Bytes | Holds |
 |---|---|

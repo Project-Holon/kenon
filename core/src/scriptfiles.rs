@@ -106,7 +106,7 @@ pub fn list(bridge: &Bridge) -> Result<Vec<ScriptFile>, Error> {
         let project = bridge.project();
         project.is_some_and(|p| p.member(ARCHIVE, file.into()).is_some())
     };
-    for zone in world::zones(bridge)?.iter() {
+    for zone in world::zones(bridge)?.iter().filter(|z| !z.unused) {
         let (file, bank) = scripts::zone_script_file(bridge, zone.id)?;
         let about = files.entry(file).or_insert_with(|| ScriptFile {
             file,

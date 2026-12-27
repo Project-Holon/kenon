@@ -1421,9 +1421,9 @@ pub fn shared_files(bridge: &Bridge) -> Vec<(u16, u16, u16, u16)> {
 /// Every event and map script of the game, with the script it runs.
 pub fn script_uses(bridge: &Bridge) -> Result<std::sync::Arc<Vec<ScriptUse>>, Error> {
     bridge.cached("script-uses", || {
-        let zones = crate::world::zones(bridge)?.len();
+        let zones = crate::world::zones(bridge)?;
         let mut out = Vec::new();
-        for zone in 0..zones {
+        for zone in zones.iter().filter(|z| !z.unused).map(|z| z.id) {
             let Ok(mut ctx) = Ctx::new(bridge, zone) else {
                 continue;
             };

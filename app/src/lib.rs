@@ -2683,6 +2683,28 @@ async fn zones(state: State<'_, AppState>) -> Result<Arc<Vec<kenon_core::world::
 }
 
 #[tauri::command]
+async fn own_interior(
+    state: State<'_, AppState>,
+    zone: usize,
+    warp: usize,
+) -> Result<usize, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::newmap::own_interior(&bridge, zone, warp).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn rename_map(state: State<'_, AppState>, zone: usize, name: String) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::newmap::rename(&bridge, zone, &name).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn remove_map(state: State<'_, AppState>, zone: usize) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::newmap::remove(&bridge, zone).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn describe_changes(
     state: State<'_, AppState>,
 ) -> Result<Vec<kenon_core::changes::ChangeInfo>, String> {
@@ -3840,6 +3862,9 @@ pub fn run() {
             copy_event,
             event_record,
             insert_event,
+            own_interior,
+            rename_map,
+            remove_map,
             move_events,
             prop_record,
             insert_prop,

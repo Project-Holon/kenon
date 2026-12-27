@@ -28,6 +28,8 @@ use crate::tables::{bank_strings, BankRef};
 
 const ZONE_HEADERS: u16 = 12;
 const ZONE_RECORD: usize = 48;
+/// The maps the game has. A mod's own come after them (crate::newmap).
+pub const GAME_ZONES: usize = 427;
 const EVENT_FILES: u16 = 125;
 const PLACE_NAMES: BankRef = BankRef {
     archive: 2,
@@ -43,6 +45,10 @@ pub struct Zone {
     pub place: String,
     /// The map's own name: "Castelia City, Pokémon Center".
     pub name: String,
+    /// A map the mod adds.
+    pub added: bool,
+    /// A row between the game's maps and the mod's that no map uses.
+    pub unused: bool,
     pub place_id: u16,
     pub matrix: u16,
     pub event_data: u16,
@@ -93,6 +99,15 @@ fn map_name(id: usize, place: &str) -> String {
     }
 }
 
+/// What a map is called behind its place's name ("Pokémon Center").
+pub fn inner_name(zone: &Zone) -> String {
+    zone.name
+        .strip_prefix(&zone.place)
+        .and_then(|n| n.strip_prefix(", "))
+        .unwrap_or_default()
+        .into()
+}
+
 /// Every zone with its place name.
 pub fn zones(bridge: &Bridge) -> Result<Arc<Vec<Zone>>, Error> {
     bridge.cached("zones", || {
@@ -101,6 +116,7 @@ pub fn zones(bridge: &Bridge) -> Result<Arc<Vec<Zone>>, Error> {
             index: 0,
         })?;
         let names = bank_strings(bridge, &PLACE_NAMES);
+        let added = crate::newmap::names(bridge);
         Ok(headers
             .chunks(ZONE_RECORD)
             .filter(|r| r.len() == ZONE_RECORD)
@@ -115,7 +131,12 @@ pub fn zones(bridge: &Bridge) -> Result<Arc<Vec<Zone>>, Error> {
                     .unwrap_or_else(|| format!("Zone {id}"));
                 Zone {
                     id,
-                    name: map_name(id, &place),
+                    name: match added.get(&id) {
+                        Some(name) => format!("{place}, {name}"),
+                        None => map_name(id, &place),
+                    },
+                    added: added.contains_key(&id),
+                    unused: id >= GAME_ZONES && !added.contains_key(&id),
                     place,
                     place_id: place_id as u16,
                     matrix: rd16(r, 0x04).unwrap_or(0),
@@ -281,7 +302,7 @@ pub fn place(bridge: &Bridge, zone: usize) -> Result<Vec<ZoneView>, Error> {
     let placed = trainer_locations(bridge)?;
     Ok(zones
         .iter()
-        .filter(|z| z.place_id == at.place_id)
+        .filter(|z| z.place_id == at.place_id && !z.unused)
         .map(|z| ZoneView {
             zone: z.clone(),
             trainers: placed

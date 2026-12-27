@@ -560,7 +560,7 @@ mod lang_tests {
         project.write_member(48, 0, &table(0x3005)).unwrap();
         assert!(uses(&project).contains(&"a/0/4/8 codes".to_string()));
         let need = need(&project, &Features::parse(BUNDLED).unwrap());
-        assert_eq!(need.version, Version::parse("0.2.14"));
+        assert_eq!(need.version, Version::parse("0.3.0"));
     }
 
     #[test]

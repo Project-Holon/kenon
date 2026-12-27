@@ -6,7 +6,7 @@
 //! sprite file, or into a file of its own past the game's when other codes
 //! share it (the row then points there). A new character is a row
 //! appended past the game's 799, copied from another code's row, with a
-//! code from 0x3000 to 0x3EFF and a sprite file of its own: eidos (0.2.14)
+//! code from 0x3000 to 0x3EFF and a sprite file of its own: eidos (0.3.0)
 //! finds such a row by the code it holds (sdk/ow_sprites.c). Names live
 //! in the project's names file (crate::scriptnames, `look` lines).
 //!

@@ -2,11 +2,24 @@
 
 ## 0.3.0
 
+Adds custom interiors for any door, and fixes trainer sprites in battle, imported summary pictures and false errors in rules.
+
+### Maps
+- **New Interiors**: Added `Make its own copy` to a door's warp. The door gets its own copy of the interior behind it, with its own objects, people, scripts and text, and an exit back to the same door. Before turning the mod off, players must leave an added map and save.
+- **Warp Exits**: A door's warp now shows where the exit of its interior leads, with a `Go there` button.
+- **Warp Position**: Fixed new warps being placed half a tile off.
+- **Object Model**: The next object added to a map uses the model chosen last.
+- **Selection**: Fixed the panel still displaying a selected object after clicking a person, sign or warp.
+
 ### Battle Sprites
 - **Summary Pictures from GIFs**: Fixed the summary and Pokédex picture of an imported animation having scrambled tiles. Projects made with 0.2.9 are repaired when opened. Export the mod again to include the fix.
 
 ### Trainers
 - **Front Sprites in Battle**: Fixed edits to a trainer's front sprite not appearing in battle. Projects made with earlier versions are updated when opened. Export the mod again to include the fix.
+
+### Rules
+- **Rule Checker**: Fixed false errors on fields and actions added in eidos 0.3.0: `shiny_odds` and `shiny_mode` on `mon.create`, and `battle.code` rules.
+- **Required Version**: Fixed features of eidos 0.3.0 being listed as requiring 0.2.14, a version that was never released.
 
 ## 0.2.9
 

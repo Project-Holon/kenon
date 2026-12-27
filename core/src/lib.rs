@@ -38,6 +38,7 @@ pub mod min_eidos;
 pub mod move_anims;
 pub mod move_kinds;
 pub mod nanr;
+pub mod newmap;
 pub mod nftr;
 pub mod nsbmd;
 pub mod overworld;

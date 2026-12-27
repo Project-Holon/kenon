@@ -243,7 +243,7 @@
         {#if c.sprite}
           <p class="muted small">
             A sheet holds the {c.frames} frames left to right, {c.width}x{c.height} each, with at most 15 colours and see-through
-            pixels. Save the sprite sheet to start from the current one. Added characters require eidos 0.2.14 or later.
+            pixels. Save the sprite sheet to start from the current one. Added characters require eidos 0.3.0 or later.
           </p>
         {/if}
       </div>

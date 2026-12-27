@@ -389,6 +389,9 @@ fn zone_headers(
             out.push(line(place(z), "", "settings changed"));
         }
     }
+    for z in zones.iter().flat_map(|zs| zs.iter()).filter(|z| z.added) {
+        out.push(line(format!("{} (map {})", z.name, z.id), "", "new map"));
+    }
     out
 }
 

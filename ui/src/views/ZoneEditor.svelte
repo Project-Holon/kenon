@@ -4,7 +4,7 @@
   import { asset, saveTextBank, sounds, textBank, type SoundInfo } from "../lib/backend";
   import { tableEntries, tableRecord, type Entry, type Value } from "../lib/tables";
   import { play } from "../lib/sfx";
-  import { once } from "morphe/cache.svelte";
+  import { forget, once } from "morphe/cache.svelte";
   import { FLAG_BLOCKED, kindName, tileCss, tileLabel, tileRgb } from "../lib/terrain";
   import TableEditor from "./TableEditor.svelte";
   import WildEditor from "./WildEditor.svelte";
@@ -51,6 +51,10 @@
     encounters: number | null;
     music: number[];
     textBank?: number;
+    place: string;
+    matrix: number;
+    added: boolean;
+    unused: boolean;
   }
   interface ZoneMap {
     zone: ZoneInfo;
@@ -1134,6 +1138,7 @@
     if (e.button !== 0 || space || adding || tool !== "select") return;
     e.stopPropagation();
     picked = ev;
+    pickedProp = null;
     sel = null;
     edits = {};
     play("select");
@@ -1614,6 +1619,82 @@
     return kind.startsWith("Shared") && scriptTitles[id] ? `${kind}: ${scriptTitles[id]}` : kind;
   };
   const itemName = (id: number) => items[id]?.name || `Item ${id}`;
+
+  // ---- interiors ----
+
+  // Where the picked warp's arrival warp leads: the way back out. Only an
+  // interior (a map with a grid of its own) can be copied for a door.
+  let wayBack = $state<number | null>(null);
+  let isInterior = $state(false);
+  $effect(() => {
+    const ev = picked;
+    wayBack = null;
+    isInterior = false;
+    if (ev?.kind !== "warp" || ev.toZone === null) return;
+    const [to, exit] = [ev.toZone, value(ev, "exitId")];
+    invoke<ZoneMap>("zone_map", { zone: to })
+      .then((m) => {
+        if (picked !== ev) return;
+        wayBack = m.events.find((e) => e.kind === "warp" && e.index === exit)?.toZone ?? null;
+        isInterior = wayBack !== null && allZones[to]?.matrix !== allZones[current]?.matrix;
+      })
+      .catch(() => {});
+  });
+
+  // The maps of this place, with the ones added since the editor opened.
+  const places = $derived([
+    ...zones.filter((z) => !allZones.length || !allZones[z.id]?.unused).map((z) => ({ id: z.id, label: allZones[z.id]?.name ?? z.label })),
+    ...allZones.filter((a) => a.added && !zones.some((z) => z.id === a.id) && a.place === allZones[zones[0]?.id]?.place).map((a) => ({ id: a.id, label: a.name })),
+  ]);
+
+  async function reloadZones() {
+    allZones = await invoke<ZoneInfo[]>("zones");
+    forget("zone-names");
+  }
+
+  async function ownInterior(ev: MapEvent) {
+    busy = true;
+    try {
+      const made = await invoke<number>("own_interior", { zone: current, warp: ev.index });
+      play("save");
+      onSaved();
+      await reloadZones();
+      switchZone(made);
+    } catch (err) {
+      error = String(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function renameMap(name: string) {
+    try {
+      await invoke("rename_map", { zone: current, name });
+      play("save");
+      onSaved();
+      await reloadZones();
+      await load(false);
+    } catch (err) {
+      error = String(err);
+    }
+  }
+
+  // Back to the map its exit leads to.
+  async function removeMap() {
+    const out = map?.events.find((e) => e.kind === "warp")?.toZone ?? null;
+    busy = true;
+    try {
+      await invoke("remove_map", { zone: current });
+      play("cancel");
+      onSaved();
+      await reloadZones();
+      if (out !== null) switchZone(out);
+    } catch (err) {
+      error = String(err);
+    } finally {
+      busy = false;
+    }
+  }
   const zoneName = (id: number) => {
     const z = allZones[id];
     return z ? z.name : `Map ${id}`;
@@ -1807,7 +1888,7 @@
     [-1, "Nobody"],
     ...trainers.filter((t) => t.index > 0).map((t) => [t.index, `${t.name || `Trainer ${t.index}`} (${t.index})`] as [number, string]),
   ]);
-  const zoneOptions = $derived(allZones.map((z) => [z.id, z.name] as [number, string]));
+  const zoneOptions = $derived(allZones.filter((z) => !z.unused).map((z) => [z.id, z.name] as [number, string]));
   const itemOptions = $derived(items.map((it) => [it.index, it.name || `Item ${it.index}`] as [number, string]));
   const musicOptions = $derived(music.map((m) => [m.index, m.name] as [number, string]));
   const hoverIndex = $derived(hover && map ? hover.z * map.width + hover.x : -1);
@@ -1839,7 +1920,7 @@
   const showTiles = $derived(look === "tiles" || !renderOk || painting || sel !== null);
   const commonKinds = $derived([...new Set([...palette.map((p) => p.terrain), 0, 4, 6, 8, 0x0c, 0x3d, 0x3f, 0x72, 0x73, 0x74, 0x75])]);
   const hint = $derived(
-    adding ? `Click on the map to place a ${ADDS.find((a) => a[0] === adding)![1].toLowerCase()}. Esc cancels.` : HINT[tool],
+    adding ? `Click on the map to place ${adding === "prop" ? "an" : "a"} ${ADDS.find((a) => a[0] === adding)![1].toLowerCase()}. Esc cancels.` : HINT[tool],
   );
 </script>
 
@@ -1876,9 +1957,9 @@
     <button onclick={() => (play("cancel"), onBack())}>World map</button>
     <button onclick={zoneScripts}>Scripts</button>
     <h2>{map?.zone.name ?? ""}</h2>
-    {#if zones.length > 1}
+    {#if places.length > 1}
       <select value={current} onchange={(e) => switchZone(Number((e.currentTarget as HTMLSelectElement).value))} aria-label="Map">
-        {#each zones as z}<option value={z.id}>{z.label}</option>{/each}
+        {#each places as z}<option value={z.id}>{z.label}</option>{/each}
       </select>
     {/if}
     <div class="spacer"></div>
@@ -2121,7 +2202,7 @@
           <img class="prop-pic" src={propThumb(pr.model)} alt="" />
           <div class="title">
             <strong>{objectName(pr.model)}</strong>
-            <span class="muted">at {pr.x}, {pr.z}{infoOf(pr) ? `, ${infoOf(pr).width} x ${infoOf(pr).depth} tiles` : ""}</span>
+            <span class="muted">at {pr.x}, {pr.z}{infoOf(pr) ? `, ${+infoOf(pr).width.toFixed(1)} x ${+infoOf(pr).depth.toFixed(1)} tiles` : ""}</span>
           </div>
         </div>
         {#if !readOnly}
@@ -2153,6 +2234,7 @@
                   }
                   const [chunk, index] = made;
                   undo = undo.filter((s) => !s.t.endsWith("rop"));
+                  newModel = model;
                   play("save");
                   onSaved();
                   renderStamp++;
@@ -2345,7 +2427,18 @@
             />
           </label>
           {#if ev.toZone !== null}
-            <button onclick={() => switchZone(ev.toZone!)}>Go there</button>
+            {#if wayBack !== null}
+              <div class="field">
+                <span>Its exit leads to</span>
+                <span>{wayBack === current ? "This map" : zoneName(wayBack)}</span>
+              </div>
+            {/if}
+            <div class="row">
+              <button onclick={() => switchZone(ev.toZone!)}>Go there</button>
+              {#if !readOnly && isInterior}
+                <button onclick={() => ownInterior(ev)} disabled={busy} title="Copies the interior for this door. Changes to the copy leave the original as it is.">Make its own copy</button>
+              {/if}
+            </div>
           {/if}
         {:else if ev.kind === "bg"}
           <label class="field">
@@ -2640,6 +2733,18 @@
           {/each}
         </div>
         {#if ptab === "main"}
+        {#if allZones[current]?.added && !readOnly}
+          <label class="field">
+            <span>Name</span>
+            <input
+              value={allZones[current].name.slice(allZones[current].place.length + 2)}
+              disabled={busy}
+              onchange={(e) => renameMap((e.currentTarget as HTMLInputElement).value)}
+            />
+          </label>
+          <div class="row"><button onclick={removeMap} disabled={busy}>Delete map</button></div>
+          <p class="muted">Players must leave this map and save before they turn the mod off.</p>
+        {/if}
         <section>
           {#if !counts.some(([, l]) => l.length)}
             <p class="muted">Nothing placed yet. Pick something under Add on the left, then click the map.</p>
