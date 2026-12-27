@@ -52,7 +52,14 @@ pub struct Params {
     pub keys: Value,
     /// id to {"keys": {key: built-in value}, "notes": [...]}.
     pub entries: Value,
+    /// Named bases and keys kenon knows and the eidos of `source` does not,
+    /// with the first version that reads them.
+    pub needs: BTreeMap<String, String>,
 }
+
+/// The condition a part takes unless its base is marked `no_while` or not
+/// listed: it works only while the state holds. No key of the base's own.
+pub const WHILE: &str = "while";
 
 fn parse(text: &str) -> Result<Value, String> {
     let v: Value = serde_json::from_str(text).map_err(|e| format!("handler_params.json: {e}"))?;
@@ -63,18 +70,68 @@ fn parse(text: &str) -> Result<Value, String> {
 }
 
 /// The reference: the one at `file` when given and readable, else the
-/// bundled copy.
+/// bundled copy. What only the bundled copy has is added, so a mod can be
+/// made for an eidos that is not out yet.
 pub fn params(kind: &str, file: Option<&Path>) -> Result<Params, String> {
     let (source, v) = match file.and_then(|f| std::fs::read_to_string(f).ok().map(|t| (f, t))) {
         Some((f, text)) => (f.display().to_string(), parse(&text)?),
         None => ("bundled".to_string(), parse(BUNDLED)?),
     };
-    Ok(Params {
+    let mut out = Params {
         source,
         eidos: v.get("eidos").and_then(Value::as_str).map(str::to_string),
         keys: v.get("keys").cloned().unwrap_or(Value::Null),
         entries: v.get(kind).cloned().unwrap_or(Value::Null),
-    })
+        needs: BTreeMap::new(),
+    };
+    let bundled = parse(BUNDLED)?;
+    let features = crate::min_eidos::Features::load(None)?;
+    let mut join = |to: &mut Value, from: Option<&Value>| {
+        let (Some(to), Some(from)) = (to.as_object_mut(), from.and_then(Value::as_object)) else {
+            return;
+        };
+        for (name, value) in from {
+            // A game id that is not listed takes no keys in that eidos.
+            if name.parse::<usize>().is_ok() || to.contains_key(name) {
+                continue;
+            }
+            to.insert(name.clone(), value.clone());
+            let feature = format!("tables/{kind}_handlers.txt {name}");
+            if let Some(v) = features.0.get(&feature) {
+                out.needs.insert(name.clone(), v.to_string());
+            }
+        }
+    };
+    let knows_while = out.keys.get(WHILE).is_some();
+    join(&mut out.keys, bundled.get("keys"));
+    join(&mut out.entries, bundled.get(kind));
+    if !knows_while {
+        add_marks(&mut out.entries, bundled.get(kind));
+    }
+    Ok(out)
+}
+
+/// The list of an eidos from before `while` does not say which bases take
+/// it or may repeat, nor lists the ones with no keys: kenon's copy does.
+fn add_marks(to: &mut Value, from: Option<&Value>) {
+    let (Some(to), Some(from)) = (to.as_object_mut(), from.and_then(Value::as_object)) else {
+        return;
+    };
+    for (name, value) in from {
+        let entry = to
+            .entry(name.clone())
+            .or_insert_with(|| serde_json::json!({"keys": {}, "notes": []}));
+        for mark in ["no_while", "repeat"] {
+            if let Some(m) = value.get(mark) {
+                entry[mark] = m.clone();
+            }
+        }
+    }
+}
+
+/// Whether a base is listed with a mark set.
+fn marked(params: &Params, base: usize, mark: &str) -> bool {
+    params.entries[entry_key(base)][mark] == Value::Bool(true)
 }
 
 impl Params {
@@ -201,8 +258,25 @@ pub fn rows(project: &Project, kind: &str) -> BTreeMap<usize, Row> {
         .collect()
 }
 
+/// The lines kenon does not edit (`code entry turn_end`, a base of a later
+/// eidos), as written. They stay as they are.
+pub fn own_lines(project: &Project, kind: &str) -> BTreeMap<usize, String> {
+    let mut lines = project.table_lines(&table_name(kind));
+    lines.retain(|_, line| parse_row(line).is_none());
+    lines
+}
+
 fn write(project: &Project, kind: &str, rows: &BTreeMap<usize, Row>) -> Result<(), String> {
-    let lines = rows.iter().map(|(id, r)| (*id, format_row(r))).collect();
+    write_all(project, kind, rows, own_lines(project, kind))
+}
+
+fn write_all(
+    project: &Project,
+    kind: &str,
+    rows: &BTreeMap<usize, Row>,
+    mut lines: BTreeMap<usize, String>,
+) -> Result<(), String> {
+    lines.extend(rows.iter().map(|(id, r)| (*id, format_row(r))));
     project
         .write_table_lines(
             &table_name(kind),
@@ -292,7 +366,7 @@ fn same(builtin: &Value, value: &str) -> bool {
 /// Sets what `id` does: works like each part's base, in order, with the
 /// part's keys changed; None or an empty row is its own built-in behaviour
 /// (a new entry: nothing). Keys left at the base's built-in value are not
-/// written, and a base may come only once.
+/// written, and a base may come only once unless it is marked `repeat`.
 pub fn set(
     project: &Project,
     kind: &str,
@@ -300,6 +374,9 @@ pub fn set(
     id: usize,
     row: Option<Row>,
 ) -> Result<(), String> {
+    if let Some(line) = own_lines(project, kind).get(&id) {
+        return Err(format!("kenon does not edit this line: {line}"));
+    }
     let mut all = rows(project, kind);
     let mut out: Row = Vec::new();
     let row = row.unwrap_or_default();
@@ -312,7 +389,7 @@ pub fn set(
         if part.base != id && all.get(&part.base).is_some_and(|r| r.len() > 1) {
             return Err(format!("{} already works like several others", part.base));
         }
-        if out.iter().any(|p| p.base == part.base) {
+        if out.iter().any(|p| p.base == part.base) && !marked(params, part.base, "repeat") {
             return Err(format!("{} is picked twice", part.base));
         }
         // An ability works only through battle code the game registers for
@@ -340,6 +417,18 @@ pub fn set(
             .and_then(|e| e.get("keys"));
         let mut keys = BTreeMap::new();
         for (k, v) in &part.keys {
+            if k == WHILE {
+                if v.is_empty() {
+                    continue;
+                }
+                if params.entries.get(entry_key(part.base)).is_none()
+                    || marked(params, part.base, "no_while")
+                {
+                    return Err(format!("{} takes no condition", entry_key(part.base)));
+                }
+                keys.insert(k.clone(), check_value(&params.keys, k, v)?);
+                continue;
+            }
             let default = builtin
                 .and_then(|b| b.get(k))
                 .ok_or_else(|| format!("the base takes no {k}"))?;
@@ -409,9 +498,15 @@ pub fn remove_type_keys(project: &Project, word: Option<&str>, id: usize) -> Res
 /// down one. Returns whether anything changed.
 pub fn remove_id(project: &Project, kind: &str, id: usize) -> Result<bool, String> {
     let old = rows(project, kind);
-    if !old.keys().any(|&i| i >= id) {
+    let own = own_lines(project, kind);
+    if !old.keys().chain(own.keys()).any(|&i| i >= id) {
         return Ok(false);
     }
+    let own = own
+        .into_iter()
+        .filter(|(i, _)| *i != id)
+        .map(|(i, line)| (if i > id { i - 1 } else { i }, line))
+        .collect();
     let shifted = old
         .into_iter()
         .filter(|(i, _)| *i != id)
@@ -427,7 +522,7 @@ pub fn remove_id(project: &Project, kind: &str, id: usize) -> Result<bool, Strin
         })
         .filter(|(_, r)| !r.is_empty())
         .collect();
-    write(project, kind, &shifted)?;
+    write_all(project, kind, &shifted, own)?;
     Ok(true)
 }
 
@@ -454,6 +549,72 @@ mod tests {
             format_row(&parse_row("13 + geomancy").unwrap()),
             "13 + geomancy"
         );
+    }
+
+    #[test]
+    fn an_older_eidos_still_lists_what_kenon_knows() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("handler_params.json");
+        let old = r#"{"format":1,"eidos":"0.3.0","keys":{"ratio":[0.1,4.0]},"ability":{"grass_pelt":{"keys":{"ratio":1.5},"notes":[]}}}"#;
+        std::fs::write(&file, old).unwrap();
+        let p = params("ability", Some(&file)).unwrap();
+        assert_eq!(p.needs["stat_ratio"], "0.3.1");
+        assert_eq!(p.needs["while"], "0.3.1");
+        assert!(!p.needs.contains_key("grass_pelt"));
+        assert_eq!(p.entries["start_terrain"]["keys"]["terrain"], "electric");
+        // Listed for its condition, with no keys that eidos would refuse.
+        assert_eq!(p.entries["22"]["keys"], serde_json::json!({}));
+    }
+
+    #[test]
+    fn lines_with_code_stay() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = Project::create(dir.path(), "test", None).unwrap();
+        let p = params("ability", None).unwrap();
+        let path = project.table_path("ability_handlers");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "166 = 33 + code entry turn_end\n").unwrap();
+        let line = "33 + code entry turn_end";
+        set(&project, "ability", &p, 165, parse_row("22")).unwrap();
+        assert_eq!(own_lines(&project, "ability")[&166], line);
+        // Not replaced by an edit, moved down with its entry.
+        assert!(set(&project, "ability", &p, 166, parse_row("22")).is_err());
+        set(&project, "ability", &p, 165, None).unwrap();
+        assert_eq!(own_lines(&project, "ability")[&166], line);
+        assert!(remove_id(&project, "ability", 165).unwrap());
+        assert_eq!(own_lines(&project, "ability")[&165], line);
+    }
+
+    #[test]
+    fn a_part_can_have_a_condition() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = Project::create(dir.path(), "test", None).unwrap();
+        let p = params("ability", None).unwrap();
+        let row = |text: &str| Some(parse_row(text).unwrap());
+        let line = "stat_ratio ratio=2 stat=speed while=electric_terrain + 22 while=rain";
+        set(&project, "ability", &p, 165, row(line)).unwrap();
+        assert_eq!(format_row(&rows(&project, "ability")[&165]), line);
+        // An entry's own effect with a condition is a change.
+        set(&project, "ability", &p, 22, row("22 while=sun")).unwrap();
+        assert!(rows(&project, "ability").contains_key(&22));
+        assert!(set(&project, "ability", &p, 165, row("22 while=fog")).is_err());
+        let twice = "stat_ratio stat=speed while=electric_terrain + stat_ratio stat=def while=grassy_terrain";
+        set(&project, "ability", &p, 166, row(twice)).unwrap();
+        assert!(set(
+            &project,
+            "ability",
+            &p,
+            166,
+            row("22 while=sun + 22 while=rain")
+        )
+        .is_err());
+        let mut p = p;
+        p.entries["22"]["no_while"] = Value::Bool(true);
+        assert!(set(&project, "ability", &p, 165, row("22 while=rain")).is_err());
+        let used = crate::min_eidos::uses(&project);
+        for f in ["while", "stat_ratio"] {
+            assert!(used.contains(&format!("tables/ability_handlers.txt {f}")));
+        }
     }
 
     #[test]

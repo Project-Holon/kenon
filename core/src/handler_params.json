@@ -97,6 +97,27 @@
   "form": [
    0,
    31
+  ],
+  "while": [
+   "electric_terrain",
+   "grassy_terrain",
+   "misty_terrain",
+   "psychic_terrain",
+   "terrain",
+   "no_terrain",
+   "sun",
+   "rain",
+   "hail",
+   "sand",
+   "no_weather",
+   "trick_room",
+   "gravity"
+  ],
+  "terrain": [
+   "electric",
+   "grassy",
+   "misty",
+   "psychic"
   ]
  },
  "move": {
@@ -2458,6 +2479,28 @@
    "notes": [
     "eidos base: the holder's Defense is `ratio` times as high while Grassy Terrain (grassy_terrain) is up."
    ]
+  },
+  "stat_ratio": {
+   "keys": {
+    "stat": "atk",
+    "ratio": 1.5
+   },
+   "notes": [
+    "eidos base: the holder's `stat` is `ratio` times as high."
+   ],
+   "repeat": true
+  },
+  "start_terrain": {
+   "keys": {
+    "terrain": "electric",
+    "turns": 5,
+    "ratio": null,
+    "hp": null
+   },
+   "notes": [
+    "eidos base: when the holder enters the battle, it starts a terrain (the one the move bases start). `ratio` and `hp` unset: the terrain's own values."
+   ],
+   "repeat": true
   }
  },
  "item": {

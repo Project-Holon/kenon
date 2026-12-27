@@ -1889,6 +1889,20 @@ fn handler_rows(
         .unwrap_or_default())
 }
 
+/// The battle handler lines kenon shows but does not edit.
+#[tauri::command]
+fn handler_own_lines(
+    state: State<AppState>,
+    table: String,
+) -> Result<std::collections::BTreeMap<usize, String>, String> {
+    let bridge = state.need_bridge()?;
+    let kind = kenon_core::handlers::kind_of(&table).ok_or("no battle handlers")?;
+    Ok(bridge
+        .project()
+        .map(|p| kenon_core::handlers::own_lines(p, kind))
+        .unwrap_or_default())
+}
+
 /// Sets what an entry does in battle (None: its own code).
 #[tauri::command]
 fn set_handler(
@@ -3779,6 +3793,7 @@ pub fn run() {
             texture_set_names,
             music_places,
             handler_rows,
+            handler_own_lines,
             named_bases,
             set_handler,
             content_item_icon,

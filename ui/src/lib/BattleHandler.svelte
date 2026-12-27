@@ -33,12 +33,17 @@
     keys: Record<string, Builtin>;
     notes: string[];
     work?: number[];
+    /// Takes no condition / may come more than once on a line.
+    no_while?: boolean;
+    repeat?: boolean;
   }
   interface Params {
     source: string;
     eidos: string | null;
     keys: Record<string, (string | number)[]>;
     entries: Record<string, Entry> | null;
+    /// What the installed eidos does not read yet, and its version.
+    needs: Record<string, string>;
   }
   interface Part {
     base: number;
@@ -54,6 +59,8 @@
 
   let params = $state<Params | null>(null);
   let rows = $state<Record<string, Part[]>>({});
+  /// Lines with a mod's own code, as written.
+  let ownLines = $state<Record<string, string>>({});
   let names = $state<string[]>([]);
   let error = $state("");
   $effect(() => {
@@ -69,6 +76,9 @@
     invoke<Record<string, Part[]>>("handler_rows", { table: t })
       .then((r) => (rows = r))
       .catch(() => (rows = {}));
+    invoke<Record<string, string>>("handler_own_lines", { table: t })
+      .then((r) => (ownLines = r))
+      .catch(() => (ownLines = {}));
   });
 
   // Battle code eidos adds that no game entry has (core handlers.rs
@@ -78,7 +88,8 @@
   const keyOf = (b: number) => named.find(([, id]) => id === b)?.[0] ?? String(b);
   const entryOf = (b: number) => params?.entries?.[keyOf(b)] ?? null;
   // "misty_terrain" -> "Misty Terrain".
-  const nameOfKey = (k: string) => k.split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+  const BLOCK_NAME: Record<string, string> = { stat_ratio: "Stat multiplier", start_terrain: "Start a terrain" };
+  const nameOfKey = (k: string) => BLOCK_NAME[k] ?? k.split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
   // Several bases at once needs an eidos that knows which ones clash: its
   // list then names each base's work slots.
   const multi = $derived(!!params?.entries && Object.values(params.entries).some((e) => "work" in e));
@@ -90,6 +101,7 @@
   function editOf(p: Part): Edit {
     const values: Record<string, string> = {};
     for (const [k, b] of Object.entries(entryOf(p.base)?.keys ?? {})) values[k] = p.keys[k] ?? (b === null ? "" : String(b));
+    if (p.keys.while) values.while = p.keys.while;
     return { base: p.base, values };
   }
   function reset() {
@@ -108,7 +120,7 @@
     b !== undefined && (b === null ? v === "" : String(b) === v || (typeof b === "number" && v !== "" && Number(v) === b));
   function changed(e: Edit): Part {
     const builtin = entryOf(e.base)?.keys ?? {};
-    return { base: e.base, keys: Object.fromEntries(Object.entries(e.values).filter(([k, v]) => !isSame(builtin[k], v))) };
+    return { base: e.base, keys: Object.fromEntries(Object.entries(e.values).filter(([k, v]) => (k === "while" ? v !== "" : !isSame(builtin[k], v)))) };
   }
   const current = $derived(parts.map(changed));
   const dirty = $derived.by(() => {
@@ -168,6 +180,7 @@
     stages: "Stages",
     status: "Condition",
     weather: "Weather",
+    terrain: "Terrain",
     type: "Type",
     chance: "Chance (%)",
     ratio: "Multiplier",
@@ -203,6 +216,28 @@
     one_hit: "Moves Parental Bond hits once",
   };
   const WEATHER_LABEL: Record<string, string> = { sun: "Harsh sunlight", rain: "Rain", hail: "Hail", sand: "Sandstorm" };
+  const WHILE_LABEL: Record<string, string> = {
+    electric_terrain: "Electric Terrain",
+    grassy_terrain: "Grassy Terrain",
+    misty_terrain: "Misty Terrain",
+    psychic_terrain: "Psychic Terrain",
+    terrain: "Any terrain",
+    no_terrain: "No terrain",
+    ...WEATHER_LABEL,
+    no_weather: "No weather",
+    trick_room: "Trick Room",
+    gravity: "Gravity",
+  };
+  const conditions = $derived((params?.keys.while ?? []).map(String));
+  // The newest eidos version the chosen effects need, when the installed one is older.
+  const needed = $derived(
+    parts
+      .flatMap((p) => [keyOf(p.base), ...(p.values.while ? ["while"] : [])])
+      .map((k) => params?.needs[k])
+      .filter((v) => v !== undefined)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      .pop(),
+  );
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   function keyLabel(e: Entry, k: string) {
     const [name, n] = k.split(".");
@@ -215,7 +250,7 @@
     if (name === "stat") return allowed.map((s) => [String(s), STAT_LABEL[String(s)] ?? String(s)]);
     if (name === "weather") return allowed.map((s) => [String(s), WEATHER_LABEL[String(s)] ?? cap(String(s))]);
     if (name === "kind") return allowed.map((s) => [String(s), KIND_LABEL[String(s)] ?? cap(String(s))]);
-    if (allowed.every((s) => typeof s === "string")) return allowed.map((s) => [String(s), cap(String(s))]);
+    if (name !== "hp" && allowed.every((s) => typeof s === "string")) return allowed.map((s) => [String(s), cap(String(s))]);
     if (name === "stages") {
       const out: [string, string][] = [];
       for (let n = Number(allowed[0] ?? -6); n <= Number(allowed[1] ?? 6); n++) if (n) out.push([String(n), n > 0 ? `+${n}` : String(n)]);
@@ -261,11 +296,11 @@
     // (eidos refuses it).
     if (b !== id && (rows[String(b)]?.length ?? 0) > 1) return true;
     const slots = entryOf(b)?.work ?? [];
-    return parts.some((p, j) => j !== at && (p.base === b || (entryOf(p.base)?.work ?? []).some((s) => slots.includes(s))));
+    return parts.some((p, j) => j !== at && ((p.base === b && !entryOf(b)?.repeat) || (entryOf(p.base)?.work ?? []).some((s) => slots.includes(s))));
   }
   // Number boxes in reading order: what changes, then by how much and how
   // often.
-  const KEY_ORDER = ["kind", "stat", "stages", "status", "type", "weather", "chance", "ratio", "power", "damage", "accuracy", "priority", "turns", "hp"];
+  const KEY_ORDER = ["terrain", "kind", "stat", "stages", "status", "type", "weather", "chance", "ratio", "power", "damage", "accuracy", "priority", "turns", "hp"];
   const keyRank = (k: string) => {
     const [name, n] = k.split(".");
     const r = KEY_ORDER.indexOf(name);
@@ -291,6 +326,9 @@
     <p class="bad">{error}</p>
   {:else if !params}
     <p class="muted">Loading...</p>
+  {:else if ownLines[String(id)] !== undefined}
+    <p class="muted">Written by hand in {table === "abilities" ? "ability" : table === "moves" ? "move" : "item"}_handlers.txt:</p>
+    <code>{ownLines[String(id)]}</code>
   {:else}
     {#if !parts.length}
       <label class="field works">
@@ -318,6 +356,15 @@
             <button class="quiet" onclick={() => setBase(i, null)} title="Remove this effect">Remove</button>
           {/if}
         </div>
+        {#if conditions.length && e && !e.no_while}
+          <label class="field works cond">
+            <span class="name">Only while</span>
+            <select value={p.values.while ?? ""} disabled={readOnly} onchange={(ev) => setValue(i, "while", ev.currentTarget.value)}>
+              <option value="">Always active</option>
+              {#each conditions as c}<option value={c}>{WHILE_LABEL[c] ?? cap(c.replaceAll("_", " "))}</option>{/each}
+            </select>
+          </label>
+        {/if}
         {#if e && Object.keys(e.keys).length}
           <div class="grid">
             {#each orderedKeys(e) as k}
@@ -364,6 +411,10 @@
       </p>
     {/if}
     {#if parts.length > 1}<p class="muted note">The effects run in this order.</p>{/if}
+    {#if table === "abilities" && parts.some((p) => p.base < 0x10000 && p.values.while)}
+      <p class="muted note">Trapping and Skill Swap checks ignore the condition.</p>
+    {/if}
+    {#if needed}<p class="muted note">Requires eidos {needed} or later.</p>{/if}
   {/if}
 </div>
 
@@ -393,6 +444,9 @@
     display: flex;
     align-items: flex-end;
     gap: 0.75rem;
+    margin-top: 0.6rem;
+  }
+  .cond {
     margin-top: 0.6rem;
   }
   .works {
