@@ -272,6 +272,7 @@ fn open_project(state: State<AppState>, root: PathBuf) -> Result<Status, String>
     set_project(&state, Some(project));
     if let Ok(bridge) = state.need_bridge() {
         kenon_core::trainer_picture::repair(&bridge);
+        kenon_core::species_add::fill_learnsets(&bridge).map_err(|e| e.to_string())?;
     }
     Ok(status(&state))
 }

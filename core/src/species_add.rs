@@ -290,16 +290,22 @@ impl SlotKind {
     fn writes(self, arc: u16, k: usize) -> bool {
         match self {
             SlotKind::Full => true,
-            // A game Pokemon's moved form: its pictures and its stats
-            // record (the Pokedex lists forms with records of their own).
-            SlotKind::Pictures => arc == SPRITE_ARC || arc == ICON_ARC || arc == STATS_ARC,
-            SlotKind::Palettes => (arc == SPRITE_ARC && (k == 18 || k == 19)) || arc == STATS_ARC,
+            // A game Pokemon's moved form: its pictures, its stats record
+            // (the Pokedex lists forms with records of their own) and the
+            // level-up moves, which the game reads by that record's number.
+            SlotKind::Pictures => [SPRITE_ARC, ICON_ARC, STATS_ARC, LEARNSET_ARC].contains(&arc),
+            SlotKind::Palettes => {
+                (arc == SPRITE_ARC && (k == 18 || k == 19))
+                    || arc == STATS_ARC
+                    || arc == LEARNSET_ARC
+            }
         }
     }
 }
 
 const SPRITE_ARC: u16 = 4;
 const ICON_ARC: u16 = 7;
+const LEARNSET_ARC: u16 = 18;
 /// The record's formSpriteShared bit (byte 0x21).
 const SHARED: u8 = 0x80;
 /// The game's form pictures: slot 652 + k for picture k (formSpriteIndex +
@@ -573,12 +579,18 @@ fn apply_with(
         rec[30..32].copy_from_slice(&(next as u16).to_le_bytes());
         rec[32] = n as u8;
         project.write_member(STATS_ARC, g, &rec).map_err(io)?;
+        let moves = learnset(bridge, g)?;
         for (i, mut f) in forms.into_iter().enumerate() {
             let stats = &mut f.data[pos(STATS_ARC)];
             if stats.len() < 34 {
                 *stats = base.clone();
             }
             set_forms(stats, 0, n);
+            let own = &mut f.data[pos(LEARNSET_ARC)];
+            if own.is_empty() {
+                *own = moves.clone();
+            }
+            let stats = &mut f.data[pos(STATS_ARC)];
             // Multitype: Arceus's form is its type.
             if g == ARCEUS {
                 stats[6] = (i + 1) as u8;
@@ -1120,6 +1132,53 @@ pub fn add_game_form(bridge: &Bridge, g: usize, from: usize) -> Result<usize, Er
     apply_with(bridge, project, plan, game, l.end())?;
     bridge.invalidate();
     Ok(form)
+}
+
+/// A species' level-up moves, as stored.
+fn learnset(bridge: &Bridge, species: usize) -> Result<Vec<u8>, Error> {
+    bridge.member_stored(Member {
+        arc: LEARNSET_ARC,
+        index: species,
+    })
+}
+
+/// Gives the forms added to game Pokemon their species' level-up moves when
+/// they have none: kenon 0.2.5 to 0.3.0 left them out, and the game stops when
+/// such a form levels up. Returns how many it gave.
+pub fn fill_learnsets(bridge: &Bridge) -> Result<usize, Error> {
+    let io = |e: std::io::Error| Error::Missing(e.to_string());
+    let project = project_of(bridge)?;
+    let mut given = 0;
+    for g in 1..=LAST_GAME {
+        let own = project.root.join(format!("a/0/1/6/{g}"));
+        if !own.is_file() {
+            continue;
+        }
+        let stats = bridge.member(Member {
+            arc: STATS_ARC,
+            index: g,
+        })?;
+        if stats.len() < 33 {
+            continue;
+        }
+        let first = usize::from(u16::from_le_bytes([stats[28], stats[29]]));
+        if first < FIRST_NEW {
+            continue;
+        }
+        for slot in first..first + usize::from(stats[32]).saturating_sub(1) {
+            if learnset(bridge, slot).is_ok_and(|b| !b.is_empty()) {
+                continue;
+            }
+            project
+                .write_member(LEARNSET_ARC, slot, &learnset(bridge, g)?)
+                .map_err(io)?;
+            given += 1;
+        }
+    }
+    if given > 0 {
+        bridge.invalidate();
+    }
+    Ok(given)
 }
 
 /// Writes the mod's slots again as they are laid out: for a mod made

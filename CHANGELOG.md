@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+Fixes the game freezing when an added form of one of its own Pokémon levels up.
+
+### Pokémon
+- **Level-Up Moves of Added Forms**: Fixed forms added to the game's own Pokémon having no level-up moves, which froze the game when they leveled up. They start with the moves of their species. Projects made with 0.2.5 to 0.3.0 are repaired when opened. Export the mod again to include the fix.
+
 ## 0.3.0
 
 Adds custom interiors for any door, and fixes trainer sprites in battle, imported summary pictures and false errors in rules.

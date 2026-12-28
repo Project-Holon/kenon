@@ -1449,6 +1449,27 @@ fn a_new_type_gets_a_plate_and_a_drive() {
 }
 
 #[test]
+fn an_added_form_of_a_game_pokemon_has_level_up_moves() {
+    use kenon_core::species_add;
+    let Some((bridge, dir)) = bridge() else {
+        return;
+    };
+    let moves = |b: &Bridge, index| b.member_stored(Member { arc: 18, index });
+    assert_eq!(species_add::add_game_form(&bridge, 25, 0).unwrap(), 1);
+    let bridge = reopen(bridge, &dir);
+    let own = moves(&bridge, 25).unwrap();
+    assert!(!own.is_empty());
+    assert_eq!(moves(&bridge, 715).unwrap(), own);
+    assert_eq!(species_add::fill_learnsets(&bridge).unwrap(), 0);
+
+    // A mod made before the list was written gets it.
+    std::fs::remove_file(dir.path().join("m/a/0/1/8/715")).unwrap();
+    let bridge = reopen(bridge, &dir);
+    assert_eq!(species_add::fill_learnsets(&bridge).unwrap(), 1);
+    assert_eq!(moves(&reopen(bridge, &dir), 715).unwrap(), own);
+}
+
+#[test]
 fn arceus_and_genesect_get_a_form_their_pictures_moved_to_mod_slots() {
     use kenon_core::species_add;
     let Some((bridge, dir)) = bridge() else {
