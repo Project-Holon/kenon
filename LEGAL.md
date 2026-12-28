@@ -1,6 +1,15 @@
 # Legal notice
 
-kenon is original code licensed under the MIT License (see LICENSE).
+## License
+
+kenon is licensed under the GNU General Public License, version 3
+(`LICENSE`).
+
+Versions up to 0.3.0 were released under the MIT License and stay under it.
+The code from those versions keeps its MIT notice, `LICENSE-MIT`, here and in
+the downloads.
+
+## The game
 
 It contains no game data and no reverse-engineered game source. It operates
 on data the user extracted from their own legally obtained ROM through

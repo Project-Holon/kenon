@@ -97,5 +97,5 @@ Join the [Project Holon Discord](https://discord.gg/5s46T9XbZm) to share custom 
 
 ## License and legal
 
-MIT (`LICENSE`). Kenon contains no game data and no reverse-engineered game
+kenon is licensed under the GNU General Public License, version 3 (`LICENSE`). Versions up to 0.3.0 are under the MIT License (`LICENSE-MIT`). Kenon contains no game data and no reverse-engineered game
 source; see `LEGAL.md`.

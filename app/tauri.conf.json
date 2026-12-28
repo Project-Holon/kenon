@@ -26,6 +26,11 @@
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": true,
+    "resources": {
+      "../LICENSE": "licenses/LICENSE",
+      "../LICENSE-MIT": "licenses/LICENSE-MIT",
+      "../LEGAL.md": "licenses/LEGAL.md"
+    },
     "linux": {
       "appimage": { "bundleMediaFramework": true },
       "deb": { "depends": ["gstreamer1.0-plugins-good"] }
