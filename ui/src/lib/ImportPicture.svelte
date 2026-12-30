@@ -178,19 +178,19 @@
     <div class="modes" role="radiogroup" aria-label="Palette">
       <label>
         <input type="radio" bind:group={mode} value="keep" />
-        <span>Keep colours</span>
-        <small class="muted">Each pixel takes the nearest colour of the palette. Transparent pixels stay transparent.</small>
+        <span>Keep colors</span>
+        <small class="muted">Each pixel takes the nearest color of the palette. Transparent pixels stay transparent.</small>
       </label>
       <label>
         <input type="radio" bind:group={mode} value="replace" />
-        <span>Use the PNG's colours</span>
-        <small class="muted">The palette is replaced by the PNG's colours, reduced to fit.</small>
+        <span>Use the PNG's colors</span>
+        <small class="muted">The palette is replaced by the PNG's colors, reduced to fit.</small>
       </label>
     </div>
   {:else}
     <p class="result">
-      {plural(done.pixels, "pixel")} written, {plural(done.colorsUsed, "colour")} used{done.colorsMerged
-        ? `, ${plural(done.colorsMerged, "colour")} merged`
+      {plural(done.pixels, "pixel")} written, {plural(done.colorsUsed, "color")} used{done.colorsMerged
+        ? `, ${plural(done.colorsMerged, "color")} merged`
         : ""}{done.paletteChanged ? ", palette changed" : ""}.
     </p>
   {/if}

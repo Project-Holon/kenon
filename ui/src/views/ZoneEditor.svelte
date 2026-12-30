@@ -17,6 +17,10 @@
   import { fromEditText, toEditText } from "../lib/msgtokens";
   import { eventTypeName, eventTypeOptions, FACING, flagNote, isVariableCharacter, moveName, moveOptions, scriptKind, soundLabel } from "../lib/fieldnames";
   import { characterFrame } from "../lib/characterPics.svelte";
+  import TerrainPanel from "../lib/TerrainPanel.svelte";
+  import TerrainTextures from "../lib/TerrainTextures.svelte";
+  import type { Before } from "../lib/terrainEdit.svelte";
+  import { objectNames } from "../lib/objectNames";
 
   // One map: click things to edit them, drag to move them, paint tiles.
   let {
@@ -142,6 +146,8 @@
   }
   type TileWrite = [number, number, number, number];
   type Step =
+    | { t: "ground"; before: Before[] }
+    | { t: "textures"; before: number[] }
     | { t: "tiles"; before: TileWrite[]; moves?: [Kind, number, number, number][] }
     | { t: "delEvent"; kind: Kind; index: number; record: number[] }
     | { t: "delProp"; chunk: number; index: number; record: number[] }
@@ -227,6 +233,8 @@
   };
   let tool = $state<Tool>("select");
   let adding = $state<Add | null>(null);
+  // Set while the ground panel waits for a click on a tile to paint with.
+  let pickGround = $state<((p: Pt) => void) | null>(null);
   let brush = $state({ terrain: 0, flags: 0 });
   let picked = $state<MapEvent | null>(null);
   let placed = $state<Prop[]>([]);
@@ -478,71 +486,13 @@
     }
   }
 
-  // Whole-name and word replacements for readable object names.
-  const OBJECT_NAMES: Record<string, string> = {
-    pc: "PC",
-    pcdesk: "PC desk",
-    pcev: "PC",
-    pcchair: "PC chair",
-    pcmachine: "PC machine",
-    pctable: "PC table",
-    pcshelf: "PC shelf",
-    pcshelf_dummy: "PC shelf",
-    ref: "fridge",
-    win: "window",
-    stair_u: "stairs up",
-    stair_d: "stairs down",
-    tv: "TV",
-    dust: "bin",
-    vender: "vending machine",
-    chushion: "cushion",
-    drock: "cave rock",
-    searock: "sea rock",
-    outwarp: "exit",
-    cashier: "counter",
-    door_pc: "PC door",
-    door_normal: "door",
-    elboard: "message board",
-    gelboard: "message board",
-    mball: "ball",
-    ptree: "tree",
-    dtree: "dead tree",
-    wf_tree: "tree",
-    wf_grass: "grass",
-    kanban: "sign board",
-    wii: "console",
-  };
-  const OBJECT_WORDS: Record<string, string> = { pc: "PC", tv: "TV", ref: "fridge", win: "window", dust: "bin", vender: "vending machine", chushion: "cushion", u: "up", d: "down", o: "", out: "", in: "" };
-  // "stair_u01" -> ["stairs up", 1]; "pc_01" -> ["PC", 1].
-  function objectBase(file: string): [string, number | null] {
-    const digits = file.match(/(\d+)[a-z]*$/);
-    let base = file.replace(/(\d+)[a-z]*$/, "").replace(/_+$/, "");
-    // Region codes in front (c03_, d4, h5_) say where the model is used.
-    const lead = base.match(/^(?:bc|[a-z]{1,2})\d{1,2}(?:_|(?=[a-z]))/);
-    if (lead && base.length > lead[0].length) base = base.slice(lead[0].length);
-    const whole = OBJECT_NAMES[base] ?? OBJECT_NAMES[base.replace(/^(?:out|in|o)_/, "")];
-    let text = whole;
-    if (!text) {
-      const words = base
-        .split("_")
-        .filter(Boolean)
-        .map((w) => OBJECT_WORDS[w] ?? w)
-        .filter((w) => w !== "");
-      text = words.join(" ");
-    }
-    return [text, digits ? Number(digits[1]) : null];
-  }
-  // The name of a model for the lists and panels: the model's own file
-  // name made readable, numbered when several models share it.
-  function objectName(model: number): string {
-    const file = modelNames[model];
-    if (!file) return `Object ${model}`;
-    const [text, n] = objectBase(file);
-    if (text.length < 2) return `Object ${model}`;
-    const label = text.charAt(0).toUpperCase() + text.slice(1);
-    const same = Object.values(modelNames).filter((f) => objectBase(f)[0] === text).length;
-    return same > 1 ? `${label} ${n ?? model}` : label;
-  }
+  // The names of the models for the lists and panels, by model id.
+  const objectLabels = $derived.by(() => {
+    const files = Object.entries(modelNames);
+    const names = objectNames(files.map(([, file]) => file));
+    return Object.fromEntries(files.map(([id, file], i) => [id, names[i] === file ? "" : names[i]]));
+  });
+  const objectName = (model: number) => objectLabels[model] || `Object ${model}`;
 
   // Snaps to half tiles: models sit on tile centres or tile corners.
   const snap = (v: number) => Math.round(v * 2) / 2;
@@ -857,6 +807,11 @@
       sel = null;
       return;
     }
+    if (pickGround) {
+      pickGround(p);
+      pickGround = null;
+      return;
+    }
     if (adding) {
       if (!readOnly) {
         if (adding === "prop") addProp(p);
@@ -1050,6 +1005,22 @@
       error = String(err);
       await load();
     }
+  }
+
+  // After the ground panel changed the map's model and tiles.
+  async function groundChanged(before: Before[]) {
+    undo = [...undo.slice(-99), { t: "ground", before }];
+    renderStamp++;
+    await load();
+    play("save");
+    onSaved();
+  }
+
+  async function texturesChanged(before: number[]) {
+    undo = [...undo.slice(-99), { t: "textures", before }];
+    renderStamp++;
+    play("save");
+    onSaved();
   }
 
   function setLocal(writes: TileWrite[]): TileWrite[] {
@@ -1398,6 +1369,13 @@
           await invoke("move_events", { zone: current, moves: step.moves });
           stale = true;
         }
+      } else if (step.t === "ground") {
+        await invoke("terrain_restore", { before: step.before });
+        renderStamp++;
+        await load();
+      } else if (step.t === "textures") {
+        await invoke("terrain_set_tilesets", { zone: current, sets: step.before });
+        renderStamp++;
       } else if (step.t === "delEvent") {
         await invoke("insert_event", { zone: current, kind: step.kind, index: step.index, record: step.record });
         await load();
@@ -1515,6 +1493,7 @@
     hover = null;
     hoverEvent = null;
     sel = null;
+    pickGround = null;
     stale = false;
     ptab = "main";
     undo = [];
@@ -1589,6 +1568,10 @@
     if (mod || e.altKey) return;
     if (e.key === "Escape") {
       spritePicker = false;
+      if (pickGround) {
+        pickGround = null;
+        return;
+      }
       pickedProp = null;
       picked = null;
       sel = null;
@@ -1907,7 +1890,7 @@
   const painting = $derived(tool !== "select");
   const objectOptions = $derived(propModels.map((m) => [m, objectName(m)] as [number, string]));
   const tipLeft = $derived(Math.min(mouse.x + 14, (stage?.clientWidth ?? 9999) - 190));
-  const stageCursor = $derived(adding ? "copy" : painting ? "crosshair" : "default");
+  const stageCursor = $derived(adding ? "copy" : painting || pickGround ? "crosshair" : "default");
 
   // Brings a thing into view when it is off screen.
   function reveal(x: number, z: number) {
@@ -1966,7 +1949,7 @@
     {#if renderOk}
       <div class="seg" role="radiogroup" aria-label="Look">
         <button class:primary={look === "game"} aria-pressed={look === "game"} title="The map as the game draws it" onclick={() => (look = "game")}>Game</button>
-        <button class:primary={look === "tiles"} aria-pressed={look === "tiles"} title="Colours for what each tile is" onclick={() => (look = "tiles")}>Tile kinds</button>
+        <button class:primary={look === "tiles"} aria-pressed={look === "tiles"} title="Colors for what each tile is" onclick={() => (look = "tiles")}>Tile kinds</button>
       </div>
     {/if}
     {#if renderOk}
@@ -2159,7 +2142,7 @@
           {#if boxing}
             <div class="sel box" style="left: {boxing.x * scale}px; top: {boxing.z * scale}px; width: {boxing.w * scale}px; height: {boxing.h * scale}px"></div>
           {/if}
-          {#if hover && (painting || adding)}
+          {#if hover && (painting || adding || pickGround)}
             <div class="cursor" style="left: {hover.x * scale}px; top: {hover.z * scale}px; width: {scale}px; height: {scale}px"></div>
           {/if}
         </div>
@@ -2172,7 +2155,9 @@
             {/if}
           </div>
         {/if}
-        {#if adding}
+        {#if pickGround}
+          <div class="banner window">Click the ground to paint with. Esc cancels.</div>
+        {:else if adding}
           <div class="banner window">{hint}</div>
         {/if}
         {#if preview}
@@ -2721,7 +2706,8 @@
             <button onclick={() => applySelection((i, x, z) => [x, z, terrain[i], flags[i] & ~FLAG_BLOCKED])}>Unblock</button>
             <button onclick={() => applySelection((_, x, z) => [x, z, brush.terrain, brush.flags])}>Fill with paint</button>
           </div>
-          <p class="muted small">Drag the selection to move it. Hold Alt to copy. Ctrl+C and Ctrl+V copy and paste.</p>
+          <p class="muted small">Drag the selection to move it. Hold Alt to copy. Ctrl+C and Ctrl+V copy and paste. These change the tile kinds only.</p>
+          <TerrainPanel zone={current} name={map.zone.name} {sel} picking={pickGround !== null} onpick={(f) => (pickGround = f)} ondone={groundChanged} />
         {/if}
       {:else if map}
         <div class="head">
@@ -2761,6 +2747,9 @@
               </details>
             {/if}
           {/each}
+          {#key current}
+            <TerrainTextures zone={current} {readOnly} stamp={renderStamp} onchange={texturesChanged} />
+          {/key}
         </section>
         {:else if ptab === "music"}
         <section>

@@ -11,8 +11,9 @@
 //! dictionary  u8 revision (0), u8 count, u16 size, u16 8, u16 8+(n+1)*4,
 //!             (n+1) 4-byte nodes, u16 entry size, u16 names offset,
 //!             n records, n 16-byte names
-//! TEX0        0x3C-byte header (texel data offset at 0x14, palette data
-//!             offset at 0x24), then the texture dictionary (8-byte
+//! TEX0        0x3C-byte header (texel data offset at 0x14, the 4x4
+//!             compressed texels at 0x24 and their index words at 0x28,
+//!             palette data offset at 0x38; aletheia NNSG3dResTex), then the texture dictionary (8-byte
 //!             records: u16 offset in 8-byte units, u16 upper TEXIMAGE
 //!             parameters), then the palette dictionary (4-byte records:
 //!             u16 offset in 8-byte units)
@@ -180,8 +181,14 @@ pub struct PaletteInfo {
 pub struct Tex0<'a> {
     pub textures: Vec<TextureInfo>,
     pub palettes: Vec<PaletteInfo>,
-    texel: &'a [u8],
+    block: &'a [u8],
     pal: &'a [u8],
+    /// Where the texels, the compressed texels, their index words and the
+    /// palette data start in the block.
+    tex_off: usize,
+    comp_off: usize,
+    idx_off: usize,
+    pal_off: usize,
 }
 
 impl<'a> Tex0<'a> {
@@ -190,7 +197,9 @@ impl<'a> Tex0<'a> {
             return None;
         }
         let tex_off = rd32(block, 0x14)? as usize;
-        let pal_off = rd32(block, 0x24)? as usize;
+        let comp_off = rd32(block, 0x24)? as usize;
+        let idx_off = rd32(block, 0x28)? as usize;
+        let pal_off = rd32(block, 0x38)? as usize;
         if tex_off > pal_off || pal_off > block.len() {
             return None;
         }
@@ -221,37 +230,106 @@ impl<'a> Tex0<'a> {
         Some(Tex0 {
             textures,
             palettes,
-            texel: &block[tex_off..pal_off],
+            block,
             pal: &block[pal_off..],
+            tex_off,
+            comp_off,
+            idx_off,
+            pal_off,
         })
+    }
+
+    /// Where texture `i`'s texels are in the block. For the compressed
+    /// format, the block words only (see `index_range`).
+    pub fn texel_range(&self, i: usize) -> Option<std::ops::Range<usize>> {
+        let t = self.textures.get(i)?;
+        let (from, len) = match t.format {
+            Format::Compressed => (self.comp_off, t.width * t.height / 4),
+            f => (self.tex_off, f.bytes(t.width, t.height)),
+        };
+        let start = from + t.offset;
+        (start + len <= self.block.len()).then_some(start..start + len)
+    }
+
+    /// Where the index words of a compressed texture are in the block:
+    /// one u16 per 4x4 block, at half the offset of its texels.
+    pub fn index_range(&self, i: usize) -> Option<std::ops::Range<usize>> {
+        let t = self.textures.get(i)?;
+        let start = self.idx_off + t.offset / 2;
+        let end = start + t.width * t.height / 8;
+        (t.format == Format::Compressed && end <= self.block.len()).then_some(start..end)
+    }
+
+    /// The data `decode` reads: the texels, and a compressed texture's
+    /// index words after them.
+    fn texels(&self, i: usize) -> Option<std::borrow::Cow<'a, [u8]>> {
+        let words = &self.block[self.texel_range(i)?];
+        if self.textures[i].format != Format::Compressed {
+            return Some(words.into());
+        }
+        Some([words, &self.block[self.index_range(i)?]].concat().into())
+    }
+
+    /// Where palette `p` starts in the block. Its length is not stored.
+    pub fn palette_start(&self, p: usize) -> Option<usize> {
+        self.palettes.get(p).map(|x| self.pal_off + x.offset)
     }
 
     /// Texture `i` as RGBA, with its palette resolved (see the module
     /// note). `None` when it does not decode.
     pub fn decode(&self, i: usize) -> Option<Rgba> {
+        let p = self.palette_for(i).map_or(0, |(p, _)| p);
+        self.decode_with(i, p)
+    }
+
+    /// The palette `decode` shows texture `i` with, and whether its name
+    /// says so (`<texture>_pl`) rather than its size. `None` for direct
+    /// colour, or when the set has no palette.
+    pub fn palette_for(&self, i: usize) -> Option<(usize, bool)> {
         let t = self.textures.get(i)?;
-        let bytes = t.format.bytes(t.width, t.height);
-        let texel = self.texel.get(t.offset..t.offset + bytes)?;
         if t.format == Format::Direct {
-            return decode(t, texel, &[]);
+            return None;
         }
-        let need = t.format.colors() * 2;
-        let pal_at = |p: &PaletteInfo| -> &[u8] {
-            let start = p.offset.min(self.pal.len());
-            &self.pal[start..(start + need).min(self.pal.len())]
-        };
         let wanted = format!("{}_pl", t.name);
-        if let Some(p) = self.palettes.iter().find(|p| p.name == wanted) {
-            return decode(t, texel, pal_at(p));
+        if let Some(p) = self.palettes.iter().position(|p| p.name == wanted) {
+            return Some((p, true));
         }
         // Otherwise the palette that covers every index the texture uses.
-        let used = max_index(t, texel);
+        let used = max_index(t, &self.texels(i)?);
+        let len = |p: &PaletteInfo| self.palette_bytes(p, t.format).len() / 2;
         self.palettes
             .iter()
-            .filter(|p| pal_at(p).len() / 2 > used)
-            .min_by_key(|p| (pal_at(p).len() / 2).abs_diff(t.format.colors()))
-            .or_else(|| self.palettes.first())
-            .and_then(|p| decode(t, texel, pal_at(p)))
+            .enumerate()
+            .filter(|(_, p)| len(p) > used)
+            .min_by_key(|(_, p)| len(p).abs_diff(t.format.colors()))
+            .map(|(p, _)| p)
+            .or((!self.palettes.is_empty()).then_some(0))
+            .map(|p| (p, false))
+    }
+
+    /// Texture `i` as RGBA with palette `p` (ignored for direct colour).
+    pub fn decode_with(&self, i: usize, p: usize) -> Option<Rgba> {
+        self.decode_from(i, self, p)
+    }
+
+    /// Texture `i` as RGBA with palette `p` of another set.
+    pub fn decode_from(&self, i: usize, set: &Tex0, p: usize) -> Option<Rgba> {
+        let t = self.textures.get(i)?;
+        let texel = self.texels(i)?;
+        if t.format == Format::Direct {
+            return decode(t, &texel, &[]);
+        }
+        decode(t, &texel, set.palette_bytes(set.palettes.get(p)?, t.format))
+    }
+
+    fn palette_bytes(&self, p: &PaletteInfo, format: Format) -> &'a [u8] {
+        let start = p.offset.min(self.pal.len());
+        // A compressed texture's index words reach any colour behind.
+        let reach = match format {
+            Format::Compressed => self.pal.len(),
+            f => f.colors() * 2,
+        };
+        &self.pal[start..(start + reach).min(self.pal.len())]
     }
 }
 
@@ -268,6 +346,13 @@ fn max_index(t: &TextureInfo, texel: &[u8]) -> usize {
         Format::Pal256 => texel.iter().map(|&b| b as usize).max(),
         Format::A3i5 => texel.iter().map(|&b| (b & 0x1F) as usize).max(),
         Format::A5i3 => texel.iter().map(|&b| (b & 7) as usize).max(),
+        Format::Compressed => texel[n / 4..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .map(|w| (w & 0x3FFF) as usize * 2 + if w >> 14 == 2 { 3 } else { 1 })
+            .max(),
         _ => Some(0),
     }
     .unwrap_or(0)
@@ -401,7 +486,9 @@ mod tests {
         let mut block = b"TEX0".to_vec();
         block.extend(vec![0u8; 0x3C - 4]);
         block[0x14..0x18].copy_from_slice(&(tex_off as u32).to_le_bytes());
-        block[0x24..0x28].copy_from_slice(&(pal_off as u32).to_le_bytes());
+        for at in [0x24, 0x28, 0x38] {
+            block[at..at + 4].copy_from_slice(&(pal_off as u32).to_le_bytes());
+        }
         block.extend(td);
         block.extend(pd);
         block.extend(texel);

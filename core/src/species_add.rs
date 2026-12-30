@@ -65,6 +65,97 @@ const ARCHIVES: [(u16, usize, usize); 9] = [
     (167, 1, 5),
 ];
 
+/// kenon's note of the game's Pokemon (or form slot) that each slot of the
+/// mod was made from: `<slot> = <game slot>` lines.
+pub(crate) const SOURCES: &str = "kenon_pokemon.txt";
+
+fn sources(project: &Project) -> BTreeMap<usize, usize> {
+    std::fs::read_to_string(project.root.join(SOURCES))
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| {
+            let (slot, from) = l.split_once('=')?;
+            Some((slot.trim().parse().ok()?, from.trim().parse().ok()?))
+        })
+        .collect()
+}
+
+fn write_sources(project: &Project, all: &BTreeMap<usize, usize>) -> std::io::Result<()> {
+    let path = project.root.join(SOURCES);
+    if all.is_empty() {
+        return if path.is_file() {
+            std::fs::remove_file(path)
+        } else {
+            Ok(())
+        };
+    }
+    let mut text = String::from("# Written by kenon: the Pokemon each added one was made from.\n");
+    for (slot, from) in all {
+        text.push_str(&format!("{slot} = {from}\n"));
+    }
+    std::fs::write(path, text)
+}
+
+/// The game's slot that a slot goes back to: its own, or what the mod's
+/// was made from.
+fn game_source(project: &Project, slot: usize) -> Option<usize> {
+    if slot < FIRST_NEW {
+        Some(slot)
+    } else {
+        sources(project).get(&slot).copied()
+    }
+}
+
+/// Puts a member of a slot the mod adds back to the one of the Pokemon it
+/// was made from. False when the member is no such slot's.
+pub(crate) fn revert(bridge: &Bridge, m: Member) -> Result<bool, Error> {
+    let Some(&(arc, per, base)) = ARCHIVES.iter().find(|a| a.0 == m.arc) else {
+        return Ok(false);
+    };
+    if m.index < base + FIRST_NEW * per {
+        return Ok(false);
+    }
+    let l = layout(bridge);
+    let (slot, k) = ((m.index - base) / per, (m.index - base) % per);
+    if !((FIRST_NEW..=l.last).contains(&slot) || l.form_at(slot).is_some()) {
+        return Ok(false);
+    }
+    let project = project_of(bridge)?;
+    let from = game_source(project, slot).ok_or_else(|| {
+        Error::BadPath(
+            "An older kenon added this Pokemon and did not note which one it was made from, \
+             so kenon cannot revert it."
+                .into(),
+        )
+    })?;
+    let game = member(arc, per, base, from, k);
+    let bytes = match arc {
+        EVOLUTION_ARC => vec![0u8; 42],
+        BASE_SPECIES_ARC => return Ok(true),
+        // Its forms stay its own.
+        STATS_ARC => {
+            let mut record = bridge.game_member(game)?;
+            let own = bridge.member(m)?;
+            record[28..33].copy_from_slice(&own[28..33]);
+            record
+        }
+        _ => bridge
+            .base_archive(arc)?
+            .raw(game.index)
+            .map_err(|e| Error::Missing(e.to_string()))?
+            .to_vec(),
+    };
+    project
+        .write_member(arc, m.index, &bytes)
+        .map_err(|e| Error::Missing(e.to_string()))?;
+    if arc == ICON_ARC {
+        let game = game_icon_palette(bridge, from).unwrap_or(0);
+        set_icon_palette(bridge, slot, game & 0xF, game >> 4)?;
+    }
+    bridge.invalidate();
+    Ok(true)
+}
+
 /// Text banks with one line per species, and how a new species' line is
 /// made.
 const TEXTS: [(usize, Line); 6] = [
@@ -84,7 +175,7 @@ enum Line {
 }
 
 const TEXT_ARC: u16 = 2;
-const STATS_ARC: u16 = 16;
+pub(crate) const STATS_ARC: u16 = 16;
 const EVOLUTION_ARC: u16 = 19;
 const BASE_SPECIES_ARC: u16 = 20;
 
@@ -112,7 +203,7 @@ pub struct Layout {
 
 impl Layout {
     /// One past the highest slot in use.
-    fn end(&self) -> usize {
+    pub(crate) fn end(&self) -> usize {
         self.forms
             .values()
             .chain(self.game.values())
@@ -267,6 +358,8 @@ fn read_slot(bridge: &Bridge, slot: usize) -> SlotData {
 struct Planned {
     kind: SlotKind,
     src: Option<usize>,
+    /// The game's slot it was made from, when known.
+    from: Option<usize>,
     data: SlotData,
     palette: Vec<u32>,
     /// Its lines in DEX_BANKS.
@@ -307,12 +400,12 @@ const SPRITE_ARC: u16 = 4;
 const ICON_ARC: u16 = 7;
 const LEARNSET_ARC: u16 = 18;
 /// The record's formSpriteShared bit (byte 0x21).
-const SHARED: u8 = 0x80;
+pub(crate) const SHARED: u8 = 0x80;
 /// The game's form pictures: slot 652 + k for picture k (formSpriteIndex +
 /// form - 1); shared-sprite forms' palettes at a/0/0/4 member 0x37AD + 2k
 /// (+1 shiny) (eidos sdk/form_gfx.c).
-const GAME_FORM_SLOTS: usize = 652;
-const GAME_FORM_PALETTES: usize = 0x37AD;
+pub(crate) const GAME_FORM_SLOTS: usize = 652;
+pub(crate) const GAME_FORM_PALETTES: usize = 0x37AD;
 /// Arceus: its form is its type (Multitype).
 const ARCEUS: usize = 493;
 /// The most forms a species has, its own included: the form count is a
@@ -324,6 +417,7 @@ fn planned(bridge: &Bridge, project: &Project, slot: usize) -> Planned {
     Planned {
         kind: SlotKind::Full,
         src: Some(slot),
+        from: game_source(project, slot),
         data: read_slot(bridge, slot),
         palette: project
             .table_rows(ICON_PALETTE)
@@ -338,7 +432,7 @@ fn planned(bridge: &Bridge, project: &Project, slot: usize) -> Planned {
 /// The Pokedex banks of 727 lines: the game's species 0..649, then its
 /// forms (form name, height, weight). eidos reads a slot the mod adds
 /// (715 and up) at line 727 + (slot - 715).
-const DEX_BANKS: [usize; 3] = [244, 245, 268];
+pub(crate) const DEX_BANKS: [usize; 3] = [244, 245, 268];
 const DEX_GAME_LINES: usize = 727;
 
 /// A slot's line in the DEX_BANKS: a game species' own, a mod slot's past
@@ -600,6 +694,8 @@ fn apply_with(
             next += 1;
         }
     }
+    let made = out.iter().filter_map(|(slot, p)| Some((*slot, p.from?)));
+    write_sources(project, &made.collect()).map_err(io)?;
     let mut rows: BTreeMap<usize, Vec<u32>> = project
         .table_rows(ICON_PALETTE)
         .into_iter()
@@ -752,6 +848,7 @@ pub fn add(
         Planned {
             kind: SlotKind::Full,
             src: None,
+            from: game_source(project, from),
             data,
             palette: palette_row(icon_palette(bridge, from)),
             // The source's height and weight; a species has no form name.
@@ -904,6 +1001,7 @@ pub fn add_form(
     forms.push(Planned {
         kind: SlotKind::Full,
         src: None,
+        from: game_source(project, from),
         data,
         palette: palette_row(icon_palette(bridge, from)),
         // The source's form name (empty for a species), height and weight.
@@ -975,6 +1073,7 @@ fn game_forms(bridge: &Bridge, g: usize) -> Result<(Vec<u8>, Vec<Planned>), Erro
             Planned {
                 kind: SlotKind::Palettes,
                 src: None,
+                from: None,
                 data,
                 palette: Vec::new(),
                 dex: game_form_dex(bridge, g, f),
@@ -987,6 +1086,7 @@ fn game_forms(bridge: &Bridge, g: usize) -> Result<(Vec<u8>, Vec<Planned>), Erro
             Planned {
                 kind: SlotKind::Pictures,
                 src: None,
+                from: Some(slot),
                 data,
                 palette: palette_row(icon_palette(bridge, slot)),
                 dex: game_form_dex(bridge, g, f),
@@ -1109,6 +1209,7 @@ pub fn add_game_form(bridge: &Bridge, g: usize, from: usize) -> Result<usize, Er
         Planned {
             kind,
             src: None,
+            from: (kind == SlotKind::Pictures).then_some(g),
             data,
             palette: palette_row(icon_palette(bridge, g)),
             dex: game_form_dex(bridge, g, new_form),
@@ -1121,6 +1222,7 @@ pub fn add_game_form(bridge: &Bridge, g: usize, from: usize) -> Result<usize, Er
         Planned {
             kind,
             src: None,
+            from: f.from,
             data: f.data.clone(),
             palette: f.palette.clone(),
             dex: game_form_dex(bridge, g, new_form),
@@ -1319,7 +1421,7 @@ fn palette_row(byte: u8) -> Vec<u32> {
 
 /// A row's packed byte. One value is the palette of both (eidos's rule);
 /// one value over 15 is a packed byte, the form kenon once wrote.
-fn row_byte(row: &[u32]) -> u8 {
+pub(crate) fn row_byte(row: &[u32]) -> u8 {
     match row {
         [m, f, ..] => ((*m & 0xF) | ((*f & 0xF) << 4)) as u8,
         [v] if *v > 15 => *v as u8,
@@ -1339,13 +1441,14 @@ pub fn icon_palette(bridge: &Bridge, species: usize) -> u8 {
     }) {
         return b;
     }
-    bridge
-        .code()
-        .and_then(|c| {
-            let (image, at) = c.table_at("icon_palette")?;
-            c.read(image, at + species as u32, 1).map(|b| b[0])
-        })
-        .unwrap_or(0)
+    game_icon_palette(bridge, species).unwrap_or(0)
+}
+
+/// The game's own, packed.
+fn game_icon_palette(bridge: &Bridge, icon: usize) -> Option<u8> {
+    let code = bridge.code()?;
+    let (image, at) = code.table_at("icon_palette")?;
+    code.read(image, at + icon as u32, 1).map(|b| b[0])
 }
 
 /// Sets an icon's palettes (eidos reads the row for any icon index).
@@ -1357,10 +1460,7 @@ pub fn set_icon_palette(bridge: &Bridge, icon: usize, male: u8, female: u8) -> R
     if male > 15 || female > 15 {
         return Err(Error::BadPath("a palette is 0 to 15".into()));
     }
-    let game = bridge.code().and_then(|c| {
-        let (image, at) = c.table_at("icon_palette")?;
-        c.read(image, at + icon as u32, 1).map(|b| b[0])
-    });
+    let game = game_icon_palette(bridge, icon);
     let mut rows = project.table_rows(ICON_PALETTE);
     let byte = male | (female << 4);
     if game == Some(byte) {

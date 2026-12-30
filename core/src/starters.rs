@@ -300,6 +300,17 @@ pub fn rule_species(project: &crate::project::Project) -> Option<[u16; 3]> {
     (found > 0).then_some(out)
 }
 
+/// The game's three.
+pub(crate) const GAME: [u16; 3] = [495, 498, 501];
+
+/// The species of the rule file when it is the one kenon writes, unchanged.
+pub(crate) fn own_rule(project: &crate::project::Project) -> Option<[u16; 3]> {
+    let species = rule_species(project)?;
+    let text = std::fs::read_to_string(project.root.join(RULE_FILE)).ok()?;
+    let words = |t: &str| t.split_whitespace().map(String::from).collect::<Vec<_>>();
+    (words(&text) == words(&rule_text(&species))).then_some(species)
+}
+
 /// The rule that shows `species` on the starter screen.
 pub fn rule_text(species: &[u16; 3]) -> String {
     let [a, b, c] = species;

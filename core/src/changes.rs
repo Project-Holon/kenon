@@ -92,8 +92,7 @@ pub fn describe_all(bridge: &Bridge) -> Vec<ChangeInfo> {
     let Some(project) = bridge.project() else {
         return Vec::new();
     };
-    project
-        .changes()
+    crate::trainer_music::split_changes(project, project.changes())
         .iter()
         .map(|c| describe(bridge, &c.path))
         .collect()
@@ -136,6 +135,19 @@ pub fn describe(bridge: &Bridge, path: &str) -> ChangeInfo {
         tiles: None,
     };
     let Some((arc, index)) = info.member else {
+        if path == crate::terrain::AREAS {
+            info.category = "Maps".into();
+            info.title = "Ground textures".into();
+            info.lines = crate::terrain::area_changes(bridge)
+                .into_iter()
+                .map(|(label, old, new)| line(label, old, new))
+                .collect();
+        }
+        if let Some((name, old, new)) = crate::trainer_music::describe(bridge, path) {
+            info.category = "Trainers".into();
+            info.title = format!("Trainers: {name}, battle music");
+            info.lines = vec![line("Battle music", old, new)];
+        }
         return info;
     };
     let base = bridge.base_archive(arc).ok().and_then(|a| {
@@ -175,9 +187,19 @@ pub fn revert(bridge: &Bridge, path: &str) -> Result<(), Error> {
     let project = bridge
         .project()
         .ok_or_else(|| Error::BadPath("no project is open".into()))?;
-    project
-        .revert_file(path)
-        .map_err(|e| Error::Missing(e.to_string()))?;
+    if crate::trainer_music::revert(bridge, path)? {
+        return Ok(());
+    }
+    // A rule or table file goes with its line in the manifest.
+    let tables = crate::modcode::list_tables(&project.root).unwrap_or_default();
+    if path.ends_with(".rule") {
+        crate::modcode::delete_rule(&project.root, path)
+    } else if let Some(t) = tables.iter().find(|t| t.path == path) {
+        crate::modcode::delete_table(&project.root, &t.name)
+    } else {
+        project.revert_file(path)
+    }
+    .map_err(|e| Error::Missing(e.to_string()))?;
     bridge.invalidate();
     Ok(())
 }
@@ -422,7 +444,11 @@ fn map_chunk(
         });
     }
     let tiles = crate::zonemap::changed_tiles(base, current);
-    vec![line("Tiles", "", format!("{tiles} changed"))]
+    let mut out = vec![line("Tiles", "", format!("{tiles} changed"))];
+    if crate::terrain::model_changed(base, current) {
+        out.push(line("Ground model", "", "changed"));
+    }
+    out
 }
 
 fn events(
@@ -478,6 +504,9 @@ fn bytes(
     let kind = crate::catalog::kind_of(current);
     let (label, group) = archive_label(arc).unwrap_or_else(|| ("Files".into(), "Files".into()));
     info.category = group;
+    if let Some(sets) = texture_set(bridge, base, current, arc, index, &label, info) {
+        return sets;
+    }
     let noun = match kind.as_str() {
         "NCGR" => "picture",
         "NCLR" => "palette",
@@ -549,6 +578,43 @@ fn bytes(
     let differ = base.iter().zip(current).filter(|(a, b)| a != b).count()
         + base.len().abs_diff(current.len());
     vec![line("Bytes", "", format!("{differ} changed"))]
+}
+
+/// A 3D texture set or the models that go with it: its places, and which
+/// textures differ.
+fn texture_set(
+    bridge: &Bridge,
+    base: &[u8],
+    current: &[u8],
+    arc: u16,
+    index: usize,
+    label: &str,
+    info: &mut ChangeInfo,
+) -> Option<Vec<DiffLine>> {
+    let set = Member {
+        arc: match arc {
+            229 | 230 => arc - 53,
+            _ => arc,
+        },
+        index,
+    };
+    let title = crate::texsets::title(bridge, set)?;
+    info.title = format!("{label}: {title} (set {index})");
+    let changed = crate::texedit::differing(base, current);
+    if let Some(t) = changed.first().filter(|_| set.arc == arc) {
+        info.preview = Some(format!("texture/{arc}:{index}/{}/{}", t.block, t.index));
+    }
+    if changed.is_empty() {
+        let differ = base.iter().zip(current).filter(|(a, b)| a != b).count()
+            + base.len().abs_diff(current.len());
+        return Some(vec![line("Bytes", "", format!("{differ} changed"))]);
+    }
+    Some(
+        changed
+            .into_iter()
+            .map(|t| line(t.name, "", t.what))
+            .collect(),
+    )
 }
 
 /// The closest member of a kind to `index` in an archive, later first.

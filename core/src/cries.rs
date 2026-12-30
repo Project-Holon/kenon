@@ -7,7 +7,7 @@
 //!
 //! Slots 1..649 are the game's species' cries (slot n is species n), 650 is
 //! Shaymin's Sky Forme, and 651 and up are sound effects, then the wave
-//! archives a mod appends. No line: a game species and its forms play their
+//! archives a mod appends. A line can also give a wave archive's name. No line: a game species and its forms play their
 //! own, a new species plays no cry (0 here), and a new species' form plays
 //! its species' line, else none (eidos sdk/cries.c). The volume stays in a/1/9/4 at the slot.
 
@@ -16,7 +16,10 @@ use std::fmt;
 
 use serde::Serialize;
 
+use crate::bridge::Bridge;
 use crate::project::Project;
+use crate::sdat::Kind;
+use crate::sound_files;
 
 const FILE: &str = "eidos/tables/cries.txt";
 const LAST_GAME: usize = 649;
@@ -47,20 +50,44 @@ fn parse_key(k: &str) -> Option<Key> {
     })
 }
 
-/// The mod's lines.
+/// The mod's lines as they are written: a slot, or a wave archive's name.
+fn rows(project: &Project) -> BTreeMap<Key, String> {
+    let text = std::fs::read_to_string(project.root.join(FILE)).unwrap_or_default();
+    let lines = text.lines().filter_map(|l| {
+        let (k, v) = l.split('#').next()?.split_once('=')?;
+        Some((parse_key(k)?, v.trim().to_owned()))
+    });
+    lines.collect()
+}
+
+/// The mod's lines with a slot.
 pub fn all(project: &Project) -> BTreeMap<Key, u32> {
-    let Ok(text) = std::fs::read_to_string(project.root.join(FILE)) else {
-        return BTreeMap::new();
-    };
-    text.lines()
-        .filter_map(|l| {
-            let (k, v) = l.split('#').next()?.split_once('=')?;
-            Some((parse_key(k)?, v.trim().parse().ok()?))
-        })
+    let rows = rows(project).into_iter();
+    rows.filter_map(|(k, v)| Some((k, v.parse().ok()?)))
         .collect()
 }
 
-fn write(project: &Project, rows: &BTreeMap<Key, u32>) -> Result<(), String> {
+/// The mod's lines, with the slots of the wave archives they name, and the
+/// names the sound archive does not have.
+pub(crate) fn found(bridge: &Bridge, project: &Project) -> (BTreeMap<Key, u32>, Vec<String>) {
+    let sdat = bridge.sdat();
+    let (mut found, mut missing) = (BTreeMap::new(), Vec::new());
+    for (key, wave) in rows(project) {
+        let named = || {
+            sdat.as_ref()?
+                .find(Kind::WaveArc, &sound_files::plain(&wave))
+        };
+        match wave.parse().ok().or_else(named) {
+            Some(slot) => {
+                found.insert(key, slot);
+            }
+            None => missing.push(wave),
+        }
+    }
+    (found, missing)
+}
+
+fn write(project: &Project, rows: &BTreeMap<Key, String>) -> Result<(), String> {
     let path = project.root.join(FILE);
     if rows.is_empty() {
         if path.is_file() {
@@ -113,17 +140,17 @@ pub fn set(project: &Project, key: Key, slot: Option<u32>) -> Result<(), String>
     if slot == Some(0) {
         return Err("slot 0 is not a cry".into());
     }
-    let mut rows = all(project);
+    let mut rows = rows(project);
     rows.remove(&key);
     if let Some(s) = slot.filter(|&s| s != default_for(project, key)) {
-        rows.insert(key, s);
+        rows.insert(key, s.to_string());
     }
     write(project, &rows)
 }
 
 /// After a species is removed: its lines go, later species move down one.
 pub fn remove_species(project: &Project, id: usize) -> Result<(), String> {
-    let rows = all(project)
+    let rows = rows(project)
         .into_iter()
         .filter(|(k, _)| k.species != id)
         .map(|(mut k, v)| {
@@ -139,7 +166,7 @@ pub fn remove_species(project: &Project, id: usize) -> Result<(), String> {
 /// After form `form` of `species` is removed: its line goes, its later
 /// forms move down one.
 pub fn remove_form(project: &Project, species: usize, form: usize) -> Result<(), String> {
-    let rows = all(project)
+    let rows = rows(project)
         .into_iter()
         .filter(|(k, _)| !(k.species == species && k.form == form))
         .map(|(mut k, v)| {

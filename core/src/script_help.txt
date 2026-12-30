@@ -92,7 +92,7 @@
 149 | SetTrainerBeaten        | Battles | trainer:trainer |
 150 | ClearTrainerBeaten      | Battles | trainer:trainer |
 151 | IsTrainerBeaten         | Battles | trainer:trainer result |
-376 | WildBattle              | Battles | species:species level kind=1 | Starts a battle with a wild Pokémon.
+376 | WildBattle              | Battles | species:species level kind=1 | Starts a battle with a wild Pokémon. For another form, add 512 times the form to kind (eidos 0.3.1).
 377 | ReturnFromWildBattle    | Battles | | Fades the field in after a wild battle.
 378 | WhiteOutFromWildBattle  | Battles | | Ends the script and sends the player to the last Pokémon Center.
 379 | WonWildBattle           | Battles | result | 1 when the player did not lose.

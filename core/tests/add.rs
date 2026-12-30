@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use kenon_core::bridge::Bridge;
+use kenon_core::bridge::{Bridge, Member};
 use kenon_core::catalog;
 use kenon_core::project::Project;
 use kenon_core::rom::Rom;
@@ -152,4 +152,55 @@ fn a_new_cry_is_its_own_wave_archive() {
     // A second cry of the same name is refused, a long one is refused.
     assert!(kenon_core::sound_add::add_cry(&bridge, "Voltwing", &sine(0.5, 22050)).is_err());
     assert!(kenon_core::sound_add::add_cry(&bridge, "Long", &sine(20.0, 22050)).is_err());
+}
+
+#[test]
+fn an_added_pokemon_reverts_to_its_source() {
+    use kenon_core::species_add::{add, add_form};
+    let Some((bridge, _dir)) = bridge() else {
+        return;
+    };
+    let project = bridge.project().unwrap();
+    let first = add(&bridge, 26, "Raichu-A", None).unwrap();
+    let form = first + 1;
+    add_form(&bridge, first, 25, None).unwrap();
+    // A second one moves the form's slot; one made from the mod's own goes
+    // back to the game's.
+    let second = add(&bridge, first, "Raichu-B", None).unwrap();
+    assert_eq!(second, form);
+    for (slot, from) in [(first, 26), (second, 26), (second + 1, 25)] {
+        for (arc, index, game) in [
+            (7, 7 + 2 * slot, 7 + 2 * from),
+            (4, 20 * slot, 20 * from),
+            (18, slot, from),
+        ] {
+            let (m, game) = (Member { arc, index }, Member { arc, index: game });
+            project.write_member(arc, index, b"drawn over").unwrap();
+            catalog::revert(&bridge, m).unwrap();
+            assert_eq!(
+                bridge.member(m).unwrap(),
+                bridge.game_member(game).unwrap(),
+                "{arc} {slot}"
+            );
+        }
+    }
+    // Its stats too, and it keeps its form.
+    let stats = Member {
+        arc: 16,
+        index: first,
+    };
+    let mut mine = bridge.member(stats).unwrap();
+    let before = mine.clone();
+    mine[0] ^= 1;
+    project.write_member(16, first, &mine).unwrap();
+    catalog::revert(&bridge, stats).unwrap();
+    assert_eq!(bridge.member(stats).unwrap(), before);
+    // A game Pokemon's icon goes back to the game's.
+    let game = Member { arc: 7, index: 59 };
+    project.write_member(7, 59, b"drawn over").unwrap();
+    catalog::revert(&bridge, game).unwrap();
+    assert_eq!(
+        bridge.member(game).unwrap(),
+        bridge.game_member(game).unwrap()
+    );
 }

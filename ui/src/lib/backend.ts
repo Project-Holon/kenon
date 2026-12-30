@@ -117,6 +117,37 @@ export const forgetRecent = (root: string) => invoke<void>("forget_recent", { ro
 export const openProject = (root: string) => invoke<Status>("open_project", { root });
 export const closeProject = () => invoke<Status>("close_project");
 export const exportBw = (path: string) => invoke<void>("export_bw", { path });
+/// A part of the project a ROM export leaves out, or puts in unchecked.
+export interface RomNote {
+  fate: "left" | "unchecked";
+  title: string;
+  detail: string;
+  paths: string[];
+}
+export interface RomReport {
+  replaced: number;
+  added: number;
+  lines: number;
+  wholeFiles: number;
+  tables: number;
+  changedFiles: number;
+  movedFiles: number;
+  size: number;
+  notes: RomNote[];
+}
+export const checkRom = () => invoke<RomReport>("check_rom");
+export const exportRom = (path: string) => invoke<RomReport>("export_rom", { path });
+/// A setting for the exported ROM's Options screen. `start` is null when it is left out.
+export interface RomOption {
+  key: string;
+  name: string;
+  note: string;
+  choices: string[];
+  start: number | null;
+}
+export const romOptions = () => invoke<RomOption[]>("rom_options");
+export const setRomOption = (key: string, start: number | null) =>
+  invoke<RomOption[]>("set_rom_option", { key, start });
 export const importBw = (bwPath: string, intoDir: string) => invoke<string>("import_bw", { bwPath, intoDir });
 /// What a patch import wrote and what a mod cannot carry.
 export interface PatchImport {
@@ -217,6 +248,63 @@ export const importPicture = (chr: Ref, pal: Ref, layout: Layout, path: string, 
   invoke<ImportSummary>("import_picture", { chr, pal, layout, path, mode, bank });
 export const readPng = (path: string) => invoke<ArrayBuffer>("read_png", { path });
 
+/// A model of a member that a mesh file can take the place of.
+export interface MeshTarget {
+  index: number;
+  /// Where its file starts in the member.
+  at: number;
+  id: number | null;
+  name: string;
+  polygons: number;
+  triangles: number;
+  /// East-west, height, north-south, in tiles.
+  size: [number, number, number];
+  blocked: string | null;
+  /// It moves by itself, and an import in its place does not.
+  moves: boolean;
+  /// The model the game puts beside it, such as a door.
+  beside: string | null;
+  /// The mod added it, so it can be removed.
+  added: boolean;
+  /// The places of this set that have it on their map.
+  placed: string[];
+  /// Places with another set that show a map part it stands on.
+  missing: string[];
+}
+export interface MeshOptions {
+  /// Tiles per unit of the file.
+  scale: number;
+  maxTexture: number;
+  colors: number;
+  /// Every face shows from behind too.
+  bothSides: boolean;
+  /// Materials keep the settings of those of the same name in the game's model.
+  keep: boolean;
+}
+export interface MeshPreview {
+  size: [number, number, number];
+  triangles: number;
+  materials: number;
+  textures: { name: string; width: number; height: number; fromWidth: number; fromHeight: number; colors: number; fromColors: number }[];
+  textureBytes: number;
+  notes: string[];
+  problems: string[];
+  /// The game's model whose materials it can keep the settings of.
+  like: string | null;
+}
+export const meshTargets = (arc: number, member: number) =>
+  invoke<{ models: MeshTarget[]; canAdd: boolean; places: string[] }>("mesh_targets", { arc, member });
+export const meshPreview = (arc: number, member: number, replace: number | null, path: string, options: MeshOptions) =>
+  invoke<MeshPreview>("mesh_preview", { arc, member, replace, path, options });
+/// Writes the model at `at` to a .glb file and gives what the file leaves out.
+export const meshExport = (arc: number, member: number, at: number, path: string) =>
+  invoke<string[]>("mesh_export", { arc, member, at, path });
+/// `replace` is the model's place in the member, null adds one.
+export const meshImport = (arc: number, member: number, replace: number | null, path: string, options: MeshOptions) =>
+  invoke<MeshPreview & { id: number | null; index: number }>("mesh_import", { arc, member, replace, path, options });
+/// Removes a model an import added.
+export const meshRemove = (arc: number, member: number, index: number) => invoke<void>("mesh_remove", { arc, member, index });
+
 export interface NamedSheet {
   label: string;
   chr: number;
@@ -240,9 +328,18 @@ export function isReady(status: Status | null): boolean {
   return status?.check?.state === "rom" || status?.check?.state === "folder";
 }
 
+// Maps, models and 3D textures are drawn from each other's files, so an edit
+// in one view changes the pictures of another. Their URLs carry the time of
+// the last edit: the web view keeps a URL's picture for an hour, also over a
+// restart.
+let editStamp = Date.now();
+/// Something was saved or reverted: those pictures are read again.
+export const edited = () => (editStamp = Date.now());
+
 /// The URL of an asset bridge path (see core/src/bridge.rs). `version`
 /// busts the web view's cache after an edit.
 export function asset(path: string, version = 0): string {
+  if (/^(texture|textures|maprender|propmodel)\//.test(path)) path += `${path.includes("?") ? "&" : "?"}s=${editStamp}`;
   return convertFileSrc(version ? `${path}${path.includes("?") ? "&" : "?"}v=${version}` : path, "kenon");
 }
 

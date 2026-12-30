@@ -70,29 +70,6 @@ pub fn archives(bridge: &Bridge) -> Vec<ArchiveInfo> {
         .collect()
 }
 
-/// A name for each member of a 3D archive: its first texture's name
-/// ("batt_stage01"), or "" when it holds none. Read from the texture
-/// headers only; listed once per game and edit.
-pub fn texture_set_names(bridge: &Bridge, arc: u16) -> Result<Arc<Vec<String>>, Error> {
-    bridge.cached(&format!("texture-names/{arc}"), || {
-        let count = members(bridge, arc)?.len();
-        Ok((0..count)
-            .map(|index| {
-                bridge
-                    .member(Member { arc, index })
-                    .ok()
-                    .and_then(|bytes| {
-                        crate::g3d::find_tex0(&bytes).into_iter().find_map(|b| {
-                            crate::g3d::Tex0::parse(b)
-                                .and_then(|t| t.textures.first().map(|x| x.name.clone()))
-                        })
-                    })
-                    .unwrap_or_default()
-            })
-            .collect())
-    })
-}
-
 /// The members of one archive, listed once per game and edit.
 pub fn members(bridge: &Bridge, arc: u16) -> Result<Arc<Vec<MemberInfo>>, Error> {
     bridge.cached(&format!("members/{arc}"), || {
@@ -580,7 +557,7 @@ pub fn write_member(bridge: &Bridge, m: Member, bytes: &[u8]) -> Result<(), Erro
         .raw(m.index)
         .is_ok_and(|raw| *lz::decompress_if_compressed(raw) == *bytes)
     {
-        return revert(bridge, m);
+        return drop_override(bridge, m);
     }
     // Packed as the game packs that member. Past the archive's end (a new
     // Pokemon's sprites, a new item's icon) there is no game member: follow
@@ -702,8 +679,20 @@ pub fn set_text_lines(
     Ok(())
 }
 
-/// Drops the project's version of a member.
+/// Drops the project's version of a member. One of a Pokemon the mod adds
+/// goes back to the Pokemon it was made from.
 pub fn revert(bridge: &Bridge, m: Member) -> Result<(), Error> {
+    // A building set and its textures are two members.
+    if crate::meshimport::revert(bridge, m)? {
+        return Ok(());
+    }
+    if crate::species_add::revert(bridge, m)? {
+        return Ok(());
+    }
+    drop_override(bridge, m)
+}
+
+pub(crate) fn drop_override(bridge: &Bridge, m: Member) -> Result<(), Error> {
     let project = project_of(bridge)?;
     project
         .revert_member(m.arc, m.index)

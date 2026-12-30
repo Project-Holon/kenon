@@ -470,7 +470,7 @@ pub fn apply(
     for f in &pal_files {
         let p = Palette::parse(f).map_err(format)?;
         if p.colors.len() < 16 {
-            return Err(format("the palette has fewer than 16 colours"));
+            return Err(format("the palette has fewer than 16 colors"));
         }
         pals.push(p.colors);
     }

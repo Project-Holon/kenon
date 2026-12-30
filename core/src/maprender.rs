@@ -53,7 +53,9 @@ use crate::bridge::{Bridge, Error, Member};
 use crate::g3d;
 use crate::image::Rgba;
 use crate::nsbmd::{self, Affine, Billboard, Cull, Material, Model, SrtAnim};
-use crate::zonemap;
+use crate::{terrain, zonemap};
+
+pub mod battle;
 
 const MATRICES: u16 = 9;
 const CHUNKS: u16 = 8;
@@ -245,6 +247,8 @@ pub fn info(bridge: &Bridge, zone: usize, px: usize) -> Result<Layout, Error> {
 /// A decoded texture and what its alpha holds.
 struct Tex {
     img: Rgba,
+    /// The member it comes from and its name, for a texture of a set.
+    from: Option<(Member, String)>,
     /// Some pixels are neither clear nor solid.
     partial: bool,
     /// Some pixels are clear (cut-outs such as leaves).
@@ -263,6 +267,7 @@ impl Tex {
         }
         Tex {
             img,
+            from: None,
             partial,
             cutout,
         }
@@ -271,31 +276,79 @@ impl Tex {
 
 /// A texture set: the BTX0 (or BMD0) bytes of a member, decoded by name.
 struct Textures {
+    member: Member,
     bytes: Vec<u8>,
-    cache: HashMap<String, Option<Arc<Tex>>>,
+    /// By texture and palette name.
+    cache: HashMap<(String, Option<String>), Option<Arc<Tex>>>,
 }
 
 impl Textures {
-    fn new(bytes: Vec<u8>) -> Self {
+    fn new(bridge: &Bridge, m: Member) -> Self {
         Textures {
-            bytes,
+            member: m,
+            bytes: bridge.member(m).unwrap_or_default(),
             cache: HashMap::new(),
         }
     }
 
-    fn get(&mut self, name: &str) -> Option<Arc<Tex>> {
-        if let Some(t) = self.cache.get(name) {
+    /// A texture with the palette its material names.
+    fn get(&mut self, name: &str, palette: Option<&str>) -> Option<Arc<Tex>> {
+        let key = (name.to_string(), palette.map(str::to_string));
+        if let Some(t) = self.cache.get(&key) {
             return t.clone();
         }
         let found = g3d::find_tex0(&self.bytes).into_iter().find_map(|block| {
             let tex = g3d::Tex0::parse(block)?;
             let i = tex.textures.iter().position(|t| t.name == name)?;
-            tex.decode(i)
+            tex.decode_with(i, palette_at(&tex, i, palette))
         });
-        let found = found.map(|img| Arc::new(Tex::new(img)));
-        self.cache.insert(name.to_string(), found.clone());
+        let found = found.map(|img| {
+            let mut t = Tex::new(img);
+            t.from = Some((self.member, name.to_string()));
+            Arc::new(t)
+        });
+        self.cache.insert(key, found.clone());
         found
     }
+
+    /// A texture in every palette it was asked for.
+    fn shown(&self, name: &str) -> Vec<(Option<String>, Arc<Tex>)> {
+        self.cache
+            .iter()
+            .filter(|((n, _), _)| n == name)
+            .filter_map(|((_, p), t)| Some((p.clone(), t.clone()?)))
+            .collect()
+    }
+
+    /// Picture `j` of an animation in place of the texture `name`: the game
+    /// copies its texels only, so the palette stays this set's.
+    fn picture(
+        &self,
+        name: &str,
+        palette: Option<&str>,
+        swaps: &g3d::Tex0,
+        j: usize,
+    ) -> Option<Arc<Tex>> {
+        g3d::find_tex0(&self.bytes).into_iter().find_map(|block| {
+            let tex = g3d::Tex0::parse(block)?;
+            let i = tex.textures.iter().position(|t| t.name == name)?;
+            if tex.textures[i].format != swaps.textures.get(j)?.format {
+                return None;
+            }
+            let p = palette_at(&tex, i, palette);
+            swaps
+                .decode_from(j, &tex, p)
+                .map(|img| Arc::new(Tex::new(img)))
+        })
+    }
+}
+
+/// The palette of that name, else the one the texture's own name leads to.
+fn palette_at(tex: &g3d::Tex0, i: usize, palette: Option<&str>) -> usize {
+    palette
+        .and_then(|n| tex.palettes.iter().position(|p| p.name == n))
+        .or_else(|| tex.palette_for(i).map(|p| p.0))
+        .unwrap_or(0)
 }
 
 #[derive(Clone, Copy, Default)]
@@ -450,7 +503,10 @@ fn add_model(
 ) {
     for draw in &model.draws {
         let mat = &model.materials[draw.material];
-        let tex = mat.texture.as_deref().and_then(|n| textures.get(n));
+        let tex = mat
+            .texture
+            .as_deref()
+            .and_then(|n| textures.get(n, mat.palette.as_deref()));
         let translucent = mat.alpha < 31 || tex.as_ref().is_some_and(|t| t.partial);
         if mat.alpha == 0 {
             continue;
@@ -572,15 +628,13 @@ fn load_buildings(bridge: &Bridge, area: u16, indoor: bool) -> Option<Buildings>
             models.entry(id).or_insert(Arc::new(model));
         }
     }
-    let textures = bridge
-        .member(Member {
-            arc: tex_arc,
-            index,
-        })
-        .unwrap_or_default();
+    let set = Member {
+        arc: tex_arc,
+        index,
+    };
     Some(Buildings {
         models,
-        textures: Textures::new(textures),
+        textures: Textures::new(bridge, set),
     })
 }
 
@@ -798,9 +852,6 @@ fn load_swaps(member: &[u8], ground: &mut Textures) -> Vec<Swap> {
         let Some(tex0) = g3d::Tex0::parse(block) else {
             continue;
         };
-        let pictures: Vec<Option<Arc<Tex>>> = (0..tex0.textures.len())
-            .map(|j| tex0.decode(j).map(|img| Arc::new(Tex::new(img))))
-            .collect();
         for g in 0..table.starts.len() {
             let from = table.starts[g] as usize;
             let to = table
@@ -828,29 +879,28 @@ fn load_swaps(member: &[u8], ground: &mut Textures) -> Vec<Swap> {
             let Some(name) = tex0.textures.get(lowest).map(|t| t.name.as_str()) else {
                 continue;
             };
-            let Some(target) = ground.get(name) else {
-                continue;
-            };
-            // A picture of another size cannot take the texture's place.
-            let shown: Vec<Arc<Tex>> = pictures
-                .iter()
-                .map(|p| {
-                    p.clone()
-                        .filter(|t| {
-                            t.img.width == target.img.width && t.img.height == target.img.height
-                        })
-                        .unwrap_or_else(|| target.clone())
-                })
-                .collect();
-            if keys.iter().any(|k| k.1 >= shown.len()) {
+            if keys.iter().any(|k| k.1 >= tex0.textures.len()) {
                 continue;
             }
-            out.push(Swap {
-                target,
-                duration: table.duration,
-                keys,
-                pictures: shown,
-            });
+            for (palette, target) in ground.shown(name) {
+                // A picture of another size cannot take the texture's place.
+                let pictures: Vec<Arc<Tex>> = (0..tex0.textures.len())
+                    .map(|j| {
+                        ground
+                            .picture(name, palette.as_deref(), &tex0, j)
+                            .filter(|t| {
+                                t.img.width == target.img.width && t.img.height == target.img.height
+                            })
+                            .unwrap_or_else(|| target.clone())
+                    })
+                    .collect();
+                out.push(Swap {
+                    target,
+                    duration: table.duration,
+                    keys: keys.clone(),
+                    pictures,
+                });
+            }
         }
     }
     out
@@ -941,6 +991,25 @@ struct Scene {
     anim: Anim,
 }
 
+/// The heights the game's tiles stand at.
+fn tile_heights(
+    planes: Option<&terrain::Planes>,
+    pieces: &HashMap<(usize, usize), Arc<Vec<u8>>>,
+    x: f32,
+    z: f32,
+) -> Vec<f32> {
+    let side = CHUNK_TILES as f32 * TILE;
+    let (cx, cz) = ((x / side).floor(), (z / side).floor());
+    let (Some(planes), true) = (planes, cx >= 0.0 && cz >= 0.0) else {
+        return Vec::new();
+    };
+    let middle = |c: f32| (c + 0.5) * side;
+    pieces
+        .get(&(cx as usize, cz as usize))
+        .map(|b| planes.heights(b, x - middle(cx), z - middle(cz)))
+        .unwrap_or_default()
+}
+
 /// Buildings taller than this many tiles make `Roofs::Auto` cut.
 const TALL_TILES: f32 = 8.0;
 /// Where `Roofs::Auto` cuts, in tiles.
@@ -949,10 +1018,7 @@ const AUTO_CUT_TILES: f32 = 6.0;
 /// All triangles of a zone in world units, x east and z south from the
 /// zone's origin corner (tile (0, 0) starts at the origin).
 fn build_scene(bridge: &Bridge, c: &Cells, key: &SceneKey) -> Result<Scene, Error> {
-    let area_file = bridge
-        .source()
-        .read("a/0/1/3")
-        .map_err(|e| Error::Missing(format!("a/0/1/3: {e}")))?;
+    let area_file = terrain::area_file(bridge)?;
     // Four seasonal variants of each area.
     let index = if (2..0xD2).contains(&c.area) {
         c.area as usize + key.season as usize % 4
@@ -988,12 +1054,11 @@ fn build_scene(bridge: &Bridge, c: &Cells, key: &SceneKey) -> Result<Scene, Erro
         .light
         .then(|| load_lights(bridge, rec[7], key.season, key.hour()));
     let mut ground = Textures::new(
-        bridge
-            .member(Member {
-                arc: GROUND_TEXTURES,
-                index: tex_set,
-            })
-            .unwrap_or_default(),
+        bridge,
+        Member {
+            arc: GROUND_TEXTURES,
+            index: tex_set,
+        },
     );
     let mut buildings = if key.buildings {
         load_buildings(bridge, c.area, indoor)
@@ -1002,6 +1067,7 @@ fn build_scene(bridge: &Bridge, c: &Cells, key: &SceneKey) -> Result<Scene, Erro
     };
     let mut models: HashMap<usize, Option<Arc<Model>>> = HashMap::new();
     let mut polys = Vec::new();
+    let mut pieces = HashMap::new();
     let half = (CHUNK_TILES as f32 * TILE) / 2.0;
     for &(cx, cz, id) in &c.chunks {
         let Ok(bytes) = bridge.member(Member {
@@ -1010,6 +1076,8 @@ fn build_scene(bridge: &Bridge, c: &Cells, key: &SceneKey) -> Result<Scene, Erro
         }) else {
             continue;
         };
+        let bytes = Arc::new(bytes);
+        pieces.insert((cx - c.cx0, cz - c.cz0), bytes.clone());
         let Some(ch) = chunk(&bytes) else { continue };
         let center = [
             ((cx - c.cx0) * CHUNK_TILES) as f32 * TILE + half,
@@ -1081,6 +1149,10 @@ fn build_scene(bridge: &Bridge, c: &Cells, key: &SceneKey) -> Result<Scene, Erro
     };
     let (w, h) = (c.wc * CHUNK_TILES, c.hc * CHUNK_TILES);
     let ground = GroundIndex::new(&polys, w, h);
+    // The heights the game's tiles stand at: a raised park over a lower
+    // street is ground too.
+    let planes = terrain::Planes::read(bridge);
+    let stands = |x: f32, z: f32| tile_heights(planes.as_ref(), &pieces, x, z);
     // How far each opaque polygon hangs above the ground beneath it.
     let above: Vec<f32> = polys
         .iter()
@@ -1093,7 +1165,11 @@ fn build_scene(bridge: &Bridge, c: &Cells, key: &SceneKey) -> Result<Scene, Erro
                 return 0.0;
             }
             let at = |k: usize| (p.v[0].p[k] + p.v[1].p[k] + p.v[2].p[k]) / 3.0;
-            y - ground.height(&polys, at(0), at(2)).unwrap_or(0.0)
+            let floor = ground.height(&polys, at(0), at(2)).unwrap_or(0.0);
+            stands(at(0), at(2))
+                .into_iter()
+                .filter(|&h| h <= y + TILE)
+                .fold(y - floor, |above, h| above.min(y - h).max(0.0))
         })
         .collect();
     for (p, a) in polys.iter_mut().zip(above) {
@@ -1987,6 +2063,63 @@ const CAMERA_RECORD: usize = 0x2C;
 /// near plane, and a target shift or a fixed target).
 pub fn render_camera(bridge: &Bridge, zone: usize, opts: &CameraOptions) -> Result<Rgba, Error> {
     let (w, h) = (opts.width.clamp(16, 4096), opts.height.clamp(16, 4096));
+    let ss = choose_supersample(opts.supersample, w, h, 16);
+    let field = field_view(bridge, zone, opts, (w * ss, h * ss))?;
+    let scene = &field.scene;
+    let crowd = if opts.people {
+        people(bridge, zone)
+    } else {
+        Vec::new()
+    };
+    let weather = match opts.weather {
+        WeatherSel::Off => None,
+        WeatherSel::Kind(k) => Some(k),
+        WeatherSel::Zone => zone_weather(bridge, zone),
+    };
+    let fog = if opts.fog {
+        field_fog(bridge, zone, weather)
+    } else {
+        None
+    };
+    let mut screen = Screen::new(w * ss, h * ss);
+    let anim = scene.anim.at(opts.frame);
+    draw(&mut screen, scene, &crowd, &field.projection, &anim);
+    if let Some(fog) = fog {
+        let colour = scene.lights.as_ref().map_or(Lights::fixed().fog, |l| l.fog);
+        fog.apply(&mut screen, colour, field.near, field.far, field.w_buffer);
+    }
+    let mut image = finish(&screen, ss);
+    // The sky: what the game clears the screen to.
+    if let Some(l) = &scene.lights {
+        for px in image.pixels.chunks_mut(4) {
+            let a = px[3] as u32;
+            for (k, c) in px.iter_mut().take(3).enumerate() {
+                *c = ((*c as u32 * a + l.clear[k] as u32 * (255 - a)) / 255) as u8;
+            }
+            px[3] = 255;
+        }
+    }
+    if let Some(kind) = weather {
+        draw_weather(&mut image, kind, opts.frame.unwrap_or(0), zone as u32);
+    }
+    Ok(image)
+}
+
+/// A scene and the field camera on it.
+struct FieldView {
+    scene: Arc<Scene>,
+    projection: Projection,
+    near: f32,
+    far: f32,
+    w_buffer: bool,
+}
+
+fn field_view(
+    bridge: &Bridge,
+    zone: usize,
+    opts: &CameraOptions,
+    (w, h): (usize, usize),
+) -> Result<FieldView, Error> {
     let setting = match opts.setting {
         Some(s) => s,
         None => {
@@ -2040,54 +2173,98 @@ pub fn render_camera(bridge: &Bridge, zone: usize, opts: &CameraOptions) -> Resu
     let forward = norm([target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]]);
     let right = norm(cross(forward, [0.0, 1.0, 0.0]));
     let up = cross(right, forward);
-    let ss = choose_supersample(opts.supersample, w, h, 16);
-    let cam = Camera {
+    let projection = Projection::Camera(Camera {
         eye,
         right,
         up,
         forward,
-        focal: (h * ss) as f32 / 2.0 / fov_half.tan().max(0.01),
-        cx: (w * ss) as f32 / 2.0,
-        cy: (h * ss) as f32 / 2.0,
+        focal: h as f32 / 2.0 / fov_half.tan().max(0.01),
+        cx: w as f32 / 2.0,
+        cy: h as f32 / 2.0,
         near,
-    };
-    let crowd = if opts.people {
-        people(bridge, zone)
-    } else {
-        Vec::new()
-    };
-    let weather = match opts.weather {
-        WeatherSel::Off => None,
-        WeatherSel::Kind(k) => Some(k),
-        WeatherSel::Zone => zone_weather(bridge, zone),
-    };
-    let fog = if opts.fog {
-        field_fog(bridge, zone, weather)
-    } else {
-        None
-    };
-    let mut screen = Screen::new(w * ss, h * ss);
-    let anim = scene.anim.at(opts.frame);
-    draw(&mut screen, &scene, &crowd, &Projection::Camera(cam), &anim);
-    if let Some(fog) = fog {
-        let colour = scene.lights.as_ref().map_or(Lights::fixed().fog, |l| l.fog);
-        fog.apply(&mut screen, colour, near, far, w_buffer);
+    });
+    Ok(FieldView {
+        scene,
+        projection,
+        near,
+        far,
+        w_buffer,
+    })
+}
+
+/// A texture under a point of a picture.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Picked {
+    pub arc: u16,
+    pub set: usize,
+    pub name: String,
+}
+
+/// The textures under pixel (`x`, `y`) of what [`render_camera`] draws, the
+/// nearest first, each once. Nothing is found behind a solid part without a
+/// texture.
+pub fn pick(
+    bridge: &Bridge,
+    zone: usize,
+    opts: &CameraOptions,
+    x: usize,
+    y: usize,
+) -> Result<Vec<Picked>, Error> {
+    let (w, h) = (opts.width.clamp(16, 4096), opts.height.clamp(16, 4096));
+    if x >= w || y >= h {
+        return Ok(Vec::new());
     }
-    let mut image = finish(&screen, ss);
-    // The sky: what the game clears the screen to.
-    if let Some(l) = &scene.lights {
-        for px in image.pixels.chunks_mut(4) {
-            let a = px[3] as u32;
-            for (k, c) in px.iter_mut().take(3).enumerate() {
-                *c = ((*c as u32 * a + l.clear[k] as u32 * (255 - a)) / 255) as u8;
+    let field = field_view(bridge, zone, opts, (w, h))?;
+    let anim = field.scene.anim.at(opts.frame);
+    let mut hits: Vec<(f32, Option<&(Member, String)>)> = Vec::new();
+    // One row of the picture, of which only this pixel counts.
+    let (mut color, mut depth) = (vec![[0u8; 4]; w], vec![f32::MIN; w]);
+    let mut tris = Vec::new();
+    for p in &field.scene.polys {
+        let from = p.tex.as_ref().and_then(|t| t.from.as_ref());
+        // A shadow or glass does not hide what is behind it.
+        if from.is_none() && p.alpha < 31 {
+            continue;
+        }
+        tris.clear();
+        let map = p.srt.and_then(|i| anim.uv.get(i as usize));
+        field.projection.project(p, map, &mut tris);
+        for t in &tris {
+            let across = |f: fn(&SV) -> f32| {
+                let v = [f(&t[0]), f(&t[1]), f(&t[2])];
+                (v[0].min(v[1]).min(v[2]), v[0].max(v[1]).max(v[2]))
+            };
+            let ((x0, x1), (y0, y1)) = (across(|v| v.x), across(|v| v.y));
+            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+            if px < x0 || px > x1 || py < y0 || py > y1 {
+                continue;
             }
-            px[3] = 255;
+            let mut band = Band {
+                y0: y,
+                w,
+                color: &mut color,
+                depth: &mut depth,
+            };
+            raster(&mut band, t, &Surface::of(p, &anim), false);
+            if depth[x] > f32::MIN {
+                hits.push((depth[x], from));
+            }
+            depth.fill(f32::MIN);
         }
     }
-    if let Some(kind) = weather {
-        draw_weather(&mut image, kind, opts.frame.unwrap_or(0), zone as u32);
+    hits.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut out: Vec<Picked> = Vec::new();
+    for (m, name) in hits.into_iter().map_while(|h| h.1) {
+        let one = Picked {
+            arc: m.arc,
+            set: m.index,
+            name: name.clone(),
+        };
+        if !out.contains(&one) {
+            out.push(one);
+        }
     }
-    Ok(image)
+    Ok(out)
 }
 
 /// What the loop of a zone's moving textures looks like, for a viewer that
@@ -2539,10 +2716,7 @@ fn prop_scene(bridge: &Bridge, zone: usize, model: u16) -> Result<PropScene, Err
     })?;
     let area =
         rd16(&headers, zone * 48 + 2).ok_or_else(|| Error::Missing(format!("zone {zone}")))?;
-    let area_file = bridge
-        .source()
-        .read("a/0/1/3")
-        .map_err(|e| Error::Missing(format!("a/0/1/3: {e}")))?;
+    let area_file = terrain::area_file(bridge)?;
     let rec = area_file
         .get(area as usize * 10..area as usize * 10 + 10)
         .ok_or_else(|| Error::Missing(format!("area {area}")))?;

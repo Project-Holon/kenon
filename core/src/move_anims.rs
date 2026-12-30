@@ -48,6 +48,11 @@ pub fn all(project: &Project) -> BTreeMap<usize, u16> {
         .collect()
 }
 
+/// Whether a move has an animation: a line, or a script of its own.
+pub(crate) fn has(project: &Project, id: usize) -> bool {
+    playable(project, id) || all(project).contains_key(&id)
+}
+
 /// The animation a move plays with no line of its own.
 pub fn default_for(project: &Project, id: usize) -> u16 {
     if playable(project, id) {

@@ -59,9 +59,11 @@ fn set_limit(project: &Project, value: Option<usize>) -> Result<(), Error> {
 
 /// How many types the mod has.
 pub fn count(bridge: &Bridge) -> usize {
-    bridge
-        .project()
-        .and_then(|p| limit_of(p))
+    bridge.project().map_or(GAME_TYPES, |p| count_in(p))
+}
+
+pub(crate) fn count_in(project: &Project) -> usize {
+    limit_of(project)
         .filter(|&l| l >= GAME_TYPES)
         .map_or(GAME_TYPES, |l| l + 1)
 }

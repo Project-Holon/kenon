@@ -12,6 +12,7 @@
   import ExpCurve from "../lib/ExpCurve.svelte";
   import IconPicker from "../lib/IconPicker.svelte";
   import MemberExtras, { type Extras } from "../lib/MemberExtras.svelte";
+  import TrainerMusic from "../lib/TrainerMusic.svelte";
   import { tip } from "../lib/tip";
   import { provideParts } from "../lib/parts.svelte";
   import BattleHandler from "../lib/BattleHandler.svelte";
@@ -832,7 +833,7 @@
     else return;
     e.preventDefault();
   }
-  // A base stat's bar colour, low to high (the bands players use: under 50
+  // A base stat's bar color, low to high (the bands players use: under 50
   // weak, 100 and up strong).
   function statColor(n: number): string {
     if (n < 50) return "#d9534f";
@@ -1094,7 +1095,7 @@
         {#if noun && added && !single}
           {#if current !== null && isAdded(current)}
             {#if tables[0] === "items"}
-              <button class="act" disabled={busy} onclick={newIcon} title="A 32 x 32 PNG; its colours become the icon's palette">New icon...</button>
+              <button class="act" disabled={busy} onclick={newIcon} title="A 32 x 32 PNG; its colors become the icon's palette">New icon...</button>
             {/if}
             <button class="act" disabled={busy} onclick={() => ((dialog = { mode: "remove" }), play("decide"))}>Remove {noun}</button>
           {/if}
@@ -1148,6 +1149,9 @@
         <!-- Kept while hidden: unsaved text survives a tab switch. -->
         <div hidden={speciesTabs ? activeTab !== TEXT_TAB : panelTabs ? panel !== "data" : tabbed && activeTab !== 0}>
           <TextPanel kind={tables[0] as "moves" | "items" | "species" | "trainers"} id={current} form={tables[0] === "species" && Object.values(speciesForms).some((v) => v.includes(current!))} {readOnly} onSaved={() => (onSaved(), refreshEntries())} />
+          {#if tables[0] === "trainers"}
+            <TrainerMusic trainer={current} trainerClass={fieldValue("trainerClass")} {version} {readOnly} />
+          {/if}
           {#if speciesTabs && (current <= 649 || speciesNew.includes(current))}
             <RegionalDex species={current} {nameOf} {version} {readOnly} {onSaved} />
           {:else if speciesTabs && formOf(current)}

@@ -131,7 +131,7 @@ pub fn ui_text_path(project: &Project, lang: Option<&str>) -> std::path::PathBuf
 }
 
 /// A `key = text` file's lines in order (strings, ui_text), comments left out.
-fn kv_lines(path: &std::path::Path) -> Vec<(String, String)> {
+pub(crate) fn kv_lines(path: &std::path::Path) -> Vec<(String, String)> {
     std::fs::read_to_string(path)
         .unwrap_or_default()
         .lines()

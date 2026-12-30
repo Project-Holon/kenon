@@ -53,6 +53,22 @@ TABLES = [
     ("shop_lists", 21, 0x021DE1A8, 26 * 4, "shop_counts", "rebase"),
     ("bp_counts", 21, 0x021D9430, 3, None, 0),
     ("bp_lists", 21, 0x021DE164, 3 * 4, "bp_counts", "rebase"),
+    # Battle music of a trainer: rows of {class:7, kind:4, group:5} give a
+    # trainer class its kind (gTpokeDataTrainerKindTable), and a kind below 11
+    # its battle song (ENCEFF_SelectEffectAndBgmForTrainer).
+    ("trainer_kinds", None, 0x0209FEE4, 28 * 2, None, 0),
+    ("trainer_music", 21, 0x021DB7E0, 11 * 2, None, 0),
+    # What the scene code of the real-map battles reads (core/scene,
+    # sdk/game_addr.h): the kinds of special zones and the light of each
+    # weather, the slopes of tiles, the lifts of Driftveil Gym.
+    ("zone_kinds", None, 0x0209E026, 20 * 2, None, 0),
+    ("weather_lights", None, 0x0209E054, 16 * 4, None, 0),
+    ("tile_normals", 21, 0x021DB9A0, 0x7B8, None, 0),
+    ("tile_dists", 21, 0x021DC158, 0x400, None, 0),
+    ("lift_anims", 43, 0x021F4308, 16, None, 0),
+    ("lift_flip", 43, 0x021F4328, 6 * 4, None, 0),
+    ("lift_zones", 43, 0x021F4480, 6 * 24, None, 0),
+    ("lift_areas", 43, 0x021F4510, 8 * 20, None, 0),
 ]
 
 

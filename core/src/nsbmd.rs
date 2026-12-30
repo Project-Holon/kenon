@@ -79,6 +79,8 @@ pub struct Material {
     pub name: String,
     /// The texture it names in the TEX0 of the set that goes with the model.
     pub texture: Option<String>,
+    /// The palette it draws that texture with, in the same TEX0.
+    pub palette: Option<String>,
     /// Polygon alpha, 0 to 31 (31 is opaque).
     pub alpha: u8,
     pub cull: Cull,
@@ -180,14 +182,14 @@ pub struct Model {
     pub draws: Vec<Draw>,
 }
 
-struct Dict<'a> {
-    base: usize,
-    count: usize,
+pub(crate) struct Dict<'a> {
+    pub(crate) base: usize,
+    pub(crate) count: usize,
     records: Vec<&'a [u8]>,
-    names: Vec<String>,
+    pub(crate) names: Vec<String>,
 }
 
-fn dict(b: &[u8], off: usize) -> Option<Dict<'_>> {
+pub(crate) fn dict(b: &[u8], off: usize) -> Option<Dict<'_>> {
     let count = *b.get(off + 1)? as usize;
     let size = rd16(b, off + 2)? as usize;
     if *b.get(off)? != 0
@@ -216,7 +218,7 @@ fn dict(b: &[u8], off: usize) -> Option<Dict<'_>> {
 }
 
 impl Dict<'_> {
-    fn offset(&self, i: usize) -> Option<usize> {
+    pub(crate) fn offset(&self, i: usize) -> Option<usize> {
         let r = self.records.get(i)?;
         (r.len() >= 4).then(|| u32::from_le_bytes([r[0], r[1], r[2], r[3]]) as usize)
     }
@@ -248,7 +250,7 @@ pub fn parse(data: &[u8]) -> Option<Model> {
 }
 
 /// Local transform and parent of each node.
-fn parse_nodes(m: &[u8]) -> Option<Vec<Affine>> {
+pub(crate) fn parse_nodes(m: &[u8]) -> Option<Vec<Affine>> {
     let d = dict(m, 0x40)?;
     let mut out = Vec::new();
     for i in 0..d.count {
@@ -328,25 +330,32 @@ fn rgb555(c: u32) -> [f32; 3] {
 fn parse_materials(m: &[u8]) -> Option<Vec<Material>> {
     let base = rd32(m, 0x08)? as usize;
     let b = m.get(base..)?;
-    let tex_pairs = dict(b, rd16(b, 0)? as usize)?;
     let d = dict(b, 4)?;
-    let mut texture = vec![None; d.count];
-    for i in 0..tex_pairs.count {
-        let r = tex_pairs.records.get(i)?;
-        let (list, count) = (
-            u16::from_le_bytes([r[0], r[1]]) as usize,
-            *r.get(2)? as usize,
-        );
-        for k in 0..count {
-            if let Some(&id) = b.get(list + k) {
-                if let Some(slot) = texture.get_mut(id as usize) {
-                    *slot = Some(tex_pairs.names[i].clone());
+    // Each name of a pairing list, with the materials that use it.
+    let paired = |at: usize| -> Option<Vec<Option<String>>> {
+        let pairs = dict(b, rd16(b, at)? as usize)?;
+        let mut of = vec![None; d.count];
+        for i in 0..pairs.count {
+            let r = pairs.records.get(i)?;
+            let (list, count) = (
+                u16::from_le_bytes([r[0], r[1]]) as usize,
+                *r.get(2)? as usize,
+            );
+            for k in 0..count {
+                if let Some(&id) = b.get(list + k) {
+                    if let Some(slot) = of.get_mut(id as usize) {
+                        *slot = Some(pairs.names[i].clone());
+                    }
                 }
             }
         }
-    }
+        Some(of)
+    };
+    let texture = paired(0)?;
+    let mut palette = paired(2).unwrap_or_default();
+    palette.resize(d.count, None);
     let mut out = Vec::new();
-    for (i, texture) in texture.into_iter().enumerate() {
+    for (i, (texture, palette)) in texture.into_iter().zip(palette).enumerate() {
         let a = d.offset(i)?;
         let diff_amb = rd32(b, a + 4)?;
         let spec_emi = rd32(b, a + 8)?;
@@ -361,6 +370,7 @@ fn parse_materials(m: &[u8]) -> Option<Vec<Material>> {
         out.push(Material {
             name: d.names[i].clone(),
             texture,
+            palette,
             alpha: ((poly >> 16) & 31) as u8,
             cull,
             vertex_color: diff_amb & 0x8000 != 0,
@@ -453,7 +463,7 @@ fn run_commands(
                 3 + (cmd & 0x20 != 0) as usize + (cmd & 0x40 != 0) as usize
             }
             0x09 => 2 + 3 * p(1)? as usize,
-            0x0A => 12,
+            0x0A => 8,
             0x0C | 0x0D => 2,
             _ => break,
         };
@@ -473,7 +483,7 @@ fn run_commands(
 }
 
 /// Arguments (words) of each GX command.
-fn gx_words(op: u8) -> Option<usize> {
+pub(crate) fn gx_words(op: u8) -> Option<usize> {
     Some(match op {
         0x00 | 0x11 | 0x15 | 0x41 => 0,
         0x10 | 0x12 | 0x13 | 0x14 => 1,
@@ -605,7 +615,7 @@ pub fn decode_list_ops(dl: &[u8]) -> (Vec<Triangle>, u32) {
 }
 
 /// Adds the triangles the newest vertex of a run completes.
-fn emit(out: &mut Vec<Triangle>, mode: u32, run: &[Vertex]) {
+pub(crate) fn emit<T: Copy>(out: &mut Vec<[T; 3]>, mode: u32, run: &[T]) {
     let n = run.len();
     match mode {
         0 if n.is_multiple_of(3) => out.push([run[n - 3], run[n - 2], run[n - 1]]),

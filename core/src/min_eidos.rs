@@ -95,6 +95,18 @@ impl Features {
     }
 }
 
+/// Whether a table has a song's name as a value, `<name>` or `<mod>:<name>`.
+fn names_a_song(table: &Path) -> bool {
+    let text = std::fs::read_to_string(table).unwrap_or_default();
+    text.lines().any(|line| {
+        let body = line.split('#').next().unwrap_or("");
+        body.split_once('=').is_some_and(|(_, value)| {
+            let value = value.trim();
+            value.contains(':') || value.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        })
+    })
+}
+
 /// The features a mod folder uses, in the list's key shape.
 pub fn uses(project: &Project) -> Vec<String> {
     /// The game's own sprite files in a/0/4/9: later ones are the mod's.
@@ -275,12 +287,25 @@ pub fn uses(project: &Project) -> Vec<String> {
                 // `rule = <event> <file>`: the event is a feature too.
                 "rule" => {
                     let mut words = v.split_whitespace();
-                    if let Some(event) = words.next() {
+                    let event = words.next();
+                    if let Some(event) = event {
                         out.push(format!("event {event}"));
                     }
-                    rules.extend(words.next().map(|f| project.root.join(f)));
+                    let file = words.next().map(|f| project.root.join(f));
+                    if let (Some(event), Some(file)) = (event, &file) {
+                        let fields = event_fields(file);
+                        out.extend(fields.iter().map(|f| format!("event {event} {f}")));
+                    }
+                    rules.extend(file);
                 }
                 "code" => code.push(project.root.join(v.trim())),
+                // `table = <name> <file>`
+                "table" => {
+                    let file = v.split_whitespace().nth(1);
+                    if file.is_some_and(|f| names_a_song(&project.root.join(f))) {
+                        out.push("manifest table.song_name".into());
+                    }
+                }
                 _ => {}
             }
         }
@@ -329,6 +354,18 @@ pub fn uses(project: &Project) -> Vec<String> {
     out.sort();
     out.dedup();
     out
+}
+
+/// The event's fields a rule file reads or sets (`event.<field>`).
+fn event_fields(p: &Path) -> Vec<String> {
+    let text = std::fs::read_to_string(p).unwrap_or_default();
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    text.lines()
+        .map(|l| l.split('#').next().unwrap_or(""))
+        .flat_map(|l| l.split(|c| !word(c) && c != '.'))
+        .filter_map(|w| w.strip_prefix("event."))
+        .map(str::to_string)
+        .collect()
 }
 
 /// Whether a settings or rule file uses a strings key (`@key`) as a text:
@@ -450,6 +487,28 @@ mod tests {
     #[test]
     fn bundled_list_reads() {
         Features::parse(BUNDLED).unwrap();
+    }
+
+    #[test]
+    fn an_older_list_of_the_users_lowers_nothing() {
+        // The list an older eidos left: one feature is not in it, one has a
+        // lower version, one is newer than kenon's.
+        let bundled = Features::parse(BUNDLED).unwrap();
+        let (absent, lower) = ("a/0/0/4 pages", "a/0/4/8 codes");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("features.json");
+        let text =
+            format!(r#"{{"format": 1, "features": {{"{lower}": "0.0.1", "only here": "9.0.0"}}}}"#);
+        std::fs::write(&path, text).unwrap();
+        let both = Features::load(Some(&path)).unwrap();
+        assert!(bundled.0.contains_key(absent) && bundled.0.contains_key(lower));
+        for (feature, version) in &bundled.0 {
+            assert_eq!(both.0.get(feature), Some(version), "{feature}");
+        }
+        assert_eq!(both.0["only here"], Version([9, 0, 0]));
+        // No list at all is kenon's own.
+        let none = Features::load(Some(&dir.path().join("none.json"))).unwrap();
+        assert_eq!(none.0, bundled.0);
     }
 
     #[test]

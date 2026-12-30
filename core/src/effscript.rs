@@ -42,7 +42,7 @@ pub const FIRST_EIDOS_COMMAND: usize = 78;
 /// A command's editor name and how many u32 arguments it reads. Names
 /// say what the command does (eidos research, effect-script-args.md);
 /// several of aletheia's names do not (56 and 57 are swapped).
-pub const COMMANDS: [(&str, usize); 80] = [
+pub const COMMANDS: [(&str, usize); 81] = [
     ("CameraToView", 5),
     ("CameraToPoint", 10),
     ("OrbitCamera", 6),
@@ -130,6 +130,9 @@ pub const COMMANDS: [(&str, usize); 80] = [
     // source (0 BGR555, 1 the variant's type, 2 type `value`, 3 the move's
     // type) and the value.
     ("ParticleColor", 3),
+    // The Pokemon that changes takes its new look here (Mega Evolution and
+    // the like).
+    ("ShowNewForm", 0),
 ];
 
 const HEADER: usize = 4;
@@ -149,6 +152,10 @@ fn jump_arg(id: u16) -> Option<usize> {
 }
 
 const PLAY_SOUND_BY_NAME: u16 = 78;
+pub(crate) const PARTICLE_COLOR: usize = 79;
+const SHOW_NEW_FORM: usize = 80;
+/// The first value of a ParticleColor in a ROM (core/rom/tint.c).
+const TINT: u32 = 0x544E_4954;
 
 /// Whether running falls through to the next command: not after a return,
 /// a jump or the release that ends every game script.
@@ -324,6 +331,78 @@ pub fn particle_keys(b: &[u8]) -> Vec<u32> {
     keys.sort_unstable();
     keys.dedup();
     keys
+}
+
+/// Whether a script has a command.
+pub(crate) fn uses(b: &[u8], command: usize) -> bool {
+    let text = disassemble(b).unwrap_or_default();
+    let mut names = text.lines().filter_map(|l| l.split_whitespace().next());
+    names.any(|w| w == COMMANDS[command].0)
+}
+
+/// The commands of cell actors, which name a slot first.
+const CLACTS: [usize; 7] = [45, 46, 47, 48, 49, 50, 69];
+
+/// Whether a script has more cell actors than the game's four.
+pub(crate) fn more_actors(b: &[u8]) -> bool {
+    let text = disassemble(b).unwrap_or_default();
+    text.lines().any(|line| {
+        let mut words = line.split_whitespace();
+        let name = words.next().unwrap_or_default();
+        let slot = words.next().and_then(|w| w.parse::<i64>().ok());
+        CLACTS.iter().any(|&c| COMMANDS[c].0 == name) && slot.is_some_and(|s| s > 3)
+    })
+}
+
+/// A script with eidos's commands as the ROM has them: a sound by its name
+/// becomes the sound's number, and a color goes in as a command the game has
+/// and does nothing with (core/rom/tint.c). ShowNewForm is for ROMs with
+/// Mega Evolution and the like (core/rom/gimmicks.c). None without any.
+/// `silent` gets the names of sounds that are not in the ROM.
+pub(crate) fn for_rom(
+    b: &[u8],
+    sounds: &BTreeMap<String, u32>,
+    changes: bool,
+    silent: &mut Vec<String>,
+) -> Result<Option<Vec<u8>>, String> {
+    let text = disassemble(b)?;
+    let word = |l: &str| l.split_whitespace().next().unwrap_or_default().to_owned();
+    let of = |w: &str, command: usize| w == COMMANDS[command].0;
+    let mut names = BTreeMap::new();
+    let mut label = "";
+    for line in text.lines() {
+        if let Some(name) = line.trim().strip_prefix("text \"") {
+            names.insert(label.to_owned(), name.trim_end_matches('"').to_owned());
+        }
+        label = line
+            .strip_prefix('@')
+            .map_or("", |l| l.trim_end_matches(':'));
+    }
+    let mut out = String::new();
+    let mut other = false;
+    for line in text.lines() {
+        let name = word(line);
+        if of(&name, PARTICLE_COLOR) {
+            let values = line.trim().trim_start_matches(name.as_str());
+            let _ = writeln!(out, "{} {TINT}{values}", COMMANDS[0x26].0);
+        } else if of(&name, PLAY_SOUND_BY_NAME as usize) {
+            let mut values = line.split_whitespace().skip(1);
+            let at = values.next().unwrap_or_default().trim_start_matches('@');
+            let sound = names.get(at).cloned().unwrap_or_default();
+            if let Some(number) = sounds.get(&crate::sound_files::plain(&sound)) {
+                let values: Vec<_> = values.collect();
+                let _ = writeln!(out, "PlaySoundEffect {number} {} 0", values.join(" "));
+            } else {
+                silent.push(sound);
+            }
+        } else if !of(&name, SHOW_NEW_FORM) || changes {
+            out.push_str(line);
+            out.push('\n');
+            continue;
+        }
+        other = true;
+    }
+    other.then(|| assemble(&out)).transpose()
 }
 
 /// A file's text form.
@@ -703,7 +782,7 @@ mod tests {
         assert_eq!(u16::from_le_bytes([b[code], b[code + 1]]), 78);
         let end = code + 2 + 4 * 8;
         let off = u32::from_le_bytes(b[code + 2..code + 6].try_into().unwrap()) as usize;
-        assert_eq!(&b[end + off..end + off + 11], b"mymod:boom ");
+        assert_eq!(&b[end + off..end + off + 11], b"mymod:boom\0");
         let again = disassemble(&b).unwrap();
         assert!(
             again.contains("PlaySoundByName @") && again.contains("text \"mymod:boom\""),
@@ -713,6 +792,43 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn eidos_commands_for_a_rom() {
+        let text = "variant @v0
+@v0:
+    ParticleColor 5 3 0
+    PlaySoundByName @snd 1 0 0 0 127 0 0
+    PlaySoundByName @other 1 0 0 0 127 0 0
+    ShowNewForm
+    EndScript
+@snd:
+    text \"My mod:zap\"
+@other:
+    text \"away:zap\"
+";
+        let sounds = BTreeMap::from([("My_mod:zap".to_string(), 2076)]);
+        let script = assemble(text).unwrap();
+        let mut silent = Vec::new();
+        let rom = for_rom(&script, &sounds, false, &mut silent).unwrap();
+        let rom = disassemble(&rom.unwrap()).unwrap();
+        assert!(rom.contains(&format!("NoOp4Words {TINT} 5 3 0")), "{rom}");
+        assert!(
+            rom.contains("PlaySoundEffect 2076 1 0 0 0 127 0 0 0"),
+            "{rom}"
+        );
+        assert!(
+            !rom.contains("ByName") && !rom.contains("ShowNewForm"),
+            "{rom}"
+        );
+        assert_eq!(silent, ["away:zap"]);
+        let with = for_rom(&script, &sounds, true, &mut silent).unwrap();
+        assert!(disassemble(&with.unwrap()).unwrap().contains("ShowNewForm"));
+        assert_eq!(
+            for_rom(&self::script(), &sounds, true, &mut silent),
+            Ok(None)
+        );
+    }
 
     fn script() -> Vec<u8> {
         // One variant; WaitUntilIdle 5; JumpScript to the end; WaitUntilIdle 1

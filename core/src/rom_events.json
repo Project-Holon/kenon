@@ -1,0 +1,3283 @@
+{
+ "events": [
+  {
+   "name": "game.new",
+   "id": 1,
+   "fields": []
+  },
+  {
+   "name": "save.begin",
+   "id": 2,
+   "fields": [
+    {
+     "name": "play_seconds",
+     "at": 8,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "zone",
+     "at": 12,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "save.done",
+   "id": 3,
+   "fields": [
+    {
+     "name": "play_seconds",
+     "at": 8,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "zone",
+     "at": 12,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "ok",
+     "at": 14,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "save.load",
+   "id": 4,
+   "fields": [
+    {
+     "name": "play_seconds",
+     "at": 8,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "zone",
+     "at": 12,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "state_in_step",
+     "at": 14,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "game.cleared",
+   "id": 5,
+   "fields": [
+    {
+     "name": "play_seconds",
+     "at": 8,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "team_count",
+     "at": 12,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "route.change",
+   "id": 10,
+   "fields": [
+    {
+     "name": "zone",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "prev_zone",
+     "at": 10,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "season",
+     "at": 12,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "how",
+     "at": 13,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "map.warp",
+   "id": 11,
+   "fields": [
+    {
+     "name": "zone",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "dest_zone",
+     "at": 10,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "dest_x",
+     "at": 12,
+     "size": 2,
+     "mon": false,
+     "signed": true,
+     "writable": true
+    },
+    {
+     "name": "dest_z",
+     "at": 14,
+     "size": 2,
+     "mon": false,
+     "signed": true,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "player.step",
+   "id": 12,
+   "fields": [
+    {
+     "name": "zone",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "x",
+     "at": 10,
+     "size": 2,
+     "mon": false,
+     "signed": true,
+     "writable": false
+    },
+    {
+     "name": "y",
+     "at": 12,
+     "size": 2,
+     "mon": false,
+     "signed": true,
+     "writable": false
+    },
+    {
+     "name": "z",
+     "at": 14,
+     "size": 2,
+     "mon": false,
+     "signed": true,
+     "writable": false
+    },
+    {
+     "name": "dir",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "mode",
+     "at": 17,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "trainer.spotted",
+   "id": 13,
+   "fields": [
+    {
+     "name": "trainer_id",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "partner_id",
+     "at": 10,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "distance",
+     "at": 12,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "npc.talk",
+   "id": 14,
+   "fields": [
+    {
+     "name": "zone",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "object_id",
+     "at": 10,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "script_id",
+     "at": 12,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "menu.open",
+   "id": 15,
+   "fields": []
+  },
+  {
+   "name": "menu.build",
+   "id": 16,
+   "fields": [
+    {
+     "name": "entries",
+     "at": 8,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "field.move",
+   "id": 17,
+   "fields": [
+    {
+     "name": "move",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "user",
+     "at": 12,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "pc.open",
+   "id": 18,
+   "fields": []
+  },
+  {
+   "name": "encounter.wild",
+   "id": 30,
+   "fields": [
+    {
+     "name": "zone",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "method",
+     "at": 10,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "slot",
+     "at": 11,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "species",
+     "at": 12,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "level",
+     "at": 14,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "shiny",
+     "at": 15,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "double",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "reroll",
+     "at": 17,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "level2",
+     "at": 18,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "species2",
+     "at": 20,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "encounter.static",
+   "id": 31,
+   "fields": [
+    {
+     "name": "zone",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "species",
+     "at": 10,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "level",
+     "at": 12,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "kind",
+     "at": 13,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "music",
+     "at": 14,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "encounter.trainer",
+   "id": 32,
+   "fields": [
+    {
+     "name": "trainer_id",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "partner_id",
+     "at": 10,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "format",
+     "at": 12,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "music",
+     "at": 14,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "mon.create",
+   "id": 40,
+   "fields": [
+    {
+     "name": "species",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "level",
+     "at": 10,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "shiny",
+     "at": 11,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "nature",
+     "at": 12,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "personality",
+     "at": 16,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "shiny_mode",
+     "at": 20,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "shiny_odds",
+     "at": 22,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "mon.receive",
+   "id": 41,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "source",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "to_box",
+     "at": 17,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "species",
+     "at": 18,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "level",
+     "at": 20,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "shiny",
+     "at": 21,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "zone",
+     "at": 22,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "mon.nickname",
+   "id": 42,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "force",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "mon.evolve",
+   "id": 43,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "from",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "to",
+     "at": 18,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "method",
+     "at": 20,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "mon.exp",
+   "id": 44,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "amount",
+     "at": 16,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "exp",
+     "at": 20,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "level",
+     "at": 24,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "source",
+     "at": 25,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "wild",
+     "at": 26,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "mon.levelup",
+   "id": 45,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "from",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "to",
+     "at": 17,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "source",
+     "at": 18,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "item",
+     "at": 20,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "move.learn",
+   "id": 46,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "move",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "source",
+     "at": 18,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "slot",
+     "at": 19,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "replaced",
+     "at": 20,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "mon.release",
+   "id": 47,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "species",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "box.deposit",
+   "id": 48,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "box",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "slot",
+     "at": 17,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "box.withdraw",
+   "id": 49,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "box",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "slot",
+     "at": 17,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "party.swap",
+   "id": 50,
+   "fields": [
+    {
+     "name": "slot_a",
+     "at": 8,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "slot_b",
+     "at": 9,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "mon.helditem",
+   "id": 51,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "item",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "previous",
+     "at": 18,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "egg.hatch",
+   "id": 52,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "species",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "trade.ingame",
+   "id": 53,
+   "fields": [
+    {
+     "name": "trade_id",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "given",
+     "at": 12,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "received_species",
+     "at": 20,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "mon.cure",
+   "id": 54,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "status",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "source",
+     "at": 17,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "item",
+     "at": 18,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "mon.pp",
+   "id": 55,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "slot",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "source",
+     "at": 17,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "move",
+     "at": 18,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "amount",
+     "at": 20,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "mon.form",
+   "id": 56,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "species",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "from",
+     "at": 18,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "to",
+     "at": 19,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "source",
+     "at": 20,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.start",
+   "id": 70,
+   "fields": [
+    {
+     "name": "wild",
+     "at": 8,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "format",
+     "at": 9,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "level_adjust",
+     "at": 14,
+     "size": 1,
+     "mon": false,
+     "signed": true,
+     "writable": true
+    },
+    {
+     "name": "opponent_party",
+     "at": 16,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.action",
+   "id": 71,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "side",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "action",
+     "at": 17,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "move",
+     "at": 18,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "switch_to",
+     "at": 20,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.item",
+   "id": 72,
+   "fields": [
+    {
+     "name": "item",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "mon",
+     "at": 12,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "ball",
+     "at": 20,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "revive",
+     "at": 21,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.switch",
+   "id": 73,
+   "fields": [
+    {
+     "name": "out",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "in",
+     "at": 16,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "forced",
+     "at": 24,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.escape",
+   "id": 74,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.move",
+   "id": 75,
+   "fields": [
+    {
+     "name": "user",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "move",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "target",
+     "at": 20,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "turn",
+     "at": 28,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.damage",
+   "id": 76,
+   "fields": [
+    {
+     "name": "attacker",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "target",
+     "at": 16,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "move",
+     "at": 24,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "amount",
+     "at": 28,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "target_hp",
+     "at": 32,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "target_max_hp",
+     "at": 34,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "critical",
+     "at": 36,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "effectiveness",
+     "at": 37,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.faint",
+   "id": 77,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "side",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "cause",
+     "at": 20,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "cause_move",
+     "at": 28,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "cause_damage",
+     "at": 32,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "turn",
+     "at": 36,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "catch.attempt",
+   "id": 78,
+   "fields": [
+    {
+     "name": "target",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "species",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "level",
+     "at": 18,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "shiny",
+     "at": 19,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "ball",
+     "at": 20,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "rate",
+     "at": 22,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "static",
+     "at": 23,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "catch.result",
+   "id": 79,
+   "fields": [
+    {
+     "name": "target",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "species",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "ball",
+     "at": 18,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "caught",
+     "at": 20,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "shakes",
+     "at": 21,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.end",
+   "id": 80,
+   "fields": [
+    {
+     "name": "outcome",
+     "at": 8,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "wild",
+     "at": 9,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "turns",
+     "at": 14,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "whiteout",
+   "id": 81,
+   "fields": [
+    {
+     "name": "in_battle",
+     "at": 8,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "money_lost",
+     "at": 12,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.trainer_mon",
+   "id": 82,
+   "fields": [
+    {
+     "name": "trainer_id",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "index",
+     "at": 10,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "level",
+     "at": 11,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "species",
+     "at": 12,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "item",
+     "at": 14,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "move1",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "move2",
+     "at": 18,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "move3",
+     "at": 20,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "move4",
+     "at": 22,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "ability",
+     "at": 24,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "form",
+     "at": 26,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "battle.exp",
+   "id": 83,
+   "fields": [
+    {
+     "name": "members",
+     "at": 8,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "wild",
+     "at": 9,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "scale",
+     "at": 10,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "total",
+     "at": 12,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "share",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "battle.ai",
+   "id": 84,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "target",
+     "at": 16,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "stage",
+     "at": 24,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "switch_to",
+     "at": 25,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "move",
+     "at": 26,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "target_pos",
+     "at": 27,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "item",
+     "at": 28,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "pad",
+     "at": 30,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.ai_replace",
+   "id": 85,
+   "fields": [
+    {
+     "name": "foe",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "count",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "pad",
+     "at": 23,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.ability",
+   "id": 86,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "ability",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "side",
+     "at": 18,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "pad",
+     "at": 19,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.stat",
+   "id": 87,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "stat",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "delta",
+     "at": 17,
+     "size": 1,
+     "mon": false,
+     "signed": true,
+     "writable": false
+    },
+    {
+     "name": "side",
+     "at": 18,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "pad",
+     "at": 19,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.held_item",
+   "id": 88,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "item",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "side",
+     "at": 18,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "pad",
+     "at": 19,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.status",
+   "id": 89,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "source",
+     "at": 16,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "status",
+     "at": 24,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "applied",
+     "at": 26,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "side",
+     "at": 27,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "item.add",
+   "id": 90,
+   "fields": [
+    {
+     "name": "item",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "count",
+     "at": 10,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "pocket",
+     "at": 12,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "source",
+     "at": 13,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "item.use",
+   "id": 91,
+   "fields": [
+    {
+     "name": "item",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "target",
+     "at": 12,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "shop.buy",
+   "id": 92,
+   "fields": [
+    {
+     "name": "item",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "price",
+     "at": 12,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "money.change",
+   "id": 93,
+   "fields": [
+    {
+     "name": "delta",
+     "at": 8,
+     "size": 4,
+     "mon": false,
+     "signed": true,
+     "writable": true
+    },
+    {
+     "name": "before",
+     "at": 12,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "source",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "heal",
+   "id": 94,
+   "fields": [
+    {
+     "name": "source",
+     "at": 8,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "mask",
+     "at": 9,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "script_id",
+     "at": 10,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "heal.hp",
+   "id": 95,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "hp",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "max_hp",
+     "at": 18,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "amount",
+     "at": 20,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "source",
+     "at": 22,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "mon.revive",
+   "id": 96,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "hp",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "max_hp",
+     "at": 18,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "item",
+     "at": 20,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "move",
+     "at": 22,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "source",
+     "at": 24,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "badge.get",
+   "id": 110,
+   "fields": [
+    {
+     "name": "badge",
+     "at": 8,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "count",
+     "at": 9,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "flag.set",
+   "id": 111,
+   "fields": [
+    {
+     "name": "flag",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "value",
+     "at": 10,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "dex.register",
+   "id": 112,
+   "fields": [
+    {
+     "name": "species",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "caught",
+     "at": 10,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.turn",
+   "id": 113,
+   "fields": [
+    {
+     "name": "turn",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "weather",
+     "at": 10,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "pad",
+     "at": 11,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "script.done",
+   "id": 114,
+   "fields": [
+    {
+     "name": "ticket",
+     "at": 8,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "script_id",
+     "at": 12,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "pad",
+     "at": 14,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "move.forget",
+   "id": 115,
+   "fields": [
+    {
+     "name": "species",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "move",
+     "at": 10,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "allowed",
+     "at": 12,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "mon.shiny",
+   "id": 116,
+   "fields": [
+    {
+     "name": "ot_id",
+     "at": 8,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "personality",
+     "at": 12,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "value",
+     "at": 16,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "threshold",
+     "at": 20,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "item.usable",
+   "id": 117,
+   "fields": [
+    {
+     "name": "item",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "slot",
+     "at": 10,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "usable",
+     "at": 11,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "season.change",
+   "id": 118,
+   "fields": [
+    {
+     "name": "clock_season",
+     "at": 8,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "season",
+     "at": 9,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "pad",
+     "at": 10,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "encounter.slot",
+   "id": 119,
+   "fields": [
+    {
+     "name": "method",
+     "at": 8,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "roll",
+     "at": 9,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "slot",
+     "at": 10,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "slot_count",
+     "at": 11,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.type_effect",
+   "id": 120,
+   "fields": [
+    {
+     "name": "atk_type",
+     "at": 8,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "def_type",
+     "at": 9,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "effect",
+     "at": 10,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "pad",
+     "at": 11,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "starter.choices",
+   "id": 121,
+   "fields": [
+    {
+     "name": "pad",
+     "at": 14,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "egg.species",
+   "id": 122,
+   "fields": [
+    {
+     "name": "mother",
+     "at": 8,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "father",
+     "at": 10,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "species",
+     "at": 12,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "pad",
+     "at": 14,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "rules",
+     "at": 16,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    }
+   ]
+  },
+  {
+   "name": "text_input.done",
+   "id": 123,
+   "fields": [
+    {
+     "name": "ticket",
+     "at": 8,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "count",
+     "at": 12,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "cancelled",
+     "at": 14,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "pad",
+     "at": 15,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "world",
+   "id": 124,
+   "fields": [
+    {
+     "name": "kind",
+     "at": 8,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "size",
+     "at": 12,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "ticket",
+     "at": 16,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "player",
+     "at": 20,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "ap",
+   "id": 125,
+   "fields": [
+    {
+     "name": "kind",
+     "at": 8,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "size",
+     "at": 12,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "ticket",
+     "at": 16,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "pad",
+     "at": 20,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "move.known",
+   "id": 126,
+   "fields": [
+    {
+     "name": "slot",
+     "at": 8,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "site",
+     "at": 9,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "species",
+     "at": 10,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "move",
+     "at": 12,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "known",
+     "at": 14,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": true
+    },
+    {
+     "name": "pad",
+     "at": 15,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "web",
+   "id": 127,
+   "fields": [
+    {
+     "name": "ticket",
+     "at": 8,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "status",
+     "at": 12,
+     "size": 4,
+     "mon": false,
+     "signed": true,
+     "writable": false
+    },
+    {
+     "name": "size",
+     "at": 16,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "pad",
+     "at": 20,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "setting.button",
+   "id": 128,
+   "fields": []
+  },
+  {
+   "name": "confirm.done",
+   "id": 129,
+   "fields": [
+    {
+     "name": "ticket",
+     "at": 8,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "tag",
+     "at": 12,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "answer",
+     "at": 16,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "trade.link",
+   "id": 130,
+   "fields": [
+    {
+     "name": "given",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "given_species",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "received_species",
+     "at": 18,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "received_level",
+     "at": 20,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "received_form",
+     "at": 21,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "partner",
+     "at": 22,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "pad",
+     "at": 23,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "received_personality",
+     "at": 24,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "received_trainer_id",
+     "at": 28,
+     "size": 4,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.link",
+   "id": 131,
+   "fields": [
+    {
+     "name": "kind",
+     "at": 8,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "partner",
+     "at": 9,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.gimmick",
+   "id": 132,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "kind",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "species",
+     "at": 18,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "value",
+     "at": 20,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "side",
+     "at": 22,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "pad",
+     "at": 23,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.gimmick_end",
+   "id": 133,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "kind",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "species",
+     "at": 18,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "value",
+     "at": 20,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "side",
+     "at": 22,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "pad",
+     "at": 23,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  },
+  {
+   "name": "battle.code",
+   "id": 134,
+   "fields": [
+    {
+     "name": "mon",
+     "at": 8,
+     "size": 8,
+     "mon": true,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "point",
+     "at": 16,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "id",
+     "at": 18,
+     "size": 2,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "kind",
+     "at": 20,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "owner",
+     "at": 21,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "side",
+     "at": 22,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    },
+    {
+     "name": "pad",
+     "at": 23,
+     "size": 1,
+     "mon": false,
+     "signed": false,
+     "writable": false
+    }
+   ]
+  }
+ ],
+ "states": [
+  "money",
+  "badges",
+  "badge",
+  "zone",
+  "player_x",
+  "player_z",
+  "party_count",
+  "species",
+  "level",
+  "hp",
+  "max_hp",
+  "type1",
+  "type2",
+  "shiny",
+  "held_item",
+  "species_type1",
+  "species_type2",
+  "species_bst",
+  "caught",
+  "item_count",
+  "work",
+  "personality",
+  "ot_id",
+  "exp",
+  "friendship",
+  "ability",
+  "move1",
+  "move2",
+  "move3",
+  "move4",
+  "is_egg",
+  "gender",
+  "form",
+  "nature",
+  "has_nickname",
+  "fateful",
+  "origin_game",
+  "met_location",
+  "ball",
+  "met_level",
+  "place",
+  "side",
+  "species_stage",
+  "gender_ratio",
+  "egg_group1",
+  "egg_group2",
+  "growth",
+  "catch_rate",
+  "species_base",
+  "area",
+  "area_of",
+  "wild_battle",
+  "battle_trainer",
+  "battle_trainer2",
+  "play_seconds",
+  "owned",
+  "party_max_level",
+  "party_alive",
+  "party_has_type",
+  "item_pocket",
+  "move_type",
+  "move_power",
+  "move_class",
+  "battle_style",
+  "national_dex",
+  "in_battle",
+  "tera_type",
+  "dynamax_level",
+  "gigantamax",
+  "battle_value",
+  "battle_ratio",
+  "battle_work",
+  "battle_terrain",
+  "battle_terrain_turns",
+  "battle_weather",
+  "battle_weather_turns",
+  "battle_grounded"
+ ]
+}

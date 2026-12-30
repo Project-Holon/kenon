@@ -19,8 +19,9 @@ export type Category =
   | { id: string; label: string; kind: "shops" }
   | { id: string; label: string; kind: "starters" }
   | { id: string; label: string; kind: "gimmicks" }
+  | { id: string; label: string; kind: "models" }
   | { id: string; label: string; kind: "mod"; view: "settings" | "hooks" | "rules" | "tables" | "code" | "translations" | "conflicts" }
-  | { id: string; label: string; kind: "textures"; archive: number; noun: string };
+  | { id: string; label: string; kind: "textures"; archive: number };
 
 /// The game screens whose pictures the Interface entry shows, one archive
 /// each.
@@ -84,12 +85,13 @@ export const GROUPS: Group[] = [
       { id: "trades", label: "In-game trades", kind: "table", tables: ["trades"] },
       { id: "starters", label: "Starters", kind: "starters" },
       { id: "shops", label: "Shops", kind: "shops" },
+      { id: "models", label: "3D models", kind: "models" },
     ],
   },
   {
     label: "Battle",
     items: [
-      { id: "battle-scenes", label: "Backgrounds", kind: "textures", archive: 11, noun: "Model" },
+      { id: "battle-scenes", label: "Backgrounds", kind: "textures", archive: 11 },
       { id: "battle-effects", label: "Effects", kind: "graphics", archive: 95 },
       { id: "particles", label: "Move particles", kind: "particles" },
       { id: "battle-bag", label: "Battle bag", kind: "graphics", archive: 99 },
@@ -101,11 +103,12 @@ export const GROUPS: Group[] = [
     // (docs/game-data-map.md, core/src/archives.json).
     label: "Overworld textures",
     items: [
-      { id: "map-textures", label: "Map textures", kind: "textures", archive: 14, noun: "Area" },
-      { id: "building-out", label: "Building exteriors", kind: "textures", archive: 176, noun: "Set" },
-      { id: "building-in", label: "Building interiors", kind: "textures", archive: 177, noun: "Set" },
+      { id: "map-textures", label: "Map textures", kind: "textures", archive: 14 },
+      { id: "map-textures-animated", label: "Animated map textures", kind: "textures", archive: 70 },
+      { id: "building-out", label: "Building exteriors", kind: "textures", archive: 176 },
+      { id: "building-in", label: "Building interiors", kind: "textures", archive: 177 },
       { id: "overworld-objects", label: "Characters", kind: "characters" },
-      { id: "field-effects", label: "Field effects", kind: "textures", archive: 75, noun: "Effect" },
+      { id: "field-effects", label: "Field effects", kind: "textures", archive: 75 },
     ],
   },
   {

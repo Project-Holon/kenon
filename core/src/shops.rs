@@ -85,12 +85,12 @@ pub fn game(bridge: &Bridge) -> Result<Shops, Error> {
     Ok(Shops { marts, prizes })
 }
 
-enum Line {
+pub(crate) enum Line {
     Mart(usize, Vec<u16>),
     Prize(usize, Vec<(u16, u16)>),
 }
 
-fn parse(line: &str) -> Option<Line> {
+pub(crate) fn parse(line: &str) -> Option<Line> {
     let line = line.split('#').next()?;
     let (k, v) = line.split_once('=')?;
     let (kind, n) = k.trim().split_once('.')?;

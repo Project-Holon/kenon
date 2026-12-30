@@ -27,7 +27,11 @@ fn image(name: &str) -> Image {
     match name {
         "script_ranges" => Image::Overlay(10),
         "type_chart" | "move_handlers" | "ability_handlers" | "item_handlers" => Image::Overlay(93),
-        "shop_counts" | "shop_lists" | "bp_counts" | "bp_lists" => Image::Overlay(21),
+        "shop_counts" | "shop_lists" | "bp_counts" | "bp_lists" | "trainer_music" => {
+            Image::Overlay(21)
+        }
+        "tile_normals" | "tile_dists" => Image::Overlay(21),
+        "lift_anims" | "lift_flip" | "lift_zones" | "lift_areas" => Image::Overlay(43),
         _ => Image::Arm9,
     }
 }

@@ -100,7 +100,7 @@ use crate::nftr::Font;
 use crate::nscr::Nscr;
 use crate::project::Project;
 use crate::source::Source;
-use crate::{lz, narc};
+use crate::{lz, narc, sound_files};
 
 /// A served resource.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -272,7 +272,11 @@ impl Bridge {
                     Some(bytes) => bytes,
                     None => self.source.read(name).ok()?,
                 };
-                crate::sdat::Sdat::parse(bytes).ok().map(Arc::new)
+                let sdat = crate::sdat::Sdat::parse(bytes).ok()?;
+                let own = self.project.as_ref().filter(|p| sound_files::has(p));
+                let merged = own.and_then(|p| sound_files::of(&sdat, p).ok());
+                let merged = merged.and_then(|m| crate::sdat::Sdat::parse(m.bytes).ok());
+                Some(Arc::new(merged.unwrap_or(sdat)))
             })
             .clone()
     }
@@ -660,8 +664,11 @@ impl Bridge {
                     .get(number(2)?)
                     .and_then(|b| crate::g3d::Tex0::parse(b))
                     .ok_or_else(|| Error::Format(format!("{path}: no texture block")))?;
+                // With the palette the models draw it with, when known.
+                let i = number(3)?;
+                let p = crate::texedit::default_palette(self, member(1)?, &tex, i)?;
                 let img = tex
-                    .decode(number(3)?)
+                    .decode_with(i, p)
                     .ok_or_else(|| Error::Format(format!("{path}: does not decode")))?;
                 Ok(png(img))
             }
@@ -922,7 +929,7 @@ impl Bridge {
                 let palette = self.nclr(member(2)?)?;
                 let bank = number(3)?;
                 let colors = parse_colors(parts[4])
-                    .ok_or_else(|| Error::BadPath(format!("{path}: colours")))?;
+                    .ok_or_else(|| Error::BadPath(format!("{path}: colors")))?;
                 // The text may itself hold '/'.
                 let text = parts[5..].join("/");
                 let units: Vec<u16> = text.encode_utf16().collect();
@@ -985,6 +992,12 @@ impl Bridge {
             }
         }
         Ok(bytes)
+    }
+
+    /// How many files an archive has with the mod's.
+    pub fn member_count(&self, arc: u16) -> Result<usize, Error> {
+        let own = self.project.as_ref().and_then(|p| p.last_member(arc));
+        Ok(self.archive(arc)?.len().max(own.map_or(0, |i| i + 1)))
     }
 
     /// A member as stored, compressed or not: the mod's file, else the

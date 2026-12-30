@@ -385,7 +385,11 @@ impl Project {
         let mut out = Vec::new();
         walk(&self.root, &self.root, &mut out);
         out.retain(|c| {
-            c.path != MANIFEST && c.path != KENON_FILE && !c.path.ends_with(SCRIPT_TEXT)
+            c.path != MANIFEST
+                && c.path != KENON_FILE
+                && c.path != crate::species_add::SOURCES
+                && c.path != crate::romoptions::PICKS
+                && !c.path.ends_with(SCRIPT_TEXT)
         });
         out.sort_by(|a, b| a.path.cmp(&b.path));
         out

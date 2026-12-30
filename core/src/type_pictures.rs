@@ -75,7 +75,7 @@ const BUTTONS: [[u16; 6]; 17] = [
     [0x252E, 0x1D0C, 0x18CB, 0x14A9, 0x0C87, 0x0866],
 ];
 /// Hall of Fame particle and palette members of a/2/1/6 per game type.
-const HOF: [(u16, u16); 17] = [
+pub(crate) const HOF: [(u16, u16); 17] = [
     (0x2D, 0x03),
     (0x26, 0x09),
     (0x28, 0x0B),
@@ -100,7 +100,7 @@ fn hex(c: u16) -> String {
     let f = |v: u16| ((v & 31) as u32 * 255 / 31) as u8;
     format!("{:02X}{:02X}{:02X}", f(c), f(c >> 5), f(c >> 10))
 }
-fn from_hex(s: &str) -> Option<u16> {
+pub(crate) fn from_hex(s: &str) -> Option<u16> {
     let v = u32::from_str_radix(s.trim_start_matches('#'), 16)
         .ok()
         .filter(|_| s.trim_start_matches('#').len() == 6)?;
@@ -270,7 +270,7 @@ pub fn set_game_color(project: &Project, t: usize, rgb: Option<&str>) -> Result<
     match rgb {
         Some(c) => {
             if from_hex(&c).is_none() {
-                return Err(Error::BadPath("a colour is RRGGBB".into()));
+                return Err(Error::BadPath("a color is RRGGBB".into()));
             }
             let look = rows
                 .entry(t)
@@ -762,7 +762,7 @@ pub fn set_colors(bridge: &Bridge, t: usize, fill: &str, border: &str) -> Result
         .project()
         .ok_or_else(|| Error::BadPath("no project is open".into()))?;
     let (Some(f), Some(_)) = (from_hex(fill), from_hex(border)) else {
-        return Err(Error::BadPath("colours are RRGGBB".into()));
+        return Err(Error::BadPath("colors are RRGGBB".into()));
     };
     let mut rows = all(project);
     let look = rows

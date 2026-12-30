@@ -47,7 +47,7 @@ pub fn label(i: usize) -> String {
     }
 }
 
-fn index_of(label: &str) -> Option<usize> {
+pub(crate) fn index_of(label: &str) -> Option<usize> {
     let l = label.trim().to_uppercase();
     let n: usize = l.get(2..)?.parse().ok()?;
     match &l[..2] {
@@ -134,7 +134,7 @@ pub fn item(i: usize) -> usize {
 /// TM bits, FILE_UTIL_GetId) sits in the game's move table, which is in
 /// item order (FILE_UTIL_GetMachineMove): TM01..TM92, HM01..HM06, then
 /// TM93..TM95.
-fn table_index(i: usize) -> usize {
+pub(crate) fn table_index(i: usize) -> usize {
     match i {
         0..=91 => i,
         92..=94 => 98 + (i - 92),

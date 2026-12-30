@@ -18,7 +18,7 @@ export const archiveNote = (id: number) => BY_ID.get(id)?.note ?? "";
 // Member formats in plain words; the code stays as a detail.
 const KINDS: Record<string, string> = {
   NCGR: "Picture tiles",
-  NCLR: "Colours",
+  NCLR: "Colors",
   NSCR: "Screen layout",
   NCER: "Sprite cells",
   NANR: "Animation",

@@ -373,7 +373,7 @@ fn wave_bytes(bytes: &[u8], index: usize) -> Result<&[u8], Error> {
 
 /// The SWAR with wave `index` replaced by `record`. The other waves are
 /// kept as they are, and the size fields follow.
-fn swar_replace(old: &[u8], index: usize, record: &[u8]) -> Result<Vec<u8>, Error> {
+pub(crate) fn swar_replace(old: &[u8], index: usize, record: &[u8]) -> Result<Vec<u8>, Error> {
     let spans = swar_spans(old)?;
     if !spans.iter().any(|s| s.0 == index) {
         return Err(bad("no such wave"));

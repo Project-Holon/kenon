@@ -20,7 +20,17 @@
   "shop_tiers": "0x021D946C",
   "shop_lists": "0x021DE1A8",
   "bp_counts": "0x021D9430",
-  "bp_lists": "0x021DE164"
+  "bp_lists": "0x021DE164",
+  "trainer_kinds": "0x0209FEE4",
+  "trainer_music": "0x021DB7E0",
+  "zone_kinds": "0x0209E026",
+  "weather_lights": "0x0209E054",
+  "tile_normals": "0x021DB9A0",
+  "tile_dists": "0x021DC158",
+  "lift_anims": "0x021F4308",
+  "lift_flip": "0x021F4328",
+  "lift_zones": "0x021F4480",
+  "lift_areas": "0x021F4510"
  },
  "IRAO": {
   "type_palette": "0x0209FD10",
@@ -43,7 +53,17 @@
   "shop_tiers": "0x021D9484",
   "shop_lists": "0x021DE1C8",
   "bp_counts": "0x021D9448",
-  "bp_lists": "0x021DE184"
+  "bp_lists": "0x021DE184",
+  "trainer_kinds": "0x0209FEFC",
+  "trainer_music": "0x021DB7F8",
+  "zone_kinds": "0x0209E03E",
+  "weather_lights": "0x0209E06C",
+  "tile_normals": "0x021DB9B8",
+  "tile_dists": "0x021DC170",
+  "lift_anims": "0x021F4328",
+  "lift_flip": "0x021F4348",
+  "lift_zones": "0x021F44A0",
+  "lift_areas": "0x021F4530"
  },
  "IRBF": {
   "type_palette": "0x0209FC68",
@@ -66,7 +86,17 @@
   "shop_tiers": "0x021D93E4",
   "shop_lists": "0x021DE128",
   "bp_counts": "0x021D93A8",
-  "bp_lists": "0x021DE0E4"
+  "bp_lists": "0x021DE0E4",
+  "trainer_kinds": "0x0209FE54",
+  "trainer_music": "0x021DB758",
+  "zone_kinds": "0x0209DFA6",
+  "weather_lights": "0x0209DFD4",
+  "tile_normals": "0x021DB918",
+  "tile_dists": "0x021DC0D0",
+  "lift_anims": "0x021F4288",
+  "lift_flip": "0x021F42A8",
+  "lift_zones": "0x021F4400",
+  "lift_areas": "0x021F4490"
  },
  "IRAF": {
   "type_palette": "0x0209FC80",
@@ -89,7 +119,17 @@
   "shop_tiers": "0x021D93FC",
   "shop_lists": "0x021DE128",
   "bp_counts": "0x021D93C0",
-  "bp_lists": "0x021DE0E4"
+  "bp_lists": "0x021DE0E4",
+  "trainer_kinds": "0x0209FE6C",
+  "trainer_music": "0x021DB770",
+  "zone_kinds": "0x0209DFBE",
+  "weather_lights": "0x0209DFEC",
+  "tile_normals": "0x021DB930",
+  "tile_dists": "0x021DC0E8",
+  "lift_anims": "0x021F4288",
+  "lift_flip": "0x021F42A8",
+  "lift_zones": "0x021F4400",
+  "lift_areas": "0x021F4490"
  },
  "IRBD": {
   "type_palette": "0x0209FC2C",
@@ -112,7 +152,17 @@
   "shop_tiers": "0x021D93A4",
   "shop_lists": "0x021DE0E8",
   "bp_counts": "0x021D9368",
-  "bp_lists": "0x021DE0A4"
+  "bp_lists": "0x021DE0A4",
+  "trainer_kinds": "0x0209FE18",
+  "trainer_music": "0x021DB718",
+  "zone_kinds": "0x0209DFA6",
+  "weather_lights": "0x0209DFD4",
+  "tile_normals": "0x021DB8D8",
+  "tile_dists": "0x021DC090",
+  "lift_anims": "0x021F4248",
+  "lift_flip": "0x021F4268",
+  "lift_zones": "0x021F43C0",
+  "lift_areas": "0x021F4450"
  },
  "IRAD": {
   "type_palette": "0x0209FC44",
@@ -135,7 +185,17 @@
   "shop_tiers": "0x021D93BC",
   "shop_lists": "0x021DE0E8",
   "bp_counts": "0x021D9380",
-  "bp_lists": "0x021DE0A4"
+  "bp_lists": "0x021DE0A4",
+  "trainer_kinds": "0x0209FE30",
+  "trainer_music": "0x021DB730",
+  "zone_kinds": "0x0209DFBE",
+  "weather_lights": "0x0209DFEC",
+  "tile_normals": "0x021DB8F0",
+  "tile_dists": "0x021DC0A8",
+  "lift_anims": "0x021F4248",
+  "lift_flip": "0x021F4268",
+  "lift_zones": "0x021F43C0",
+  "lift_areas": "0x021F4450"
  },
  "IRBI": {
   "type_palette": "0x0209FBF0",
@@ -158,7 +218,17 @@
   "shop_tiers": "0x021D9358",
   "shop_lists": "0x021DE088",
   "bp_counts": "0x021D9318",
-  "bp_lists": "0x021DE044"
+  "bp_lists": "0x021DE044",
+  "trainer_kinds": "0x0209FDDC",
+  "trainer_music": "0x021DB6CC",
+  "zone_kinds": "0x0209DFA6",
+  "weather_lights": "0x0209DFD4",
+  "tile_normals": "0x021DB88C",
+  "tile_dists": "0x021DC044",
+  "lift_anims": "0x021F41E8",
+  "lift_flip": "0x021F4208",
+  "lift_zones": "0x021F4360",
+  "lift_areas": "0x021F43F0"
  },
  "IRAI": {
   "type_palette": "0x0209FC08",
@@ -181,7 +251,17 @@
   "shop_tiers": "0x021D9370",
   "shop_lists": "0x021DE0A8",
   "bp_counts": "0x021D9330",
-  "bp_lists": "0x021DE064"
+  "bp_lists": "0x021DE064",
+  "trainer_kinds": "0x0209FDF4",
+  "trainer_music": "0x021DB6E4",
+  "zone_kinds": "0x0209DFBE",
+  "weather_lights": "0x0209DFEC",
+  "tile_normals": "0x021DB8A4",
+  "tile_dists": "0x021DC05C",
+  "lift_anims": "0x021F4208",
+  "lift_flip": "0x021F4228",
+  "lift_zones": "0x021F4380",
+  "lift_areas": "0x021F4410"
  },
  "IRBS": {
   "type_palette": "0x0209FCA0",
@@ -204,7 +284,17 @@
   "shop_tiers": "0x021D9430",
   "shop_lists": "0x021DE168",
   "bp_counts": "0x021D93F4",
-  "bp_lists": "0x021DE124"
+  "bp_lists": "0x021DE124",
+  "trainer_kinds": "0x0209FE8C",
+  "trainer_music": "0x021DB7A4",
+  "zone_kinds": "0x0209DFF6",
+  "weather_lights": "0x0209E024",
+  "tile_normals": "0x021DB964",
+  "tile_dists": "0x021DC11C",
+  "lift_anims": "0x021F42C8",
+  "lift_flip": "0x021F42E8",
+  "lift_zones": "0x021F4440",
+  "lift_areas": "0x021F44D0"
  },
  "IRAS": {
   "type_palette": "0x0209FCB8",
@@ -227,7 +317,17 @@
   "shop_tiers": "0x021D9428",
   "shop_lists": "0x021DE168",
   "bp_counts": "0x021D93EC",
-  "bp_lists": "0x021DE124"
+  "bp_lists": "0x021DE124",
+  "trainer_kinds": "0x0209FEA4",
+  "trainer_music": "0x021DB79C",
+  "zone_kinds": "0x0209E00E",
+  "weather_lights": "0x0209E03C",
+  "tile_normals": "0x021DB95C",
+  "tile_dists": "0x021DC114",
+  "lift_anims": "0x021F42C8",
+  "lift_flip": "0x021F42E8",
+  "lift_zones": "0x021F4440",
+  "lift_areas": "0x021F44D0"
  },
  "IRBJ": {
   "type_palette": "0x0209F950",
@@ -249,7 +349,17 @@
   "shop_tiers": "0x021D9278",
   "shop_lists": "0x021DDFA8",
   "bp_counts": "0x021D9240",
-  "bp_lists": "0x021DDF64"
+  "bp_lists": "0x021DDF64",
+  "trainer_kinds": "0x0209FB3C",
+  "trainer_music": "0x021DB5EC",
+  "zone_kinds": "0x0209DF32",
+  "weather_lights": "0x0209DF60",
+  "tile_normals": "0x021DB7AC",
+  "tile_dists": "0x021DBF64",
+  "lift_anims": "0x021F4188",
+  "lift_flip": "0x021F41A8",
+  "lift_zones": "0x021F4300",
+  "lift_areas": "0x021F4390"
  },
  "IRAJ": {
   "type_palette": "0x0209F968",
@@ -271,6 +381,16 @@
   "shop_tiers": "0x021D9290",
   "shop_lists": "0x021DDFC8",
   "bp_counts": "0x021D9258",
-  "bp_lists": "0x021DDF84"
+  "bp_lists": "0x021DDF84",
+  "trainer_kinds": "0x0209FB54",
+  "trainer_music": "0x021DB604",
+  "zone_kinds": "0x0209DF4A",
+  "weather_lights": "0x0209DF78",
+  "tile_normals": "0x021DB7C4",
+  "tile_dists": "0x021DBF7C",
+  "lift_anims": "0x021F41A8",
+  "lift_flip": "0x021F41C8",
+  "lift_zones": "0x021F4320",
+  "lift_areas": "0x021F43B0"
  }
 }

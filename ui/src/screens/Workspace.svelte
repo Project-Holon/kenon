@@ -3,7 +3,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { lastRun, startEidos } from "../lib/eidosRun";
-  import { appStatus, closeProject, exportBw, isReady, type Status } from "../lib/backend";
+  import { edited, appStatus, closeProject, exportBw, isReady, type Status } from "../lib/backend";
   import { ALL, GROUPS, INTERFACE_SCREENS, type Category } from "../lib/categories";
   import { play, setSfx, sfxOn } from "../lib/sfx";
   import { forget } from "morphe/cache.svelte";
@@ -29,6 +29,8 @@
   import ShopsView from "../views/ShopsView.svelte";
   import StartersView from "../views/StartersView.svelte";
   import GimmicksView from "../views/GimmicksView.svelte";
+  import RomExport from "../lib/RomExport.svelte";
+  import ModelsView from "../views/ModelsView.svelte";
   import ModSettings from "../views/ModSettings.svelte";
   import ModHooks from "../views/ModHooks.svelte";
   import ModRules from "../views/ModRules.svelte";
@@ -130,6 +132,7 @@
   }
 
   async function saved() {
+    edited();
     // Listings carry changed flags and names: ask again after an edit.
     forget("members/", "named/", "entries/");
     forgetThumbs();
@@ -145,6 +148,7 @@
   }
 
   let exportNote = $state("");
+  let romExport = $state(false);
   let exportTimer: ReturnType<typeof setTimeout> | undefined;
 
   async function exportPackage() {
@@ -230,6 +234,7 @@
         {#if testNote}<span class="tag" role="status">{testNote}</span>{/if}
         <button onclick={testInGame} title="Launches eidos with the saved mod on a separate test save without modifying your saves.">Test in game</button>
         <button onclick={exportPackage} title="Pack this project into one .bw file">Export .bw</button>
+        <button onclick={() => ((romExport = true), play("decide"))} title="Save your ROM with this project's changes as a new .nds file">Export .nds</button>
         <button onclick={close} title="Your changes are already saved">Close project</button>
       {/if}
     </div>
@@ -254,6 +259,9 @@
     {/each}
   </nav>
 
+  {#if romExport}
+    <RomExport name={status.project?.name ?? "game"} onClose={() => (romExport = false)} />
+  {/if}
   {#if showChanges}
     <ChangesDialog
       onClose={() => {
@@ -282,7 +290,7 @@
       {:else if current.kind === "text"}
         <TextBrowser archive={current.archive} {readOnly} {version} onSaved={saved} />
       {:else if current.kind === "textures"}
-        <TextureBrowser archive={current.archive} noun={current.noun} title={current.label} />
+        <TextureBrowser archive={current.archive} title={current.label} {readOnly} {version} onSaved={saved} />
       {:else if current.kind === "abilities"}
         <AbilitiesView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "types"}
@@ -295,6 +303,8 @@
         <StartersView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "gimmicks"}
         <GimmicksView {version} {readOnly} onSaved={saved} />
+      {:else if current.kind === "models"}
+        <ModelsView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "worldmap"}
         <WorldMap {readOnly} onOpen={openAt} onSaved={saved} />
       {:else if current.kind === "scripts"}

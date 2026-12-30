@@ -76,11 +76,32 @@
     busy = true;
     error = null;
     try {
-      for (const path of paths) await invoke("revert_change", { path });
-      play("cancel");
+      // A change another one still needs is refused. It may go once that one
+      // is undone.
+      let left = paths;
+      let refused: unknown = null;
+      for (;;) {
+        const again: string[] = [];
+        for (const path of left) {
+          try {
+            await invoke("revert_change", { path });
+          } catch (e) {
+            if (!again.length) refused = e;
+            again.push(path);
+          }
+        }
+        if (!again.length) {
+          refused = null;
+          break;
+        }
+        if (again.length === left.length) break;
+        left = again;
+      }
+      if (refused === null) play("cancel");
       onChanged();
       confirmAll = false;
       await load();
+      if (refused !== null) error = String(refused);
     } catch (e) {
       error = String(e);
     } finally {

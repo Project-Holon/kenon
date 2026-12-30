@@ -321,7 +321,7 @@ pub fn zig_path(user: Option<&Path>, app_data: &Path) -> Option<(PathBuf, &'stat
 }
 
 /// A process that opens no console window on Windows.
-fn command(program: &Path) -> Command {
+pub(crate) fn command(program: &Path) -> Command {
     #[cfg_attr(not(windows), allow(unused_mut))]
     let mut cmd = Command::new(program);
     #[cfg(windows)]
@@ -681,6 +681,13 @@ fn inside_mod(p: &str) -> bool {
             .all(|part| !part.is_empty() && part != "." && part != "..")
 }
 
+/// The mod's C files, `src/mod.c` and the like.
+pub(crate) fn c_files(root: &Path) -> Vec<String> {
+    let mut found = BTreeSet::new();
+    collect_c(root, SRC_DIR, &mut found);
+    found.into_iter().collect()
+}
+
 fn collect_c(root: &Path, dir: &str, out: &mut BTreeSet<String>) {
     let Ok(entries) = fs::read_dir(root.join(dir)) else {
         return;
@@ -729,12 +736,10 @@ pub fn build_code_mod(project: &Project, zig: &Path, cache: Option<&Path>) -> Bu
     if !inside_mod(&output) {
         return BuildResult::failed("the code file must be a path inside the mod folder");
     }
-    let mut sources = BTreeSet::new();
-    collect_c(root, SRC_DIR, &mut sources);
+    let sources = c_files(root);
     if sources.is_empty() {
         return BuildResult::failed("the mod has no .c files in src/");
     }
-    let sources: Vec<String> = sources.into_iter().collect();
     // Written beside the target under a name the packer and the file lists
     // skip, then renamed, so a failed build leaves the last good module.
     let tmp_name = format!("~{}.kenon", output.rsplit('/').next().unwrap_or(&output));

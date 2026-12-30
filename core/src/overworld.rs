@@ -411,7 +411,7 @@ fn png_frames(pic: &Picture, b: &Btx) -> Result<(Vec<u8>, [u16; 16]), String> {
                     let v = index[at];
                     if v >= 16 {
                         return Err(format!(
-                            "pixel ({x}, {y}) uses palette entry {v}; a sprite has 16 colours (0 to 15)"
+                            "pixel ({x}, {y}) uses palette entry {v}; a sprite has 16 colors (0 to 15)"
                         ));
                     }
                     v
@@ -430,10 +430,12 @@ fn png_frames(pic: &Picture, b: &Btx) -> Result<(Vec<u8>, [u16; 16]), String> {
                         let c = cut(p[0], p[1], p[2]);
                         match used[1..].iter().position(|&u| u == c) {
                             Some(k) => (k + 1) as u8,
-                            None if used.len() == 16 => return Err(
-                                "more than 15 colours; save it with fewer, or as palette colours"
-                                    .into(),
-                            ),
+                            None if used.len() == 16 => {
+                                return Err(
+                                    "more than 15 colors; save it with fewer, or as palette colors"
+                                        .into(),
+                                )
+                            }
                             None => {
                                 colours[used.len()] = c;
                                 used.push(c);

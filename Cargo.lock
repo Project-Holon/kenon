@@ -747,8 +747,8 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "eidos-mod"
-version = "0.13.8"
-source = "git+https://github.com/Project-Holon/morphe?tag=v0.13.8#bb317de2e1a697aa85eb3a2711e72d7f383addeb"
+version = "0.13.9"
+source = "git+https://github.com/Project-Holon/morphe?tag=v0.13.9#a5dd17b0b019895c2e8c3260b6d11fae8865a4e3"
 dependencies = [
  "serde",
  "serde_json",
@@ -1806,6 +1806,7 @@ dependencies = [
 name = "kenon-core"
 version = "0.3.1"
 dependencies = [
+ "cc",
  "eidos-mod",
  "flate2",
  "gif",
@@ -2037,8 +2038,8 @@ dependencies = [
 
 [[package]]
 name = "nds"
-version = "0.13.8"
-source = "git+https://github.com/Project-Holon/morphe?tag=v0.13.8#bb317de2e1a697aa85eb3a2711e72d7f383addeb"
+version = "0.13.9"
+source = "git+https://github.com/Project-Holon/morphe?tag=v0.13.9#a5dd17b0b019895c2e8c3260b6d11fae8865a4e3"
 dependencies = [
  "png 0.18.1",
  "serde",
@@ -5012,8 +5013,8 @@ dependencies = [
 
 [[package]]
 name = "xdelta"
-version = "0.13.8"
-source = "git+https://github.com/Project-Holon/morphe?tag=v0.13.8#bb317de2e1a697aa85eb3a2711e72d7f383addeb"
+version = "0.13.9"
+source = "git+https://github.com/Project-Holon/morphe?tag=v0.13.9#a5dd17b0b019895c2e8c3260b6d11fae8865a4e3"
 
 [[package]]
 name = "yoke"

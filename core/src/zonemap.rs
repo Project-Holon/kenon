@@ -11,7 +11,8 @@
 //! chunk   a/0/0/8 member: tag "WB"/"GC"/"RD" with the tile grid at the
 //!         u32 at 8 ("NG" has none); grid u16 width, u16 height, then 8-byte
 //!         records: u16 surface, u16 height index, u32 attribute (bits 0-15
-//!         terrain id, bits 16-30 flags)
+//!         terrain id, bits 16-30 flags). In "RD" 24-byte records with the
+//!         attribute last
 //! ```
 
 use std::collections::{HashMap, HashSet};
@@ -39,15 +40,30 @@ fn rd32(b: &[u8], at: usize) -> Option<u32> {
         .map(|x| u32::from_le_bytes(x.try_into().unwrap()))
 }
 
-/// The byte offset of the first tile record of a chunk, and the grid size.
-fn chunk_grid(bytes: &[u8]) -> Option<(usize, u16, u16)> {
-    match bytes.get(..2)? {
-        b"WB" | b"GC" | b"RD" => {
-            let grid = rd32(bytes, 8)? as usize;
-            Some((grid + 4, rd16(bytes, grid)?, rd16(bytes, grid + 2)?))
-        }
-        _ => None,
-    }
+/// Where a chunk keeps its tiles.
+struct Grid {
+    /// The first tile's attribute word, and the bytes from one to the next.
+    first: usize,
+    record: usize,
+    width: usize,
+    height: usize,
+}
+
+fn chunk_grid(bytes: &[u8]) -> Option<Grid> {
+    let (attr, record) = match bytes.get(..2)? {
+        b"WB" | b"GC" => (4, TILE_RECORD),
+        // Two whole planes per tile, then the attribute (aletheia ov021
+        // field_g3d_map_block.c, `CollisionTile`).
+        b"RD" => (20, 24),
+        _ => return None,
+    };
+    let grid = rd32(bytes, 8)? as usize;
+    Some(Grid {
+        first: grid + 4 + attr,
+        record,
+        width: rd16(bytes, grid)? as usize,
+        height: rd16(bytes, grid + 2)? as usize,
+    })
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -156,22 +172,85 @@ fn get(file: &[u8], base: usize, fields: &[Field], name: &str) -> i64 {
 /// The map chunks a zone owns: (cell x, cell z) relative to the zone's
 /// top-left cell, and the chunk member.
 pub fn zone_chunks(bridge: &Bridge, zone_id: usize) -> Result<Vec<(usize, usize, usize)>, Error> {
+    Ok(matrix_chunks(bridge, zone_id)?
+        .into_iter()
+        .filter(|c| c.3)
+        .map(|(x, z, c, _)| (x as usize, z as usize, c))
+        .collect())
+}
+
+/// Every map chunk of the matrix a zone is on, with cells counted from the
+/// zone's top-left one, and whether the zone owns it.
+pub fn matrix_chunks(
+    bridge: &Bridge,
+    zone_id: usize,
+) -> Result<Vec<(i32, i32, usize, bool)>, Error> {
     let zones = world::zones(bridge)?;
     let zone = zones
         .get(zone_id)
         .ok_or_else(|| Error::Missing(format!("zone {zone_id}")))?;
     let m = matrix(bridge, zone.matrix)?;
-    let cells: Vec<(usize, usize, usize)> = (0..m.width * m.height)
+    let cells: Vec<(i32, i32, usize, bool)> = (0..m.width * m.height)
         .filter(|&i| m.chunks[i] != u32::MAX)
-        .filter(|&i| m.mode != 1 || m.zones.get(i) == Some(&(zone_id as u32)))
-        .map(|i| (i % m.width, i / m.width, m.chunks[i] as usize))
+        .map(|i| {
+            let own = m.mode != 1 || m.zones.get(i) == Some(&(zone_id as u32));
+            let (x, z) = (i % m.width, i / m.width);
+            (x as i32, z as i32, m.chunks[i] as usize, own)
+        })
         .collect();
-    let cx0 = cells.iter().map(|c| c.0).min().unwrap_or(0);
-    let cz0 = cells.iter().map(|c| c.1).min().unwrap_or(0);
+    let own = || cells.iter().filter(|c| c.3);
+    let cx0 = own().map(|c| c.0).min().unwrap_or(0);
+    let cz0 = own().map(|c| c.1).min().unwrap_or(0);
     Ok(cells
         .into_iter()
-        .map(|(x, z, c)| (x - cx0, z - cz0, c))
+        .map(|(x, z, c, own)| (x - cx0, z - cz0, c, own))
         .collect())
+}
+
+/// The ground chunks a zone shows.
+pub struct View {
+    pub zone: usize,
+    /// Its own chunks, one entry per place on the map.
+    pub own: Vec<usize>,
+    /// Chunks of other zones beside its own: seen from it across the border.
+    pub near: Vec<usize>,
+}
+
+/// What every zone in use shows.
+pub fn views(bridge: &Bridge) -> Result<Vec<View>, Error> {
+    let mut matrices: HashMap<u16, Matrix> = HashMap::new();
+    let mut out = Vec::new();
+    for zone in world::zones(bridge)?.iter().filter(|z| !z.unused) {
+        let m = match matrices.entry(zone.matrix) {
+            std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+            std::collections::hash_map::Entry::Vacant(e) => match matrix(bridge, zone.matrix) {
+                Ok(m) => e.insert(m),
+                Err(_) => continue,
+            },
+        };
+        let mine = |i: usize| m.mode != 1 || m.zones.get(i) == Some(&(zone.id as u32));
+        let cells: Vec<usize> = (0..m.width * m.height)
+            .filter(|&i| m.chunks[i] != u32::MAX && mine(i))
+            .collect();
+        let mut near = HashSet::new();
+        for &i in &cells {
+            let (x, z) = (i % m.width, i / m.width);
+            for nz in z.saturating_sub(1)..=(z + 1).min(m.height - 1) {
+                for nx in x.saturating_sub(1)..=(x + 1).min(m.width - 1) {
+                    let j = nz * m.width + nx;
+                    if m.chunks[j] != u32::MAX && !mine(j) {
+                        near.insert(m.chunks[j] as usize);
+                    }
+                }
+            }
+        }
+        out.push(View {
+            zone: zone.id,
+            own: cells.iter().map(|&i| m.chunks[i] as usize).collect(),
+            near: near.into_iter().collect(),
+        });
+    }
+    Ok(out)
 }
 
 /// A zone's map and events.
@@ -209,13 +288,13 @@ pub fn zone_map(bridge: &Bridge, zone_id: usize) -> Result<ZoneMap, Error> {
         }) else {
             continue;
         };
-        let Some((first, gw, gh)) = chunk_grid(&bytes) else {
+        let Some(grid) = chunk_grid(&bytes) else {
             continue;
         };
-        for tz in 0..(gh as usize).min(CHUNK_TILES) {
-            for tx in 0..(gw as usize).min(CHUNK_TILES) {
-                let at = first + (tz * gw as usize + tx) * TILE_RECORD;
-                let Some(attr) = rd32(&bytes, at + 4) else {
+        for tz in 0..grid.height.min(CHUNK_TILES) {
+            for tx in 0..grid.width.min(CHUNK_TILES) {
+                let at = grid.first + (tz * grid.width + tx) * grid.record;
+                let Some(attr) = rd32(&bytes, at) else {
                     continue;
                 };
                 let i = ((cz - cz0) * CHUNK_TILES + tz) * width + (cx - cx0) * CHUNK_TILES + tx;
@@ -536,10 +615,10 @@ pub fn write_tiles(bridge: &Bridge, zone_id: usize, tiles: &[TileWrite]) -> Resu
                 index: chunk as usize,
             })?),
         };
-        let Some((first, gw, _)) = chunk_grid(bytes) else {
+        let Some(grid) = chunk_grid(bytes) else {
             continue;
         };
-        let at = first + ((mz % CHUNK_TILES) * gw as usize + mx % CHUNK_TILES) * TILE_RECORD + 4;
+        let at = grid.first + ((mz % CHUNK_TILES) * grid.width + mx % CHUNK_TILES) * grid.record;
         let Some(old) = rd32(bytes, at) else {
             continue;
         };
@@ -815,11 +894,11 @@ pub type ChunkTiles = (usize, usize, Vec<(u16, u16)>);
 
 /// Reads a chunk's tile grid.
 pub fn chunk_tiles(bytes: &[u8]) -> Option<ChunkTiles> {
-    let (first, w, h) = chunk_grid(bytes)?;
-    let (w, h) = (w as usize, h as usize);
+    let grid = chunk_grid(bytes)?;
+    let (w, h) = (grid.width, grid.height);
     let tiles = (0..w * h)
         .map(|i| {
-            let attr = rd32(bytes, first + i * TILE_RECORD + 4).unwrap_or(0);
+            let attr = rd32(bytes, grid.first + i * grid.record).unwrap_or(0);
             ((attr & 0xFFFF) as u16, ((attr >> 16) & 0x7FFF) as u16)
         })
         .collect();
@@ -828,14 +907,16 @@ pub fn chunk_tiles(bytes: &[u8]) -> Option<ChunkTiles> {
 
 /// How many tile records differ between two versions of a map chunk.
 pub fn changed_tiles(base: &[u8], current: &[u8]) -> usize {
-    let (Some((fa, wa, ha)), Some((fb, _, _))) = (chunk_grid(base), chunk_grid(current)) else {
+    let (Some(a), Some(b)) = (chunk_grid(base), chunk_grid(current)) else {
         return 0;
     };
-    (0..wa as usize * ha as usize)
-        .filter(|i| {
-            let (a, b) = (fa + i * TILE_RECORD, fb + i * TILE_RECORD);
-            base.get(a..a + TILE_RECORD) != current.get(b..b + TILE_RECORD)
-        })
+    // The attribute word ends the record.
+    let record = |file: &[u8], g: &Grid, i: usize| {
+        let end = g.first + 4 + i * g.record;
+        file.get(end - g.record..end).map(<[u8]>::to_vec)
+    };
+    (0..a.width * a.height)
+        .filter(|&i| record(base, &a, i) != record(current, &b, i))
         .count()
 }
 

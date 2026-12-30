@@ -70,13 +70,13 @@ pub struct NewSound {
 
 // ---- the archive -------------------------------------------------------
 
-fn rd32(b: &[u8], at: usize) -> Result<usize, Error> {
+pub(crate) fn rd32(b: &[u8], at: usize) -> Result<usize, Error> {
     b.get(at..at + 4)
         .map(|x| u32::from_le_bytes(x.try_into().unwrap()) as usize)
         .ok_or_else(|| bad("the sound archive is cut short"))
 }
 
-fn put32(b: &mut [u8], at: usize, v: usize) {
+pub(crate) fn put32(b: &mut [u8], at: usize, v: usize) {
     b[at..at + 4].copy_from_slice(&(v as u32).to_le_bytes());
 }
 
@@ -85,10 +85,10 @@ fn align(n: usize, to: usize) -> usize {
 }
 
 /// One record to add to a table: its name and its INFO bytes.
-struct Entry {
-    kind: Kind,
-    name: String,
-    record: Vec<u8>,
+pub(crate) struct Entry {
+    pub kind: Kind,
+    pub name: String,
+    pub record: Vec<u8>,
 }
 
 /// Grows the table of `kind` in a SYMB or INFO block by `items`, copying the
@@ -182,7 +182,7 @@ fn grow_info(info: &mut Vec<u8>, kind: Kind, records: &[Vec<u8>]) -> Result<(), 
 /// The SDAT with the files and records of `entries` added: file ids follow
 /// the old ones in the order of `files`; the record bytes name them by
 /// the ids the caller worked out.
-fn append(old: &[u8], files: &[Vec<u8>], entries: &[Entry]) -> Result<Vec<u8>, Error> {
+pub(crate) fn append(old: &[u8], files: &[Vec<u8>], entries: &[Entry]) -> Result<Vec<u8>, Error> {
     const FILE_ALIGN: usize = 32;
     let (symb_at, symb_size) = (rd32(old, 0x10)?, rd32(old, 0x14)?);
     let (info_at, info_size) = (rd32(old, 0x18)?, rd32(old, 0x1C)?);

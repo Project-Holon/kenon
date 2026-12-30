@@ -17,8 +17,8 @@ use serde::{Deserialize, Serialize};
 use crate::bridge::{Bridge, Error, Member};
 
 const TABLE: &str = "item_heal";
-const HP_BYTE: usize = 29;
-const HELD_BYTE: usize = 3;
+pub(crate) const HP_BYTE: usize = 29;
+pub(crate) const HELD_BYTE: usize = 3;
 const MAX_FIXED_BYTE: u32 = 252;
 
 /// An amount of HP.
@@ -59,7 +59,7 @@ impl Hp {
     }
 
     /// The record's byte: exact when it fits, else the nearest it holds.
-    fn byte(self) -> (u8, bool) {
+    pub(crate) fn byte(self) -> (u8, bool) {
         match self {
             Hp::Fixed(n) if n <= MAX_FIXED_BYTE => (n as u8, true),
             Hp::Fixed(_) => (MAX_FIXED_BYTE as u8, false),
@@ -88,7 +88,7 @@ pub struct Heal {
     pub held: Option<u32>,
 }
 
-fn parse_line(line: &str) -> Heal {
+pub(crate) fn parse_line(line: &str) -> Heal {
     let mut h = Heal::default();
     for w in line.split('#').next().unwrap_or("").split_whitespace() {
         if let Some(v) = w.strip_prefix("hp=") {

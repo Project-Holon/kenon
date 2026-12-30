@@ -34,7 +34,7 @@ time; it ships no game data. Edits are saved as a mod folder that
   - [x] Pictures named from the ROM (Pokémon, items, trainers)
   - [x] Battle sprite, trainer and back sprite animations
   - [x] Blank battle sprites of any size for new Pokémon
-  - [x] 3D textures (view only)
+  - [x] 3D textures
 - [x] **Milestone 3**: Data and text
   - [x] Tables: Pokémon, moves, items, trainers and parties, wild encounters, in-game trades, experience curves
   - [x] Wild encounters by Pokémon
@@ -60,14 +60,15 @@ time; it ships no game data. Edits are saved as a mod folder that
   - [x] Which game a mod works on: Black, White or both
   - [x] ROM hack patches (xdelta) turned into projects: changed members become editable changes; code changes are shown next to the game's code, with aletheia's function names
 - [ ] **Milestone 6**: Full map building
-  - [ ] Copy map pieces between places
-  - [ ] Paint the ground itself (new 3D map pieces)
+  - [x] Copy map pieces between places
+  - [x] Paint, raise and lower the ground
   - [x] Water and other animated textures in the map view
   - [x] Items on maps (item balls, hidden items)
   - [ ] Add new item balls
 - [ ] **Milestone 7**: Remaining editors
   - [ ] Sound editing
-  - [ ] 3D texture editing
+  - [x] 3D texture editing
+  - [x] 3D model editing, import and export
   - [x] Undo for deleted map events
 - [ ] **Milestone 8**: Releases
   - [x] Release builds for Windows, Linux and macOS (CI)

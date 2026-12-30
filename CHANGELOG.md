@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+Adds painting on the game's textures, mesh editing and import, terrain editing, battle music for single trainers and export to a `.nds` ROM.
+
+### 3D Models
+- **Mesh Editing**: Added `3D models`: move, scale, extrude, duplicate and delete vertices, faces and parts, with normals and material colors.
+- **Mesh Import and Export**: Added `.glb` and `.obj` import with their textures, and `.glb` export.
+- **New Models from Old Ones**: Added `Make a copy`, which adds a building or prop as a new model and leaves the original as it is.
+
+### Textures
+- **Texture Painting**: 3D textures open in the pixel editor. `Pick on the map` opens the texture of the ground, wall or tree you click.
+- **PNG Import and Export**: Added for every 3D texture, with a list of the maps that use it.
+
+### Maps
+- **Terrain**: Added `Paint ground`, `Copy ground` and `Paste ground here` for the selected tiles, and raising or lowering them.
+
+### Trainers
+- **Battle Music**: Added a battle song for a single trainer. Requires eidos 0.3.1.
+
+### Export
+- **DS ROM (experimental)**: Added `Export .nds`. New Pokémon, moves, items, abilities, types, TMs and overworld characters go into the game's own code. The dialog lists what the ROM leaves out.
+- **Rules in the ROM**: Rules run in the exported game. A rule that sends a Pokémon to a closed PC box opens the boxes.
+- **Mega Evolution, Terastallization, Dynamax and Z-Moves in the ROM**: `R` arms one on the move menu.
+- **Mod Code in the ROM**: C code in `src/` is compiled for the DS, custom script commands included. The dialog names the calls that do nothing in a ROM. Requires the compiler from the Code page.
+- **Battle Animations in the ROM**: Animated sprites of any length, new sounds, particle colors and six cell actors work as in eidos.
+- **Settings in the ROM**: Added instant text, move and effect colors, the EV and IV summary, and map transitions as settings on the Options screen. The export dialog picks which ones and their defaults.
+- **Real-Map Battles in the ROM**: Added eidos's real-map battles as the `Battle backdrop` setting: trainer and wild battles take place on the map where they start, with its time of day, season and weather. Water and flowers move, Pokémon stand in water, snow and sand, and caves are dark until Flash is used. Black City and White Forest keep the original backdrops. The first export can take several hours, later ones only redo changed maps.
+- **Sun Shadows in the ROM**: Added the `Shadows` setting: shadows of people outdoors, and of Pokémon and trainers in real-map battles, take the shape of the sprite and follow the sun and the moon. Trees and buildings keep the shadows painted on the map, and shadows lie flat on slopes.
+- **Starter Screen in the ROM**: The sprite, background color and type line follow the new starters.
+- **Saves**: Extra Pokédex entries, rules and mod code change the save format. Saves of the original game do not load in such a ROM.
+
+### Your changes
+- **Undo of Tables**: Fixed undoing a rule's table leaving its line in the mod's manifest.
+
 ## 0.3.1
 
 Fixes the game freezing when an added form of one of its own Pokémon levels up.

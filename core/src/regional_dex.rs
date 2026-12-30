@@ -22,9 +22,11 @@ use crate::bridge::{Bridge, Member};
 use crate::project::Project;
 
 const TABLE: &str = "regional_dex";
+/// The game's table, in the stats archive.
+pub(crate) const MEMBER: usize = 668;
 const GAME_TABLE: Member = Member {
     arc: 16,
-    index: 668,
+    index: MEMBER,
 };
 /// The game's mark for a species outside the Unova Pokedex.
 const NONE: u16 = 999;
@@ -67,14 +69,37 @@ fn game_table(bridge: &Bridge) -> Vec<u16> {
         .base_archive(GAME_TABLE.arc)
         .ok()
         .and_then(|a| a.raw(GAME_TABLE.index).ok().map(<[u8]>::to_vec))
-        .map(|b| {
-            b.as_chunks::<2>()
-                .0
-                .iter()
-                .map(|c| u16::from_le_bytes(*c))
-                .collect()
-        })
+        .map(|b| halves(&b))
         .unwrap_or_default()
+}
+
+fn halves(b: &[u8]) -> Vec<u16> {
+    let pairs = b.as_chunks::<2>().0;
+    pairs.iter().map(|c| u16::from_le_bytes(*c)).collect()
+}
+
+fn place(n: u16) -> Place {
+    if n == NONE {
+        Place::National
+    } else {
+        Place::Number(n)
+    }
+}
+
+/// The game's file with the mod's places, for species up to `last`.
+pub(crate) fn table(game: &[u8], project: &Project, last: usize) -> Vec<u8> {
+    let game = halves(game);
+    let mut places: BTreeMap<usize, Place> = game.iter().map(|&n| place(n)).enumerate().collect();
+    places.extend(all(project));
+    let mut out = game;
+    out.resize(out.len().max(last + 1), NONE);
+    out.fill(NONE);
+    for (species, n) in count(places) {
+        if let Some(slot) = out.get_mut(species) {
+            *slot = n;
+        }
+    }
+    out.iter().flat_map(|n| n.to_le_bytes()).collect()
 }
 
 /// A species' place in the game (National for an added species).
@@ -114,7 +139,10 @@ pub fn current(bridge: &Bridge, project: &Project, species: usize) -> Place {
 /// The Unova number each species shows: its own, or for `unova` species
 /// the numbers after the highest one in use, in species id order.
 pub fn numbers(bridge: &Bridge, project: &Project) -> BTreeMap<usize, u16> {
-    let places = places(bridge, project);
+    count(places(bridge, project))
+}
+
+fn count(places: BTreeMap<usize, Place>) -> BTreeMap<usize, u16> {
     let mut next = places
         .values()
         .filter_map(|p| match p {

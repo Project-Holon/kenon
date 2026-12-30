@@ -425,7 +425,7 @@
   }
 
   function setColor(value: string) {
-    // One undo step for a whole colour picker session.
+    // One undo step for a whole color picker session.
     if (!colorEdit) snapshot();
     colorEdit = true;
     // The DS has 5 bits per channel: snap to what the game can show.
@@ -453,7 +453,7 @@
   }
 
   // The menu opens on the bars and the grey around the picture; right click
-  // on the picture picks a colour.
+  // on the picture picks a color.
   function menu(e: MouseEvent) {
     if (!picture || isTextField(e.target) || e.target instanceof HTMLCanvasElement) return;
     openMenu(e, pictureMenu(picture, { changed, readOnly, onChanged: onSaved, importAs: { target: importAs(), frame: !!rigFrame } }));
@@ -604,17 +604,17 @@
             style="background: {i === 0 ? 'transparent' : hex(c)}"
             title={i === 0 ? "0: transparent" : `${i}: ${hex(c)}`}
             onclick={() => ((color = i), (colorEdit = false), play("select"))}
-            aria-label="Colour {i}"
+            aria-label="Color {i}"
           ></button>
         {/each}
       </div>
       {#if !readOnly && color !== 0}
         <label class="edit">
-          <span class="muted">Colour {color}</span>
+          <span class="muted">Color {color}</span>
           <input type="color" value={hex(colors[base + color] ?? 0)} oninput={(e) => setColor((e.currentTarget as HTMLInputElement).value)} onchange={() => (colorEdit = false)} />
         </label>
       {/if}
-      <span class="muted hint">{readOnly ? "Click: pick colour." : "Right click: pick colour. Ctrl+Z: undo. Ctrl+S: save. Middle drag: move."}</span>
+      <span class="muted hint">{readOnly ? "Click: pick color." : "Right click: pick color. Ctrl+Z: undo. Ctrl+S: save. Middle drag: move."}</span>
     </div>
   {/if}
 </div>
@@ -699,7 +699,7 @@
     display: grid;
     grid-template-columns: repeat(16, 1.6rem);
     gap: 3px;
-    /* A 256-colour palette scrolls instead of eating the window. */
+    /* A 256-color palette scrolls instead of eating the window. */
     max-height: 7.6rem;
     overflow-y: auto;
     padding: 5px;

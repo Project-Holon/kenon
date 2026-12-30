@@ -278,7 +278,7 @@ fn plan(data: &SheetData, colors: &[u16], img: &Rgba, mode: PaletteMode) -> Resu
                     if *seen.entry(data.map[i]).or_insert(data.banks[i]) != data.banks[i] {
                         return Err(Error::Format(
                             "this picture shows the same tile pixels with different palette banks; \
-                             keep the palette colours"
+                             keep the palette colors"
                                 .into(),
                         ));
                     }

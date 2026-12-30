@@ -8,12 +8,14 @@ mod settings;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
+use kenon_core::battle_places::{self, Baker};
 use kenon_core::bridge::{Bridge, Member};
 use kenon_core::catalog::{self, ArchiveInfo, Layout, MemberInfo, SheetData, SoundInfo};
 use kenon_core::codemod;
 use kenon_core::data_root;
 use kenon_core::modcode;
 use kenon_core::project::{Change, Project};
+use kenon_core::rommods::Compiler;
 use kenon_core::source::{self, GameCheck, Source};
 use kenon_core::tables;
 use serde::Serialize;
@@ -125,7 +127,7 @@ fn status(state: &AppState) -> Status {
         project: open.project.as_ref().map(|p| ProjectInfo {
             name: p.manifest.name.clone(),
             root: p.root.clone(),
-            changes: p.changes(),
+            changes: kenon_core::trainer_music::split_changes(p, p.changes()),
         }),
         recent: settings.recent.clone(),
         rom_verified: settings.rom_verified,
@@ -189,7 +191,7 @@ fn recent_projects(state: State<AppState>) -> Vec<RecentProject> {
                     name: p.manifest.name.clone(),
                     description: p.manifest.description.clone(),
                     game: p.manifest.game.clone(),
-                    changes: p.changes().len(),
+                    changes: kenon_core::trainer_music::split_changes(&p, p.changes()).len(),
                     opened,
                     missing: false,
                 },
@@ -461,6 +463,94 @@ fn export_bw(state: State<AppState>, path: PathBuf) -> Result<(), String> {
     set_mod_language(&state, &project)?;
     refresh_min_eidos(&project)?;
     kenon_core::package::pack(&project.root, &path).map_err(|e| e.to_string())
+}
+
+/// The ROM file and the project an export as a ROM needs.
+fn rom_and_project(state: &AppState) -> Result<(PathBuf, Project), String> {
+    let project = state.open.read().unwrap().project.clone();
+    let project = project.ok_or("open a project first")?;
+    // Read again: the manifest on disk may be newer than the open one.
+    let project = Project::open(&project.root).map_err(|e| e.to_string())?;
+    let rom = state.settings.lock().unwrap().game.clone();
+    let rom = rom
+        .filter(|p| p.is_file())
+        .ok_or("Choose your ROM file first. An unpacked folder cannot be exported.")?;
+    Ok((rom, project))
+}
+
+/// What an export as a ROM would hold and leave out.
+#[tauri::command]
+async fn check_rom(
+    state: State<'_, AppState>,
+    app: tauri::AppHandle,
+) -> Result<kenon_core::romexport::Report, String> {
+    let (rom, project) = rom_and_project(&state)?;
+    let (zig, cache) = compiler(&state, &app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let compiler = zig.as_deref().map(|zig| Compiler { zig, cache: &cache });
+        kenon_core::romexport::check(&rom, &project, compiler)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The compiler for the project's code, when there is one, and the folder
+/// for what it keeps.
+fn compiler(
+    state: &AppState,
+    app: &tauri::AppHandle,
+) -> Result<(Option<PathBuf>, PathBuf), String> {
+    let chosen = state.settings.lock().unwrap().zig_path.clone();
+    let data = app_data(app)?;
+    let zig = codemod::zig_path(chosen.as_deref(), &data).map(|(zig, _)| zig);
+    Ok((zig, data.join("zig-cache")))
+}
+
+/// The settings an exported ROM can have on its Options screen.
+#[tauri::command]
+fn rom_options(state: State<AppState>) -> Result<Vec<kenon_core::romoptions::Pick>, String> {
+    let open = state.open.read().unwrap();
+    let project = open.project.as_ref().ok_or("open a project first")?;
+    Ok(kenon_core::romoptions::list(project))
+}
+
+/// Puts one of them in, with the choice it starts as, or takes it out.
+#[tauri::command]
+fn set_rom_option(
+    state: State<AppState>,
+    key: String,
+    start: Option<usize>,
+) -> Result<Vec<kenon_core::romoptions::Pick>, String> {
+    let open = state.open.read().unwrap();
+    let project = open.project.as_ref().ok_or("open a project first")?;
+    kenon_core::romoptions::set(project, &key, start).map_err(|e| e.to_string())?;
+    Ok(kenon_core::romoptions::list(project))
+}
+
+/// Writes the user's ROM with the project's changes to a new file.
+#[tauri::command]
+async fn export_rom(
+    state: State<'_, AppState>,
+    app: tauri::AppHandle,
+    path: PathBuf,
+) -> Result<kenon_core::romexport::Report, String> {
+    let (rom, project) = rom_and_project(&state)?;
+    let (zig, cache) = compiler(&state, &app)?;
+    let places = app_data(&app)?.join("battle-places");
+    tauri::async_runtime::spawn_blocking(move || {
+        let compiler = zig.as_deref().map(|zig| Compiler { zig, cache: &cache });
+        let worker = std::env::current_exe().map_err(|e| e.to_string())?;
+        let baker = Baker {
+            worker: &worker,
+            cache: &places,
+            progress: &|done, all| {
+                let _ = app.emit("rom-progress", (done, all));
+            },
+        };
+        kenon_core::romexport::export(&rom, &project, &path, compiler, Some(baker))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// The mod's `lang` line: the language of the ROM its text was made on.
@@ -806,6 +896,76 @@ async fn import_picture(
         bank.unwrap_or(0),
     )
     .map_err(|e| e.to_string())
+}
+
+/// The models of a member that an imported mesh can take the place of.
+#[tauri::command]
+async fn mesh_targets(
+    state: State<'_, AppState>,
+    arc: u16,
+    member: usize,
+) -> Result<kenon_core::meshimport::Targets, String> {
+    let bridge = state.need_bridge()?;
+    let m = Member { arc, index: member };
+    kenon_core::meshimport::targets(&bridge, m).map_err(|e| e.to_string())
+}
+
+/// What a mesh file would come in as.
+#[tauri::command]
+async fn mesh_preview(
+    state: State<'_, AppState>,
+    arc: u16,
+    member: usize,
+    replace: Option<usize>,
+    path: PathBuf,
+    options: kenon_core::meshimport::Options,
+) -> Result<kenon_core::meshimport::Preview, String> {
+    let bridge = state.need_bridge()?;
+    let m = Member { arc, index: member };
+    kenon_core::meshimport::preview(&bridge, m, replace, &path, &options).map_err(|e| e.to_string())
+}
+
+/// Writes a model to a .glb file. Returns what the file leaves out.
+#[tauri::command]
+async fn mesh_export(
+    state: State<'_, AppState>,
+    arc: u16,
+    member: usize,
+    at: usize,
+    path: PathBuf,
+) -> Result<Vec<String>, String> {
+    let bridge = state.need_bridge()?;
+    let m = Member { arc, index: member };
+    kenon_core::meshexport::save(&bridge, m, at, &path).map_err(|e| e.to_string())
+}
+
+/// Imports a mesh file over a model, or beside the others when `replace` is
+/// not given.
+#[tauri::command]
+async fn mesh_import(
+    state: State<'_, AppState>,
+    arc: u16,
+    member: usize,
+    replace: Option<usize>,
+    path: PathBuf,
+    options: kenon_core::meshimport::Options,
+) -> Result<kenon_core::meshimport::Imported, String> {
+    let bridge = state.need_bridge()?;
+    let m = Member { arc, index: member };
+    kenon_core::meshimport::import(&bridge, m, replace, &path, &options).map_err(|e| e.to_string())
+}
+
+/// Removes a model an import added to a set.
+#[tauri::command]
+async fn mesh_remove(
+    state: State<'_, AppState>,
+    arc: u16,
+    member: usize,
+    index: usize,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    let m = Member { arc, index: member };
+    kenon_core::meshimport::remove(&bridge, m, index).map_err(|e| e.to_string())
 }
 
 /// A PNG file's bytes, for the import dialog to show it.
@@ -1221,6 +1381,84 @@ fn remove_type(state: State<AppState>, id: usize) -> Result<kenon_core::content:
 fn type_count(state: State<AppState>) -> Result<usize, String> {
     let bridge = state.need_bridge()?;
     Ok(kenon_core::types::count(&bridge))
+}
+
+/// The 3D models of an archive.
+#[tauri::command]
+async fn model_list(
+    state: State<'_, AppState>,
+    arc: u16,
+) -> Result<kenon_core::meshedit::Listing, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::meshedit::listing(&bridge, arc).map_err(|e| e.to_string())
+}
+
+/// One model for the model editor (`at`: where it starts in its member).
+#[tauri::command]
+async fn model_open(
+    state: State<'_, AppState>,
+    arc: u16,
+    index: usize,
+    at: usize,
+) -> Result<kenon_core::meshedit::ModelView, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::meshedit::open(&bridge, Member { arc, index }, at).map_err(|e| e.to_string())
+}
+
+/// Saves moved vertices and new colours of a model.
+#[tauri::command]
+async fn model_save(
+    state: State<'_, AppState>,
+    arc: u16,
+    index: usize,
+    at: usize,
+    edits: kenon_core::meshedit::Edits,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::meshedit::save(&bridge, Member { arc, index }, at, &edits)
+        .map_err(|e| e.to_string())
+}
+
+/// The building sets a copy of a model can go into.
+#[tauri::command]
+async fn model_sets(state: State<'_, AppState>) -> Result<Vec<kenon_core::meshcopy::Set>, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::meshcopy::sets(&bridge).map_err(|e| e.to_string())
+}
+
+/// Copies a model into building set `to` (archive and member) as a new one.
+/// `own`: with textures of its own.
+#[tauri::command]
+async fn model_copy(
+    state: State<'_, AppState>,
+    arc: u16,
+    index: usize,
+    at: usize,
+    to: (u16, usize),
+    name: String,
+    own: bool,
+) -> Result<kenon_core::meshcopy::Copied, String> {
+    let bridge = state.need_bridge()?;
+    let to = Member {
+        arc: to.0,
+        index: to.1,
+    };
+    kenon_core::meshcopy::copy(&bridge, Member { arc, index }, at, to, &name, own)
+        .map_err(|e| e.to_string())
+}
+
+/// Puts a part of a model into another. Each is an archive, a member, where
+/// the model starts in it, and a part: the new one hangs on the joint of the
+/// target's.
+#[tauri::command]
+async fn model_put_part(
+    state: State<'_, AppState>,
+    from: (u16, usize, usize, usize),
+    to: (u16, usize, usize, usize),
+) -> Result<usize, String> {
+    let bridge = state.need_bridge()?;
+    let part = |(arc, index, at, shape)| (Member { arc, index }, at, shape);
+    kenon_core::meshcopy::put_part(&bridge, part(from), part(to)).map_err(|e| e.to_string())
 }
 
 /// The particle files, with the moves that load them.
@@ -1965,6 +2203,43 @@ fn set_trainer_mons(
     kenon_core::trainer_mons::set(project, trainer, &members).map_err(|e| e.to_string())
 }
 
+/// A trainer's battle music: the mod's choice, the song each class plays,
+/// and the first eidos that plays the choice.
+#[tauri::command]
+fn trainer_music(
+    state: State<AppState>,
+    trainer: usize,
+) -> Result<(kenon_core::trainer_music::Stored, Vec<u16>, Option<String>), String> {
+    let bridge = state.need_bridge()?;
+    let stored = kenon_core::trainer_music::stored(&bridge, trainer).map_err(|e| e.to_string())?;
+    Ok((
+        stored,
+        kenon_core::trainer_music::class_songs(&bridge),
+        kenon_core::trainer_music::needs(),
+    ))
+}
+
+/// The songs to choose from.
+#[tauri::command]
+async fn trainer_songs(
+    state: State<'_, AppState>,
+) -> Result<Vec<kenon_core::trainer_music::Song>, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::trainer_music::songs(&bridge).map_err(|e| e.to_string())
+}
+
+/// Sets a trainer's battle music (a rule). None is the class's song.
+#[tauri::command]
+fn set_trainer_music(
+    state: State<AppState>,
+    trainer: usize,
+    song: Option<u16>,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::trainer_music::set(&bridge, trainer, song).map_err(|e| e.to_string())?;
+    reload_project(&state)
+}
+
 /// The four battle gimmick tables (mega, z, max, tera), as the mod has them.
 #[tauri::command]
 fn gimmicks(
@@ -2093,7 +2368,9 @@ fn set_starters(
     starters: kenon_core::starters::Starters,
 ) -> Result<(), String> {
     let bridge = state.need_bridge()?;
-    kenon_core::starters::set(&bridge, &starters).map_err(|e| e.to_string())
+    kenon_core::starters::set(&bridge, &starters).map_err(|e| e.to_string())?;
+    // Its rule has a manifest line.
+    reload_project(&state)
 }
 
 /// The 101 TMs and HMs: label, item, move (the mod's over the game's).
@@ -2150,16 +2427,145 @@ fn set_icon_palette(
     kenon_core::species_add::set_icon_palette(&bridge, icon, male, female)
         .map_err(|e| e.to_string())
 }
-
-/// Each member of a 3D archive named by its first texture ("" when none).
+/// A 3D texture for the editor: pixels, palettes and what shares them.
 #[tauri::command]
-async fn texture_set_names(
+async fn texture_data(
+    state: State<'_, AppState>,
+    m: [usize; 2],
+    block: usize,
+    index: usize,
+) -> Result<kenon_core::texedit::TextureData, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::texedit::load(&bridge, member(m), block, index).map_err(|e| e.to_string())
+}
+
+/// The other members that hold the same 3D texture.
+#[tauri::command]
+async fn texture_copies(
+    state: State<'_, AppState>,
+    m: [usize; 2],
+    block: usize,
+    index: usize,
+) -> Result<Vec<usize>, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::texedit::copies(&bridge, member(m), block, index).map_err(|e| e.to_string())
+}
+
+/// Writes a 3D texture edit into the project, also into `copies`.
+#[tauri::command]
+async fn save_texture(
+    state: State<'_, AppState>,
+    m: [usize; 2],
+    block: usize,
+    index: usize,
+    edit: kenon_core::texedit::TextureEdit,
+    copies: Vec<usize>,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::texedit::save(&bridge, member(m), block, index, &edit, &copies)
+        .map_err(|e| e.to_string())
+}
+
+/// Gives a 3D texture and its palettes the game's bytes back.
+#[tauri::command]
+async fn restore_texture(
+    state: State<'_, AppState>,
+    m: [usize; 2],
+    block: usize,
+    index: usize,
+    copies: Vec<usize>,
+    shared: bool,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::texedit::restore(&bridge, member(m), block, index, &copies, shared)
+        .map_err(|e| e.to_string())
+}
+
+/// The other textures a save of `edit` would change, or a revert without
+/// one, by set.
+#[tauri::command]
+async fn texture_effects(
+    state: State<'_, AppState>,
+    m: [usize; 2],
+    block: usize,
+    index: usize,
+    edit: Option<kenon_core::texedit::TextureEdit>,
+    copies: Vec<usize>,
+) -> Result<Vec<kenon_core::texedit::Effect>, String> {
+    use kenon_core::texedit::{restore_effects, save_effects};
+    let bridge = state.need_bridge()?;
+    match edit {
+        Some(edit) => save_effects(&bridge, member(m), block, index, &edit, &copies),
+        None => restore_effects(&bridge, member(m), block, index, &copies),
+    }
+    .map_err(|e| e.to_string())
+}
+
+/// Free palette entries for the colors a 3D texture shares. Nothing is
+/// written.
+#[tauri::command]
+async fn texture_own_colors(
+    state: State<'_, AppState>,
+    m: [usize; 2],
+    block: usize,
+    index: usize,
+    copies: Vec<usize>,
+    pixels: Vec<u16>,
+) -> Result<Vec<(usize, usize)>, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::texedit::own_colors(&bridge, member(m), block, index, &copies, Some(&pixels))
+        .map_err(|e| e.to_string())
+}
+
+/// The sets of a 3D texture archive with the maps that show them.
+#[tauri::command]
+async fn texture_sets(
     state: State<'_, AppState>,
     archive: u16,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<kenon_core::texsets::TextureSet>, String> {
     let bridge = state.need_bridge()?;
-    kenon_core::catalog::texture_set_names(&bridge, archive)
-        .map(|n| n.as_ref().clone())
+    kenon_core::texsets::sets(&bridge, archive)
+        .map(|s| s.as_ref().clone())
+        .map_err(|e| e.to_string())
+}
+
+/// The 3D textures under a pixel of a map's game view (`maprender` with
+/// `view=camera`, the same tile, size and season), the nearest first.
+#[tauri::command]
+async fn texture_at(
+    state: State<'_, AppState>,
+    zone: usize,
+    season: u8,
+    tile: [f32; 2],
+    size: [usize; 2],
+    pixel: [usize; 2],
+) -> Result<Vec<kenon_core::maprender::Picked>, String> {
+    let bridge = state.need_bridge()?;
+    let opts = kenon_core::maprender::CameraOptions {
+        x: tile[0],
+        z: tile[1],
+        width: size[0],
+        height: size[1],
+        season,
+        ..Default::default()
+    };
+    kenon_core::maprender::pick(&bridge, zone, &opts, pixel[0], pixel[1]).map_err(|e| e.to_string())
+}
+
+/// A PNG file as pixels of a 3D texture. Nothing is written.
+#[tauri::command]
+async fn import_texture(
+    state: State<'_, AppState>,
+    m: [usize; 2],
+    block: usize,
+    index: usize,
+    palette: usize,
+    path: PathBuf,
+    replace: bool,
+) -> Result<kenon_core::texedit::TextureImport, String> {
+    let bridge = state.need_bridge()?;
+    let png = std::fs::read(&path).map_err(|e| format!("could not read the file: {e}"))?;
+    kenon_core::texedit::import(&bridge, member(m), block, index, palette, &png, replace)
         .map_err(|e| e.to_string())
 }
 
@@ -2716,7 +3122,12 @@ async fn describe_changes(
 #[tauri::command]
 async fn revert_change(state: State<'_, AppState>, path: String) -> Result<(), String> {
     let bridge = state.need_bridge()?;
-    kenon_core::changes::revert(&bridge, &path).map_err(|e| e.to_string())
+    kenon_core::changes::revert(&bridge, &path).map_err(|e| e.to_string())?;
+    // A rule or table file goes with its manifest line.
+    if kenon_core::changes::member_of(&path).is_none() {
+        reload_project(&state)?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -2873,6 +3284,68 @@ async fn write_tiles(
 ) -> Result<(), String> {
     let bridge = state.need_bridge()?;
     kenon_core::zonemap::write_tiles(&bridge, zone, &tiles).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn terrain_copy(
+    state: State<'_, AppState>,
+    copy: kenon_core::terrain::Copy,
+) -> Result<kenon_core::terrain::Outcome, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::terrain::copy(&bridge, &copy).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn terrain_paint(
+    state: State<'_, AppState>,
+    zone: usize,
+    sample: (i32, i32),
+    tiles: Vec<(i32, i32)>,
+    kind_too: bool,
+) -> Result<kenon_core::terrain::Outcome, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::terrain::paint(&bridge, zone, sample, &tiles, kind_too).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn terrain_shared(
+    state: State<'_, AppState>,
+    zone: usize,
+    x: i32,
+    z: i32,
+    w: i32,
+    h: i32,
+) -> Result<kenon_core::terrain::Outcome, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::terrain::shared(&bridge, zone, (x, z, w, h)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn terrain_tilesets(
+    state: State<'_, AppState>,
+    zone: usize,
+) -> Result<kenon_core::terrain::Tilesets, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::terrain::tilesets(&bridge, zone).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn terrain_set_tilesets(
+    state: State<'_, AppState>,
+    zone: usize,
+    sets: Vec<usize>,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::terrain::set_tilesets(&bridge, zone, &sets).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn terrain_restore(
+    state: State<'_, AppState>,
+    before: Vec<kenon_core::terrain::Before>,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::terrain::restore(&bridge, &before).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -3564,6 +4037,10 @@ fn open_latest_release() -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == battle_places::WORKER) {
+        std::process::exit(battle_places::run_worker(&args[1..]));
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -3660,6 +4137,10 @@ pub fn run() {
             forget_recent,
             close_project,
             export_bw,
+            check_rom,
+            export_rom,
+            rom_options,
+            set_rom_option,
             languages,
             set_reference_rom,
             clear_reference_rom,
@@ -3702,6 +4183,11 @@ pub fn run() {
             save_sheet,
             save_palette,
             import_picture,
+            mesh_targets,
+            mesh_preview,
+            mesh_export,
+            mesh_import,
+            mesh_remove,
             read_png,
             revert,
             named_sheets,
@@ -3735,6 +4221,12 @@ pub fn run() {
             remove_type,
             type_count,
             table_grid,
+            model_list,
+            model_open,
+            model_save,
+            model_sets,
+            model_copy,
+            model_put_part,
             particle_list,
             particle_fields,
             particle_file,
@@ -3814,11 +4306,22 @@ pub fn run() {
             set_icon_palette,
             trainer_mons,
             set_trainer_mons,
+            trainer_music,
+            trainer_songs,
+            set_trainer_music,
             gimmicks,
             set_gimmicks,
             item_gimmick,
             set_item_gimmick,
-            texture_set_names,
+            texture_data,
+            texture_copies,
+            save_texture,
+            restore_texture,
+            texture_effects,
+            texture_own_colors,
+            texture_sets,
+            texture_at,
+            import_texture,
             music_places,
             handler_rows,
             handler_own_lines,
@@ -3842,6 +4345,12 @@ pub fn run() {
             set_tile,
             set_tiles,
             write_tiles,
+            terrain_copy,
+            terrain_paint,
+            terrain_shared,
+            terrain_restore,
+            terrain_tilesets,
+            terrain_set_tilesets,
             trainer_classes,
             object_sprites,
             trainer_lines,
