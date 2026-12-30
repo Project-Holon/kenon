@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
-Adds painting on the game's textures, mesh editing and import, terrain editing, battle music for single trainers and export to a `.nds` ROM.
+Adds painting on the game's textures, mesh editing and import, terrain editing, battle music for single trainers and experimental export to a `.nds` ROM.
 
 ### 3D Models
 - **Mesh Editing**: Added `3D models`: move, scale, extrude, duplicate and delete vertices, faces and parts, with normals and material colors.
