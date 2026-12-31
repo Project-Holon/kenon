@@ -6,6 +6,9 @@ name: Release
 # (node tools/set-version.mjs 0.2.0 sets all three). The release stays a draft
 # until every system is built, so an installed kenon never finds half of one
 # (docs/updates.md).
+#
+# Started by hand on a branch, it leaves the finished release a draft. Publish
+# it with `gh release edit vX.Y.Z --draft=false --latest`, which makes the tag.
 
 on:
   push:
@@ -183,4 +186,5 @@ jobs:
             }'
           gh release upload "$TAG" latest.json --clobber
       - name: Publish
+        if: github.ref_type == 'tag'
         run: gh release edit "$TAG" --draft=false --latest

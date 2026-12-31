@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
+
+Adds walking sprites for following Pokémon, static Pokémon icons and field moves in the party menu.
 
 ### Pokémon
 - **Walking Sprites**: Added `Walking sprites`: a switch that makes the first party Pokémon follow the player, every walking sprite the game has, and PNG import per Pokémon, form, sex and shiny. Requires eidos 0.3.1.
