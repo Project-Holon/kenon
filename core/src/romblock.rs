@@ -140,6 +140,8 @@ pub(crate) fn save_places(game: &str) -> Result<SavePlaces, String> {
 
 /// The parts of our code that are only for a larger save (core/rom/).
 const DEX_PARTS: [&str; 2] = ["dex", "dexlist"];
+/// The field moves a mod adds to the party menu.
+const PARTY_MOVES_PART: &str = "partymoves";
 /// For battle effects that need eidos's code (`crate::romeffects`).
 const EFFECT_PART: &str = "effects";
 /// For Mega Evolution and the like (`crate::romgimmicks`), which needs the effects too.
@@ -243,6 +245,8 @@ pub(crate) struct Room {
     pub taken: usize,
     /// The save has the Pokedex of more species, and the store of the rules.
     pub larger_dex: bool,
+    /// The mod is of an API version whose `move.known` asks for the party menu.
+    pub party_moves: bool,
     pub store: bool,
     /// The mod's own code.
     pub mods: Option<ModCode>,
@@ -547,6 +551,8 @@ pub(crate) fn own_code(code: &mut Code, bridge: &Bridge, project: &Project, word
         left(words, "cries", "Cries", detail);
     }
     let nothing = kinds == [0; 3] && lines.is_empty() && voices.is_empty();
+    let api = project.manifest.api.unwrap_or(crate::modcode::API_UNSTATED);
+    code.room.party_moves = api >= crate::modcode::API_PARTY_MOVES;
     let empty = code.room.bytes.is_empty() && code.room.mods.is_none();
     if empty && nothing && test_code().is_none() {
         return;
@@ -649,6 +655,7 @@ pub(crate) fn finish(code: &mut Code) -> Result<Vec<Block>, String> {
         MOD_PART => mods.is_some(),
         RULE_PART if mods.is_some() => true,
         TYPE_PART => room.types.is_some(),
+        PARTY_MOVES_PART => room.party_moves,
         EFFECT_PART => effects,
         GIMMICK_PART => gimmicks,
         _ if DEX_PARTS.contains(&part) => room.larger_dex,

@@ -4,3 +4,4 @@
 /app/gen/
 *.tmp
 /.cargo/
+__pycache__/

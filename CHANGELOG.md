@@ -6,6 +6,10 @@
 - **Walking Sprites**: Added `Walking sprites`: a switch that makes the first party Pokémon follow the player, every walking sprite the game has, and PNG import per Pokémon, form, sex and shiny. Requires eidos 0.3.1.
 - **Static Icons**: A single 32x32 PNG can be imported as a Pokémon icon. It fills every frame, so the icon stands still.
 
+### Mods
+- **Field Moves in the Party Menu**: Mods with API version 8 can add Fly, Dig, Teleport and the other field moves to the party menu of Pokémon that do not know them (`move.known`, site 2). Works in the exported ROM too. Requires eidos 0.3.1.
+- **Rule Checker**: Added a warning for party menu rules in mods with an older API version.
+
 ## 0.4.0
 
 Adds painting on the game's textures, mesh editing and import, terrain editing, battle music for single trainers and experimental export to a `.nds` ROM.

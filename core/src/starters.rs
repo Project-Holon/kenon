@@ -389,11 +389,7 @@ mod tests {
         let found = crate::modcode::check_rule_ctx(
             &text,
             Some(EVENT),
-            crate::modcode::RuleContext {
-                tables: None,
-                settings: None,
-                root: None,
-            },
+            crate::modcode::RuleContext::default(),
         );
         assert!(found.is_empty(), "{found:?}");
         assert_eq!(crate::modcode::rule_event(&text).as_deref(), Some(EVENT));

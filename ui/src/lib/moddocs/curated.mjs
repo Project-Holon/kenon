@@ -161,7 +161,8 @@ export default {
       facts: [
         "It fires once for each party member each time the game asks, and never for an egg. Set known to 1 to answer that the Pokemon knows the move.",
         "To let a field move work without learning it, set known to 1 for every member. The game then picks the first member that can act, which uses the move and shows in the cut-in.",
-        "site tells where the question came from: 0 the field (Surf, Waterfall), 1 a script (Cut, Strength, and people who ask about a move). Test move to act only on field moves. Site 2, the party screen, does not fire yet.",
+        "site tells where the question came from: 0 the field (Surf, Waterfall), 1 a script (Cut, Strength, and people who ask about a move), 2 the party menu, once for each field move the Pokemon does not have. Test move to act only on field moves.",
+        "In the party menu a move answered as known gets a button. The menu has eight entries: the moves the Pokemon has come first, and QUIT always stays. Only a mod with API version 8 or later is asked there. Requires eidos 0.3.1.",
         "slot is 255 at the script site when the Pokemon is not in the party.",
       ],
       functions: ["species_learns", "badge_has", "party_get"],

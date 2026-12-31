@@ -68,6 +68,8 @@ struct PokemonParam;
 /* Name a Pokemon in an event: one of the battle, and one of the player's party. */
 extern void NameInBattle(struct MonRef *ref, struct BtlPokeParam *poke);
 extern void NameInParty(struct MonRef *ref, struct PokemonParam *mon);
+/* move.known: whether it knows the move, or the mod says so (choices.c). */
+extern int KnowsMove(struct PokemonParam *mon, u32 slot, u32 move, u32 site);
 /* An item for Terastallization and the like (gimmicks.c), and what it does to
  * the number of a Pokemon that keeps them. */
 #define GIMMICKS 0x72

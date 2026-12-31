@@ -1,21 +1,21 @@
 {
  "meta": {
   "generatedBy": "tools/mod-docs.mjs",
-  "eidosRevision": "67b44b38",
-  "apiVersion": 7,
+  "eidosRevision": "ed84e70",
+  "apiVersion": 8,
   "apiStatus": "open",
   "sources": [
-   "sdk/api/v7/core.json",
-   "sdk/api/v7/events.json",
-   "sdk/api/v7/rules.json",
-   "sdk/api/v7/state.json",
-   "sdk/api/v7/services.json",
-   "sdk/api/v7/enums.json",
-   "sdk/api/v7/hooks.json",
-   "sdk/api/v7/eidos_wasm.h",
+   "sdk/api/v8/core.json",
+   "sdk/api/v8/events.json",
+   "sdk/api/v8/rules.json",
+   "sdk/api/v8/state.json",
+   "sdk/api/v8/services.json",
+   "sdk/api/v8/enums.json",
+   "sdk/api/v8/hooks.json",
+   "sdk/api/v8/eidos_wasm.h",
    "ui/src/lib/moddocs/curated.mjs"
   ],
-  "note": "The structure and the words are eidos's sdk/api/v7. kenon's curated text fills what it does not carry."
+  "note": "The structure and the words are eidos's sdk/api/v8. kenon's curated text fills what it does not carry."
  },
  "categories": [
   "Session",
@@ -385,7 +385,7 @@
    "where": "FIELD_EVENT_CHECK_CheckStepEvents 0x0218A9B0",
    "refuse": null,
    "modifyText": null,
-   "details": null,
+   "details": "It fires every frame the player has control, not once a step: compare the cell with the one before to count steps.",
    "notes": [],
    "payload": [
     {
@@ -448,7 +448,7 @@
    "refusable": false,
    "ruleEvent": true,
    "id": "event:player.step",
-   "when": "The player finished a step on the field.",
+   "when": "The player stands or walks on the field.",
    "functions": [
     "zone",
     "flag",
@@ -818,7 +818,7 @@
    "since": 3,
    "where": "EVENT_BATTLE_CreateScriptedBattle 0x0216E7C8 when a script starts the battle (FIELD_ENCOUNT_StartScriptedWild, the one caller that passes 1 as the fourth argument); the walking, fishing and Entree Forest wild battles go through the same function and fire encounter.wild only",
    "refuse": null,
-   "modifyText": "species, level",
+   "modifyText": "species, level, the battle's song",
    "details": null,
    "notes": [],
    "payload": [
@@ -857,6 +857,15 @@
      "cName": "kind",
      "cType": "u8",
      "ruleKind": "int"
+    },
+    {
+     "name": "music",
+     "type": "uint16_t",
+     "meaning": "the battle's song, a sequence id (below)",
+     "writable": true,
+     "cName": "music",
+     "cType": "u16",
+     "ruleKind": "int"
     }
    ],
    "cStruct": "EidosEncounterStatic",
@@ -864,7 +873,7 @@
    "refusable": false,
    "ruleEvent": true,
    "id": "event:encounter.static",
-   "when": "A story or fixed battle with a wild Pokemon is about to start (a legendary, a gift battle); species and level can be changed.",
+   "when": "A story or fixed battle with a wild Pokemon is about to start (a legendary, a gift battle); species, level and the battle's song can be changed.",
    "functions": [
     "zone",
     "badge_count",
@@ -880,7 +889,7 @@
    "since": 3,
    "where": "FIELD_ENCOUNT_SetupTrainerBattle 0x021AA5CC",
    "refuse": null,
-   "modifyText": null,
+   "modifyText": "the battle's song",
    "details": null,
    "notes": [],
    "payload": [
@@ -910,6 +919,15 @@
      "cName": "format",
      "cType": "u8",
      "ruleKind": "int"
+    },
+    {
+     "name": "music",
+     "type": "uint16_t",
+     "meaning": "the battle's song, a sequence id (below)",
+     "writable": true,
+     "cName": "music",
+     "cType": "u16",
+     "ruleKind": "int"
     }
    ],
    "cStruct": "EidosEncounterTrainer",
@@ -917,7 +935,7 @@
    "refusable": false,
    "ruleEvent": true,
    "id": "event:encounter.trainer",
-   "when": "A trainer battle is about to be set up.",
+   "when": "A trainer battle is about to be set up; the battle's song can be changed.",
    "functions": [
     "zone",
     "badge_count",
@@ -2269,7 +2287,7 @@
    "where": "BTL_SERVER_FLOW_RunMoveUsedEvent 0x021C1A10",
    "refuse": null,
    "modifyText": null,
-   "details": null,
+   "details": "A move that deals none (Growl, Toxic) does not fire it.",
    "notes": [],
    "payload": [
     {
@@ -2314,7 +2332,7 @@
    "refusable": false,
    "ruleEvent": true,
    "id": "event:battle.move",
-   "when": "A Pokemon used a move.",
+   "when": "A move is about to deal its damage.",
    "functions": [
     "battle_get",
     "battle_ref",
@@ -3417,7 +3435,7 @@
    "where": "MYITEM_SAVEDATA_AddItem 0x02007E50",
    "refuse": null,
    "modifyText": "count",
-   "details": null,
+   "details": "It also fires for an item that goes back: the game takes an item chosen in battle out of the bag at once and puts it back before the turn uses it (EIDOS_ITEM_FROM_BATTLE), and a held item it cannot give returns (EIDOS_ITEM_FROM_RETURN).  Leave the count of those alone.",
    "notes": [
     "It cannot be refused. Set count to 0 to keep the item out of the bag; the game's text still says it was received."
    ],
@@ -4736,7 +4754,8 @@
    "notes": [
     "It fires once for each party member each time the game asks, and never for an egg. Set known to 1 to answer that the Pokemon knows the move.",
     "To let a field move work without learning it, set known to 1 for every member. The game then picks the first member that can act, which uses the move and shows in the cut-in.",
-    "site tells where the question came from: 0 the field (Surf, Waterfall), 1 a script (Cut, Strength, and people who ask about a move). Test move to act only on field moves. Site 2, the party screen, does not fire yet.",
+    "site tells where the question came from: 0 the field (Surf, Waterfall), 1 a script (Cut, Strength, and people who ask about a move), 2 the party menu, once for each field move the Pokemon does not have. Test move to act only on field moves.",
+    "In the party menu a move answered as known gets a button. The menu has eight entries: the moves the Pokemon has come first, and QUIT always stays. Only a mod with API version 8 or later is asked there. Requires eidos 0.3.1.",
     "slot is 255 at the script site when the Pokemon is not in the party."
    ],
    "payload": [
@@ -6212,6 +6231,10 @@
     {
      "name": "EIDOS_BC_LEAVE",
      "value": 163
+    },
+    {
+     "name": "EIDOS_BC_TERRAIN",
+     "value": 256
     }
    ]
   },
@@ -6354,6 +6377,14 @@
     {
      "name": "EIDOS_BVAR_RESULT",
      "value": 81
+    },
+    {
+     "name": "EIDOS_BVAR_TERRAIN",
+     "value": 256
+    },
+    {
+     "name": "EIDOS_BVAR_TERRAIN_OLD",
+     "value": 257
     }
    ]
   },
@@ -6886,7 +6917,7 @@
    "readable": true,
    "writableOk": true,
    "subscript": "a number",
-   "value": "Script work variable w: the saved ones (0x4000 to 0x413D), and the script's own (0x8000 to 0x805F) while a field script runs a command.",
+   "value": "Script work variable w: the saved ones (0x4000 to 0x413D, in Black 2 and White 2 to 0x41AE), and the script's own (0x8000 to 0x805F) while a field script runs a command.",
    "fromC": true
   },
   {
@@ -7398,6 +7429,56 @@
    "writableOk": true,
    "subscript": "a number",
    "value": "One of the four numbers (0 to 3) the code's factor keeps.",
+   "fromC": true
+  },
+  {
+   "name": "battle_terrain",
+   "sub": "plain",
+   "writable": false,
+   "readable": true,
+   "writableOk": false,
+   "subscript": null,
+   "value": "In a battle.code rule: the terrain that is up, 0 none, 1 Misty, 2 Grassy, 3 Electric, 4 Psychic.",
+   "fromC": true
+  },
+  {
+   "name": "battle_terrain_turns",
+   "sub": "plain",
+   "writable": false,
+   "readable": true,
+   "writableOk": false,
+   "subscript": null,
+   "value": "Its turns left.",
+   "fromC": true
+  },
+  {
+   "name": "battle_weather",
+   "sub": "plain",
+   "writable": false,
+   "readable": true,
+   "writableOk": false,
+   "subscript": null,
+   "value": "In a battle.code rule: the weather that counts, 0 none, 1 sun, 2 rain, 3 hail, 4 sand.",
+   "fromC": true
+  },
+  {
+   "name": "battle_weather_turns",
+   "sub": "plain",
+   "writable": false,
+   "readable": true,
+   "writableOk": false,
+   "subscript": null,
+   "value": "Its turns left, 0 for a weather with no end.",
+   "fromC": true
+  },
+  {
+   "name": "battle_grounded",
+   "sub": "int",
+   "writable": false,
+   "readable": true,
+   "writableOk": false,
+   "subscript": "a number",
+   "value": "In a battle.code rule: whether the Pokemon of battle id b (event.owner) is on the ground.",
    "fromC": true
   }
  ],
@@ -9082,7 +9163,7 @@
    "rule": "national_dex",
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:national_dex_set",
@@ -9102,7 +9183,7 @@
    "rule": "set national_dex 1",
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:mystery_card_add",
@@ -9125,7 +9206,7 @@
    "rule": "do gift \"<card file>\"",
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:message",
@@ -10799,7 +10880,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:web_read",
@@ -10821,7 +10902,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:time_utc",
@@ -10840,7 +10921,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:ticks_ms",
@@ -10859,7 +10940,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:game_hash",
@@ -10882,7 +10963,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:popup",
@@ -10905,7 +10986,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:setting_show",
@@ -10927,7 +11008,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:setting_set_text",
@@ -10949,7 +11030,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:hardcore_allowed",
@@ -10971,7 +11052,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:string_get",
@@ -10994,7 +11075,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:string_language",
@@ -11016,7 +11097,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:confirm_ask",
@@ -11040,7 +11121,7 @@
    "rule": "ask \"text\" tag",
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:script_command",
@@ -11063,7 +11144,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_var",
@@ -11085,7 +11166,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_var_set",
@@ -11107,7 +11188,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_var_mul",
@@ -11129,7 +11210,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_mon",
@@ -11151,7 +11232,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_banner",
@@ -11173,7 +11254,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_line",
@@ -11196,7 +11277,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_heal",
@@ -11218,7 +11299,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_damage",
@@ -11240,7 +11321,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_stat",
@@ -11263,7 +11344,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_status",
@@ -11286,7 +11367,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_cure",
@@ -11308,7 +11389,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_types",
@@ -11331,7 +11412,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_weather_set",
@@ -11353,7 +11434,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_flinch",
@@ -11375,7 +11456,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_counter",
@@ -11398,7 +11479,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_item",
@@ -11420,7 +11501,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_work",
@@ -11442,7 +11523,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_work_set",
@@ -11464,7 +11545,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_field_add",
@@ -11489,7 +11570,7 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
   },
   {
    "id": "fn:battle_field_remove",
@@ -11512,7 +11593,116 @@
    "rule": null,
    "events": [],
    "fromC": true,
-   "since": 7
+   "since": 0
+  },
+  {
+   "id": "fn:battle_terrain_get",
+   "kind": "service",
+   "name": "battle_terrain_get",
+   "cName": "eidos_battle_terrain_get",
+   "group": "",
+   "signature": "int32_t eidos_battle_terrain_get(int32_t *terrain, int32_t *turns)",
+   "params": [
+    "int32_t *terrain",
+    "int32_t *turns"
+   ],
+   "what": null,
+   "result": null,
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 0
+  },
+  {
+   "id": "fn:battle_weather_get",
+   "kind": "service",
+   "name": "battle_weather_get",
+   "cName": "eidos_battle_weather_get",
+   "group": "",
+   "signature": "int32_t eidos_battle_weather_get(int32_t *weather, int32_t *turns)",
+   "params": [
+    "int32_t *weather",
+    "int32_t *turns"
+   ],
+   "what": null,
+   "result": null,
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 0
+  },
+  {
+   "id": "fn:battle_grounded",
+   "kind": "service",
+   "name": "battle_grounded",
+   "cName": "eidos_battle_grounded",
+   "group": "",
+   "signature": "int32_t eidos_battle_grounded(uint32_t battle_id, int32_t *out)",
+   "params": [
+    "uint32_t battle_id",
+    "int32_t *out"
+   ],
+   "what": null,
+   "result": null,
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 0
+  },
+  {
+   "id": "fn:battle_terrain_start",
+   "kind": "service",
+   "name": "battle_terrain_start",
+   "cName": "eidos_battle_terrain_start",
+   "group": "",
+   "signature": "int32_t eidos_battle_terrain_start(uint32_t terrain, uint32_t turns, uint32_t ratio, uint32_t hp)",
+   "params": [
+    "uint32_t terrain",
+    "uint32_t turns",
+    "uint32_t ratio",
+    "uint32_t hp"
+   ],
+   "what": null,
+   "result": null,
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 0
+  },
+  {
+   "id": "fn:battle_terrain_end",
+   "kind": "service",
+   "name": "battle_terrain_end",
+   "cName": "eidos_battle_terrain_end",
+   "group": "",
+   "signature": "int32_t eidos_battle_terrain_end(void)",
+   "params": [],
+   "what": null,
+   "result": null,
+   "notes": [],
+   "tiers": [
+    "c"
+   ],
+   "rule": null,
+   "events": [],
+   "fromC": true,
+   "since": 0
   }
  ],
  "functionGroups": [
@@ -12949,7 +13139,9 @@
    "key": "ov010:0x0215EC40",
    "events": [],
    "proto": "void * (void *, void *)",
-   "aliases": [],
+   "aliases": [
+    "MOVE_POKEMON_CreateSweetScentEvent"
+   ],
    "protoFromC": true
   },
   {
@@ -14049,7 +14241,9 @@
    "key": "ov021:0x021B631C",
    "events": [],
    "proto": "int (void *, void *)",
-   "aliases": [],
+   "aliases": [
+    "SCRCMD_POKEMON_FLD_StartNicknameEvent"
+   ],
    "protoFromC": true
   },
   {
@@ -14121,7 +14315,9 @@
    "key": "ov021:0x021B72CC",
    "events": [],
    "proto": "int (void *, void *)",
-   "aliases": [],
+   "aliases": [
+    "SCRCMD_POKEMON_FLD_AddTableValueToMoney"
+   ],
    "protoFromC": true
   },
   {
@@ -14285,6 +14481,28 @@
     "mon.nickname"
    ],
    "proto": "void * (void *, void *, void *, unsigned int, void *)",
+   "aliases": [],
+   "protoFromC": true
+  },
+  {
+   "id": "hook:ov021:0x021CF5D8",
+   "name": "ENCEFF_SelectEffectAndBgm",
+   "region": "ov021",
+   "addr": "0x021CF5D8",
+   "key": "ov021:0x021CF5D8",
+   "events": [],
+   "proto": "void (int, int, int, void *, void *, void *)",
+   "aliases": [],
+   "protoFromC": true
+  },
+  {
+   "id": "hook:ov021:0x021CF748",
+   "name": "ENCEFF_SelectEffectAndBgmForTrainer",
+   "region": "ov021",
+   "addr": "0x021CF748",
+   "key": "ov021:0x021CF748",
+   "events": [],
+   "proto": "void (int, void *, void *, void *)",
    "aliases": [],
    "protoFromC": true
   },

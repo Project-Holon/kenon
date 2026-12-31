@@ -3653,6 +3653,7 @@ fn mod_check_rule(
         tables: tables.as_ref(),
         settings: settings.as_ref(),
         root: root.as_deref(),
+        api: root.as_ref().and_then(|r| modcode::rule_api(r).ok()),
     };
     modcode::check_rule_ctx(&text, event.as_deref(), ctx)
 }
@@ -3952,7 +3953,7 @@ async fn build_code_mod(
     .map_err(|e| e.to_string())
 }
 
-/// Copies the mod C library into the project (morphe's modsdk/v7/libc).
+/// Copies the mod C library into the project (morphe's modsdk/v8/libc).
 #[tauri::command]
 fn mod_code_add_libc(state: State<AppState>) -> Result<Vec<String>, String> {
     let written = codemod::add_libc(&mod_root(&state)?).map_err(|e| e.to_string())?;

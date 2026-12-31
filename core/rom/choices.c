@@ -325,7 +325,7 @@ enum { FRONT_TILE, IN_SCRIPT, PARTY = 0x1A, NOBODY_KNOWS = 6 };
 extern int FIELD_EVENT_CHECK_FindPartyMemberWithMove(void *game, u32 move);
 extern int SCRCMD_PROC_CheckMonKnowsMove(struct PokemonParam *mon, int move);
 
-static int Knows(struct PokemonParam *mon, u32 slot, u32 move, u32 site)
+int KnowsMove(struct PokemonParam *mon, u32 slot, u32 move, u32 site)
 {
     struct Event_move_known e = {{0}};
 
@@ -351,7 +351,7 @@ int around_FIELD_EVENT_CHECK_FindPartyMemberWithMove(void *game, u32 move)
         return FIELD_EVENT_CHECK_FindPartyMemberWithMove(game, move);
     }
     for (i = 0; i < POKEPARTY_GetCount(party); i++) {
-        if (Knows(POKEPARTY_GetMember(party, i), i, move, FRONT_TILE)) {
+        if (KnowsMove(POKEPARTY_GetMember(party, i), i, move, FRONT_TILE)) {
             return i;
         }
     }
@@ -364,7 +364,7 @@ int around_SCRCMD_PROC_CheckMonKnowsMove(struct PokemonParam *mon, int move)
     struct MonRef ref = {0, MON_PARTY, 0, 0, 0xFF};
 
     NameInParty(&ref, mon);
-    return Knows(mon, ref.slot, move, IN_SCRIPT);
+    return KnowsMove(mon, ref.slot, move, IN_SCRIPT);
 }
 
 extern u16 sPselIds[3];

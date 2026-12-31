@@ -874,6 +874,7 @@ pub(crate) fn read(project: &Project, language: &str, code: bool) -> Result<Rule
                 tables: Some(&sets),
                 settings: Some(&settings),
                 root: Some(root),
+                ..Default::default()
             };
             let found = modcode::check_rule_ctx(&text, Some(&event), context);
             let mut errors = found

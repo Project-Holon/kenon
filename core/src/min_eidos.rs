@@ -120,6 +120,9 @@ pub fn uses(project: &Project) -> Vec<String> {
             }
         }
     }
+    if let Some(api) = project.manifest.api {
+        out.push(format!("manifest api {api}"));
+    }
     let tables = project.root.join("eidos/tables");
     if let Ok(dir) = std::fs::read_dir(&tables) {
         for e in dir.flatten() {
