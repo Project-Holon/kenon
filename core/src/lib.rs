@@ -36,6 +36,9 @@ pub mod handlers;
 pub mod import;
 pub mod item_heal;
 pub mod machines;
+// (Set here: the text of maprender and its files is part of the key of the
+// baked battle maps, so an edit there makes every export bake them again.)
+#[allow(clippy::needless_range_loop)]
 pub mod maprender;
 mod meshbuild;
 pub mod meshcopy;
