@@ -657,6 +657,34 @@ impl Bridge {
                     origin: None,
                 })
             }
+            Some("follower") if parts.len() == 6 => {
+                // A frame of a Pokemon's walking sprite: species, form, sex
+                // (2: either), shiny, frame (crate::followers).
+                let key = crate::followers::Key::from_numbers([
+                    number(1)?,
+                    number(2)?,
+                    number(3)?,
+                    number(4)?,
+                ])
+                .ok_or_else(|| Error::BadPath(path.to_string()))?;
+                let img = crate::followers::frame(self, key, number(5)?)?
+                    .ok_or_else(|| Error::Missing(path.to_string()))?;
+                Ok(png(img))
+            }
+            Some("followersheet") if parts.len() == 5 => {
+                let key = crate::followers::Key::from_numbers([
+                    number(1)?,
+                    number(2)?,
+                    number(3)?,
+                    number(4)?,
+                ])
+                .ok_or_else(|| Error::BadPath(path.to_string()))?;
+                Ok(Asset {
+                    mime: "image/png",
+                    bytes: crate::followers::sheet(self, key)?,
+                    origin: None,
+                })
+            }
             Some("texture") if parts.len() == 4 => {
                 let bytes = self.member(member(1)?)?;
                 let blocks = crate::g3d::find_tex0(&bytes);

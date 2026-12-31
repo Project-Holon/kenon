@@ -782,6 +782,52 @@ async fn remove_character(state: State<'_, AppState>, code: u16) -> Result<(), S
     kenon_core::overworld::remove(&bridge, code).map_err(|e| e.to_string())
 }
 
+/// Pokemon that walk behind the player: the switch and each one's sprites.
+#[tauri::command]
+async fn followers(state: State<'_, AppState>) -> Result<kenon_core::followers::Followers, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::followers::list(&bridge).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_following(state: State<'_, AppState>, on: bool) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::followers::set_on(&bridge, on).map_err(|e| e.to_string())
+}
+
+/// Gives a Pokemon a walking sprite from a PNG sheet.
+#[tauri::command]
+async fn set_follower_sprite(
+    state: State<'_, AppState>,
+    key: kenon_core::followers::Key,
+    path: PathBuf,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    let png = std::fs::read(&path).map_err(|e| format!("could not read the file: {e}"))?;
+    kenon_core::followers::set_sprite(&bridge, key, &png).map_err(|e| e.to_string())
+}
+
+/// Takes the mod's walking sprite away: the game's shows again.
+#[tauri::command]
+async fn remove_follower_sprite(
+    state: State<'_, AppState>,
+    key: kenon_core::followers::Key,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::followers::remove_sprite(&bridge, key).map_err(|e| e.to_string())
+}
+
+/// Whether a Pokemon stays behind when it is first in the party.
+#[tauri::command]
+async fn set_follower_stays(
+    state: State<'_, AppState>,
+    species: u16,
+    stays: bool,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::followers::set_stays(&bridge, species, stays).map_err(|e| e.to_string())
+}
+
 /// Names a character for the mod (empty: the game's name).
 #[tauri::command]
 async fn rename_character(
@@ -4172,6 +4218,11 @@ pub fn run() {
             set_character_sprite,
             add_overworld_character,
             restore_character,
+            followers,
+            set_following,
+            set_follower_sprite,
+            remove_follower_sprite,
+            set_follower_stays,
             remove_character,
             rename_character,
             text_bank,

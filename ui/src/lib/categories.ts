@@ -11,6 +11,7 @@ export type Category =
   | { id: string; label: string; kind: "files" }
   | { id: string; label: string; kind: "cries" }
   | { id: string; label: string; kind: "characters" }
+  | { id: string; label: string; kind: "followers" }
   | { id: string; label: string; kind: "worldmap" }
   | { id: string; label: string; kind: "scripts" }
   | { id: string; label: string; kind: "abilities" }
@@ -58,6 +59,7 @@ export const GROUPS: Group[] = [
       { id: "species", label: "Stats and moves", kind: "table", tables: ["species", "learnsets", "eggMoves", "evolutions", "expCurves"] },
       { id: "battle-sprites", label: "Battle sprites", kind: "graphics", archive: 4 },
       { id: "pokemon-icons", label: "Icons", kind: "graphics", archive: 7 },
+      { id: "walking-sprites", label: "Walking sprites", kind: "followers" },
       { id: "dex-icons", label: "Pokedex icons", kind: "graphics", archive: 167 },
     ],
   },

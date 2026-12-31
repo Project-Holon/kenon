@@ -417,6 +417,7 @@ fn table_title(name: &str) -> String {
         "balls" => "Poké Balls",
         "text_from" => "Sentences of new moves and items in other languages",
         "overworld" => "Overworld sprites set by picture",
+        "followers" => "Following Pokémon",
         "particles" => "Particle limits",
         "mega" => "Mega Evolution",
         "z_moves" => "Z-Moves",
@@ -586,6 +587,8 @@ fn sort(
             }
         } else if let Some(t) = table {
             notes.left((&table_title(t), TABLE_DETAIL), path);
+        } else if path.starts_with(crate::followers::SPRITES) {
+            notes.left((&table_title("followers"), TABLE_DETAIL), path);
         } else if path.starts_with("eidos/sprites/") {
             notes.left((&table_title("overworld"), TABLE_DETAIL), path);
         } else if let Some(words) = named.get(path) {

@@ -1405,6 +1405,7 @@ pub fn remove_form(bridge: &Bridge, species: usize, form: usize) -> Result<Remov
     plan[species - FIRST_NEW].1.remove(form - 1);
     apply(bridge, project, plan, l.end())?;
     crate::cries::remove_form(project, species, form).map_err(Error::Missing)?;
+    crate::followers::remove_form(project, species, form)?;
     crate::dex_search::remove_form(project, species, form).map_err(Error::Missing)?;
     bridge.invalidate();
     Ok(report)
@@ -1529,6 +1530,7 @@ pub fn remove(bridge: &Bridge, id: usize) -> Result<Removed, Error> {
     plan.remove(id - FIRST_NEW);
     apply(bridge, project, plan, l.end())?;
     crate::cries::remove_species(project, id).map_err(Error::Missing)?;
+    crate::followers::remove_species(project, id)?;
     crate::regional_dex::remove_species(project, id).map_err(Error::Missing)?;
     crate::dex_search::remove_species(project, id).map_err(Error::Missing)?;
     if crate::gimmicks::removed(project, "species", id).map_err(Error::Missing)? {

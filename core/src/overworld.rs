@@ -69,7 +69,7 @@ pub struct Line {
 
 /// A number as C's `strtoul(s, &end, 0)` reads a whole word: `0x` hex, a
 /// leading `0` octal, else decimal.
-fn c_number(s: &str) -> Option<u32> {
+pub(crate) fn c_number(s: &str) -> Option<u32> {
     let (digits, radix) = match s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
         Some(hex) => (hex, 16),
         None if s.len() > 1 && s.starts_with('0') => (&s[1..], 8),
@@ -636,20 +636,27 @@ pub fn sprite(bridge: &Bridge, code: u16) -> Result<Option<Arc<Vec<u8>>>, Error>
 
 /// One frame of a code's sprite as the field draws it.
 pub fn frame(bridge: &Bridge, code: u16, index: usize) -> Result<Option<Rgba>, Error> {
-    let Some(file) = sprite(bridge, code)? else {
-        return Ok(None);
-    };
-    let Some(b) = btx(&file) else {
+    Ok(sprite(bridge, code)?.and_then(|file| file_frame(&file, index)))
+}
+
+/// A sprite file's frame count and frame size.
+pub(crate) fn file_size(file: &[u8]) -> Option<(usize, usize, usize)> {
+    btx(file).map(|b| (b.frames, b.cw, b.ch))
+}
+
+/// One frame of a sprite file as the field draws it.
+pub(crate) fn file_frame(file: &[u8], index: usize) -> Option<Rgba> {
+    let Some(b) = btx(file) else {
         // A file eidos cannot change: drawn as kenon reads any texture.
-        let block = crate::g3d::find_tex0(&file).into_iter().next();
-        return Ok(block
+        let block = crate::g3d::find_tex0(file).into_iter().next();
+        return block
             .and_then(crate::g3d::Tex0::parse)
-            .and_then(|t| t.decode(index)));
+            .and_then(|t| t.decode(index));
     };
     if index >= b.frames {
-        return Ok(None);
+        return None;
     }
-    let (cells, colours) = cells(&file, &b);
+    let (cells, colours) = cells(file, &b);
     let per = b.cw * b.ch;
     let mut img = Rgba::new(b.cw, b.ch);
     for (i, &v) in cells[index * per..(index + 1) * per].iter().enumerate() {
@@ -658,7 +665,39 @@ pub fn frame(bridge: &Bridge, code: u16, index: usize) -> Result<Option<Rgba>, E
         let a = if v == 0 { 0 } else { 255 };
         img.pixels[i * 4..i * 4 + 4].copy_from_slice(&[r, g, bl, a]);
     }
-    Ok(Some(img))
+    Some(img)
+}
+
+/// A picture made with `like`'s sprite file as its template, as eidos makes
+/// it from a table's line; Err says why eidos leaves the line out.
+pub(crate) fn made_like(bridge: &Bridge, like: u16, png: &[u8]) -> Result<Vec<u8>, String> {
+    let table = Table::read(bridge).map_err(|e| e.to_string())?;
+    let (_, file, b) = sprite_row(bridge, &table, like).map_err(|e| e.to_string())?;
+    let pic = read_png(png).map_err(|e| e.to_string())?;
+    let (cells, colours) = png_frames(&pic, &b)?;
+    Ok(make_sprite(&file, &b, &cells, &colours))
+}
+
+/// A PNG as a sheet eidos takes, with the first of `likes` whose frames the
+/// picture holds. Its colours are made to fit (`fitted`).
+pub(crate) fn fit_sheet(
+    bridge: &Bridge,
+    likes: &[u16],
+    png: &[u8],
+) -> Result<(u16, Vec<u8>), Error> {
+    let table = Table::read(bridge)?;
+    let (w, h) = read_png(png)?.size();
+    for &like in likes {
+        let (_, _, b) = sprite_row(bridge, &table, like)?;
+        if (w, h) == (b.frames * b.cw, b.ch) {
+            let (cells, colours) = fitted(&b, png)?;
+            return Ok((like, sheet_png(&b, &cells, &colours)));
+        }
+    }
+    Err(bad(format!(
+        "The picture is {w}x{h}. A walking sprite is 192x32 (6 frames), 256x32 (8 frames) or \
+         384x64 (6 large frames)."
+    )))
 }
 
 /// A sheet as a 4-bit palette PNG: the frames left to right, colour 0
@@ -694,8 +733,13 @@ fn sheet_png(b: &Btx, cells: &[u8], colours: &[u16; 16]) -> Vec<u8> {
 pub fn sheet(bridge: &Bridge, code: u16) -> Result<Vec<u8>, Error> {
     let file = sprite(bridge, code)?
         .ok_or_else(|| bad(format!("character 0x{code:04X} is not a flat sprite")))?;
-    let b = btx(&file).ok_or_else(|| bad("this sprite file cannot be changed"))?;
-    let (cells, colours) = cells(&file, &b);
+    file_sheet(&file)
+}
+
+/// A sprite file as a sheet.
+pub(crate) fn file_sheet(file: &[u8]) -> Result<Vec<u8>, Error> {
+    let b = btx(file).ok_or_else(|| bad("this sprite file cannot be changed"))?;
+    let (cells, colours) = cells(file, &b);
     Ok(sheet_png(&b, &cells, &colours))
 }
 

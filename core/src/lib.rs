@@ -28,6 +28,7 @@ pub mod effscript;
 pub mod fielditems;
 pub mod fieldscript;
 pub mod flipbook;
+pub mod followers;
 pub mod g3d;
 pub mod gimmicks;
 pub mod grid;

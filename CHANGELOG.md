@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Pokémon
+- **Walking Sprites**: Added `Walking sprites`: a switch that makes the first party Pokémon follow the player, every walking sprite the game has, and PNG import per Pokémon, form, sex and shiny. Requires eidos 0.3.1.
+
 ## 0.4.0
 
 Adds painting on the game's textures, mesh editing and import, terrain editing, battle music for single trainers and experimental export to a `.nds` ROM.

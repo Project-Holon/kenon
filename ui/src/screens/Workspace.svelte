@@ -20,6 +20,7 @@
   import CryBrowser from "../views/CryBrowser.svelte";
   import TextureBrowser from "../views/TextureBrowser.svelte";
   import CharactersView from "../views/CharactersView.svelte";
+  import FollowersView from "../views/FollowersView.svelte";
   import WorldMap from "../views/WorldMap.svelte";
   import ScriptsView from "../views/ScriptsView.svelte";
   import TableEditor from "../views/TableEditor.svelte";
@@ -311,6 +312,8 @@
         <ScriptsView {version} {readOnly} {start} onSaved={saved} />
       {:else if current.kind === "characters"}
         <CharactersView {version} {readOnly} onSaved={saved} />
+      {:else if current.kind === "followers"}
+        <FollowersView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "cries"}
         <CryBrowser />
       {:else if current.kind === "files"}
