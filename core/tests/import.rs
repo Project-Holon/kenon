@@ -221,3 +221,57 @@ fn wrong_size_names_both_sizes() {
     .unwrap();
     assert!(sum.scaled);
 }
+
+#[test]
+fn one_icon_frame_fills_them_all() {
+    let Some((bridge, _dir)) = bridge() else {
+        return;
+    };
+    let (chr, pal) = (Member { arc: 7, index: 57 }, Member { arc: 7, index: 0 });
+    let layout = Layout::Cells { cer: [7, 2] };
+    let data = catalog::sheet_data(&bridge, chr, pal, &layout).unwrap();
+    assert_eq!((data.width, data.height), (112, 32));
+    assert_eq!(
+        data.frames,
+        [[0, 0, 32, 32], [40, 0, 32, 32], [80, 0, 32, 32]]
+    );
+    let shot = |x0: usize| {
+        let now = catalog::sheet_data(&bridge, chr, pal, &layout)
+            .unwrap()
+            .render();
+        let row = |y: usize| now.pixels[(y * 112 + x0) * 4..][..32 * 4].to_vec();
+        (0..32).flat_map(row).collect::<Vec<u8>>()
+    };
+    assert_ne!(shot(0), shot(40), "the game's icon moves");
+    let first = Rgba {
+        width: 32,
+        height: 32,
+        pixels: shot(0),
+    };
+    for k in [1usize, 3] {
+        let mut png = Rgba::new(32 * k, 32 * k);
+        for y in 0..32 * k {
+            for x in 0..32 * k {
+                let from = (y / k * 32 + x / k) * 4;
+                png.pixels[(y * 32 * k + x) * 4..][..4]
+                    .copy_from_slice(&first.pixels[from..from + 4]);
+            }
+        }
+        let sum = import_picture(
+            &bridge,
+            chr,
+            pal,
+            &layout,
+            &encode_png(&png),
+            PaletteMode::Keep,
+            0,
+        )
+        .unwrap();
+        assert_eq!(sum.scaled, k > 1);
+        assert_eq!(shot(0), first.pixels);
+        assert_eq!(shot(40), first.pixels);
+        assert_eq!(shot(80), first.pixels);
+    }
+    let odd = encode_png(&Rgba::new(40, 30));
+    assert!(import_picture(&bridge, chr, pal, &layout, &odd, PaletteMode::Keep, 0).is_err());
+}

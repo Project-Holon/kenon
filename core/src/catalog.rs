@@ -190,7 +190,13 @@ pub struct SheetData {
     pub banks: Vec<u8>,
     /// The sheet's own width in tiles, when it gives one.
     pub tiles_wide: Option<u16>,
+    /// A Pokemon icon's frames in the picture (x, y, width, height), all of
+    /// one size: one picture of that size can fill them all.
+    pub frames: Vec<[usize; 4]>,
 }
+
+/// The Pokemon icons (a/0/0/7).
+const POKEMON_ICONS: u16 = 7;
 
 pub fn sheet_data(
     bridge: &Bridge,
@@ -201,6 +207,7 @@ pub fn sheet_data(
     let tiles = Ncgr::parse(&bridge.member(chr)?).map_err(|e| Error::Format(e.to_string()))?;
     let palette = Palette::parse(&bridge.member(pal)?).map_err(|e| Error::Format(e.to_string()))?;
     let count = tiles.tile_count();
+    let mut frames = Vec::new();
     let (width, height, map, banks) = match layout {
         Layout::Grid { cols } => {
             let cols = match tiles.size_px() {
@@ -273,6 +280,16 @@ pub fn sheet_data(
             }
             let h = (y + row_h).max(1);
             let w = w.max(1);
+            let one_size = maps
+                .windows(2)
+                .all(|m| (m[0].width, m[0].height) == (m[1].width, m[1].height));
+            if chr.arc == POKEMON_ICONS && maps.len() > 1 && one_size {
+                frames = maps
+                    .iter()
+                    .zip(&placed)
+                    .map(|(m, &(x, y))| [x, y, m.width, m.height])
+                    .collect();
+            }
             let mut map = vec![-1; w * h];
             let mut banks = vec![0; w * h];
             for (m, (px, py)) in maps.iter().zip(placed) {
@@ -339,6 +356,7 @@ pub fn sheet_data(
         map,
         banks,
         tiles_wide: sized(tiles.tiles_wide),
+        frames,
     })
 }
 

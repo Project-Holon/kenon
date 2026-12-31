@@ -4,6 +4,7 @@
 
 ### Pokémon
 - **Walking Sprites**: Added `Walking sprites`: a switch that makes the first party Pokémon follow the player, every walking sprite the game has, and PNG import per Pokémon, form, sex and shiny. Requires eidos 0.3.1.
+- **Static Icons**: A single 32x32 PNG can be imported as a Pokémon icon. It fills every frame, so the icon stands still.
 
 ## 0.4.0
 

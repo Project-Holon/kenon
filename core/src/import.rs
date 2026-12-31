@@ -108,6 +108,28 @@ fn fit(img: Rgba, width: usize, height: usize) -> Result<(Rgba, bool), Error> {
     )))
 }
 
+/// The PNG as the whole picture: `fit`, or one frame of a Pokemon icon (or
+/// a whole multiple of it) laid over all its frames, so the icon stands
+/// still.
+fn lay_out(img: Rgba, data: &SheetData) -> Result<(Rgba, bool), Error> {
+    let Some(&[_, _, fw, fh]) = data.frames.first() else {
+        return fit(img, data.width, data.height);
+    };
+    let whole = img.width.is_multiple_of(data.width) && img.height.is_multiple_of(data.height);
+    if whole || img.width / fw * fh != img.height || !img.width.is_multiple_of(fw) {
+        return fit(img, data.width, data.height);
+    }
+    let (one, scaled) = fit(img, fw, fh)?;
+    let mut out = Rgba::new(data.width, data.height);
+    for &[x, y, ..] in &data.frames {
+        for row in 0..fh {
+            let (to, from) = (((y + row) * data.width + x) * 4, row * fw * 4);
+            out.pixels[to..to + fw * 4].copy_from_slice(&one.pixels[from..from + fw * 4]);
+        }
+    }
+    Ok((out, scaled))
+}
+
 /// A colour as the DS keeps it, or None for a transparent pixel.
 fn pixel_color(p: &[u8]) -> Option<u16> {
     (p[3] >= 128).then(|| rgb_to_bgr555(p[0], p[1], p[2]))
@@ -366,7 +388,7 @@ pub fn import_picture(
     data.banks
         .iter_mut()
         .for_each(|b| *b = b.saturating_add(bank_offset));
-    let (img, scaled) = fit(decode_png(png_bytes)?, data.width, data.height)?;
+    let (img, scaled) = lay_out(decode_png(png_bytes)?, &data)?;
     let palette_file = bridge.member(pal)?;
     let palette = Palette::parse(&palette_file).map_err(|e| Error::Format(e.to_string()))?;
     let mut plan = plan(&data, &palette.colors, &img, mode)?;
@@ -411,6 +433,7 @@ mod tests {
             map,
             banks,
             tiles_wide: None,
+            frames: vec![],
         }
     }
 

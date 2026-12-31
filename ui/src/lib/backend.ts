@@ -90,6 +90,8 @@ export interface SheetData {
   /// The palette bank of each pixel.
   banks: number[];
   tilesWide: number | null;
+  /// A Pokemon icon's frames (x, y, width, height), all of one size.
+  frames: [number, number, number, number][];
 }
 
 export type Layout =

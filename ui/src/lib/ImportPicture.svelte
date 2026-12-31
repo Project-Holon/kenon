@@ -38,12 +38,16 @@
   let done = $state<ImportSummary | null>(null);
 
   const fileName = $derived(path.split(/[\\/]/).pop() ?? path);
-  // Same size, or a whole multiple that is scaled down.
+  // One frame of a Pokemon icon: a PNG of that size fills all of them.
+  let frame = $state<[number, number] | null>(null);
+  // Same size, a whole multiple that is scaled down, or one icon frame.
   const fits = $derived.by(() => {
     if (!size || !have) return null;
     if (size[0] === have[0] && size[1] === have[1]) return "same";
     const k = size[0] / have[0];
-    return Number.isInteger(k) && k > 1 && size[1] === have[1] * k ? "scaled" : "wrong";
+    if (Number.isInteger(k) && k > 1 && size[1] === have[1] * k) return "scaled";
+    if (frame && Number.isInteger(size[0] / frame[0]) && size[1] / frame[1] === size[0] / frame[0]) return "frame";
+    return "wrong";
   });
 
   // Which picture pixels a sheet pixel backs (-1: none), and how many
@@ -52,7 +56,7 @@
   let cover = $state<number[] | null>(null);
   let png = $state<HTMLImageElement | null>(null);
   const outside = $derived.by(() => {
-    if (!cover || !png || !size || !have || fits === "wrong" || fits === null) return 0;
+    if (!cover || !png || !size || !have || fits === "wrong" || fits === "frame" || fits === null) return 0;
     const k = size[0] / have[0];
     const c = document.createElement("canvas");
     [c.width, c.height] = size;
@@ -74,6 +78,7 @@
     const data = await sheetData(target.chr, target.pal, target.layout);
     have = [data.width, data.height];
     cover = data.map;
+    frame = data.frames.length ? [data.frames[0][2], data.frames[0][3]] : null;
     if (!canvas) return;
     canvas.width = data.width;
     canvas.height = data.height;
@@ -160,7 +165,10 @@
   </div>
 
   {#if fits === "wrong"}
-    <p class="bad">The PNG is {size![0]}x{size![1]} and the picture is {have![0]}x{have![1]}. The sizes must match.</p>
+    <p class="bad">The PNG is {size![0]}x{size![1]} and the picture is {have![0]}x{have![1]}.
+      {frame ? `Use that size, or ${frame[0]}x${frame[1]} for an icon that stands still.` : "The sizes must match."}</p>
+  {:else if fits === "frame"}
+    <p class="muted">One frame: it fills every frame, and the icon stands still.</p>
   {:else if fits === "scaled"}
     <p class="muted">The PNG is larger by a whole factor and is scaled down.</p>
   {/if}
