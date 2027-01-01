@@ -260,6 +260,12 @@ pub(crate) fn apply(
     }
     romblock::own_code(&mut code, bridge, project, &mut out.words);
     out.blocks = romblock::finish(&mut code)?;
+    let (_, old, new) = code.image(Image::Arm9)?;
+    if old[..SECURE] != new[..SECURE] {
+        return Err(
+            "The start of the game's program must stay as it is. Nothing was saved.".into(),
+        );
+    }
     for (image, (_, old, new)) in code.images {
         if old != new {
             let tables = code.tables.remove(&image).unwrap_or_default();

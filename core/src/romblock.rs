@@ -634,6 +634,41 @@ fn loader(at: u32, base: u32, set_end: u32, load: u32, alloc: u32) -> [u32; 12] 
     ]
 }
 
+/// Room for `at_start`: its code and up to `WORDS` words.
+const START_ROOM: usize = (19 + 2 * WORDS + 1) * 4;
+const WORDS: usize = 32;
+
+/// What the ROM keeps as it was and only the running game has otherwise: the
+/// words of the secure area (the ARM9's first 0x4000 bytes), written as the
+/// game starts. The loader goes on here in place of its own end, and this
+/// ends the same way.
+fn at_start(at: u32, base: u32, alloc: u32, words: &[(u32, u32)]) -> Vec<u8> {
+    let code = [
+        0xE28F_1044, // add  r1, pc, #table
+        0xE491_0004, // next: ldr r0, [r1], #4
+        0xE350_0000, // cmp  r0, #0
+        0x0A00_0005, // beq  done
+        0xE491_2004, // ldr  r2, [r1], #4
+        0xE580_2000, // str  r2, [r0]
+        0xEE07_0F3E, // the data cache's line goes to memory
+        0xEE07_0F35, // the instruction cache forgets it
+        0xEAFF_FFF7, // b    next
+        0xE1A0_0000, // nop
+        0xE3A0_0000, // done: mov r0, #0
+        0xEE07_0F9A, // the write buffer is empty
+        0xE8BD_400B, // pop  {r0, r1, r3, lr}
+        0xE59F_2004, // ldr  r2, [base]
+        FIRST,
+        branch(false, at + 60, alloc + 4),
+        base,
+        0,
+        0,
+    ];
+    let table = words.iter().flat_map(|&(to, word)| [to, word]);
+    let all = code.into_iter().chain(table).chain([0]);
+    all.flat_map(u32::to_le_bytes).collect()
+}
+
 /// Gives the block its address, points the game at it and adds the loader.
 /// The overlays for the empty places come back.
 pub(crate) fn finish(code: &mut Code) -> Result<Vec<Block>, String> {
@@ -705,7 +740,8 @@ pub(crate) fn finish(code: &mut Code) -> Result<Vec<Block>, String> {
     if let Some(mods) = &mods {
         room.bytes.resize(mod_at + mods.size, 0);
     }
-    let tables = room.bytes.len().next_multiple_of(32);
+    let start_at = room.bytes.len().next_multiple_of(32);
+    let tables = (start_at + START_ROOM).next_multiple_of(32);
     room.bytes.resize(tables, 0);
     let base = shared - tables as u32;
     let size = (TOP - base) as usize;
@@ -788,7 +824,31 @@ pub(crate) fn finish(code: &mut Code) -> Result<Vec<Block>, String> {
         return Err("The game's start is not what kenon expects.".into());
     }
     first.copy_from_slice(&branch(false, alloc, place).to_le_bytes());
-    let words = loader(place, base, set_end, load, alloc);
+    let mut words = loader(place, base, set_end, load, alloc);
+    // The secure area stays the ROM's own (see `at_start`).
+    let (main, old, new) = code.image(Image::Arm9)?;
+    let (old, new) = (&old[..SECURE], &mut new[..SECURE]);
+    let mut late = Vec::new();
+    let words_of = old
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(new.as_chunks_mut::<4>().0);
+    for (i, (was, now)) in words_of.enumerate() {
+        if was != now {
+            late.push((*main + i as u32 * 4, u32::from_le_bytes(*now)));
+            *now = *was;
+        }
+    }
+    if late.len() > WORDS {
+        return Err("kenon's code for this cartridge is not in order (the start).".into());
+    }
+    if !late.is_empty() {
+        let at = base + start_at as u32;
+        let bytes = at_start(at, base, alloc, &late);
+        room.bytes[start_at..start_at + bytes.len()].copy_from_slice(&bytes);
+        words[7] = branch(false, place + 28, at);
+    }
     code.bytes(Image::Arm9, place, words.len() * 4)?
         .copy_from_slice(words.map(u32::to_le_bytes).as_flattened());
     blocks.push(Block {

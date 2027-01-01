@@ -1525,6 +1525,7 @@ fn verify(image: &mut Image, files: &Files, tmp: &Path) -> Result<(), String> {
     if new.rom.arm9().map_err(|e| e.to_string())? != want {
         return Err("The written ROM's main program is wrong. Nothing was saved.".into());
     }
+    same_cartridge(image, &mut new)?;
     let h = image.header.clone();
     let first = image.ids.values().map(|&id| image.files[id].0).min();
     let fat = (word(&h, 0x48), word(&h, 0x48) + word(&h, 0x4C));
@@ -1567,6 +1568,46 @@ fn verify(image: &mut Image, files: &Files, tmp: &Path) -> Result<(), String> {
         if want != read_at(&mut new.file, from, n)? {
             return Err("A part the export must not touch differs. Nothing was saved.".into());
         }
+    }
+    Ok(())
+}
+
+/// What the game and a card's loader know a cartridge by is the ROM's own:
+/// a ROM that runs somewhere still does, and one that does not stays so. The
+/// header's sizes, its checksum and the DSi region's place may differ.
+fn same_cartridge(old: &mut Image, new: &mut Image) -> Result<(), String> {
+    let wrong = |what: &str| {
+        Err(format!(
+            "The written ROM's {what} changed. Nothing was saved."
+        ))
+    };
+    // Title, code and where the programs are; the card's timing and the
+    // secure area's checksum; the logo.
+    for (from, to) in [(0, 0x14), (0x15, 0x80), (0xC0, 0x15E)] {
+        if old.header[from..to] != new.header[from..to] {
+            return wrong("header");
+        }
+    }
+    // Up to the end of the secure area.
+    let (from, n) = (0x1000, 0x7000);
+    if read_at(&mut old.file, from, n)? != read_at(&mut new.file, from, n)? {
+        return wrong("secure area");
+    }
+    // The two parts of the code the game keeps sealed.
+    for n in [230, 231] {
+        let part = |image: &mut Image| -> Result<_, String> {
+            let entry = read_at(&mut image.file, word(&image.header, 0x50) + n * 32, 32)?;
+            let bytes = image.read(word(&entry, 24) as usize)?;
+            Ok((entry, bytes))
+        };
+        if part(old)? != part(new)? {
+            return wrong("sealed code");
+        }
+    }
+    // The signature behind the DS part.
+    let mark = |image: &mut Image| read_at(&mut image.file, word(&image.header, 0x80), 0x88);
+    if mark(old)? != mark(new)? {
+        return wrong("signature");
     }
     Ok(())
 }

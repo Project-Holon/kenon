@@ -37,6 +37,9 @@
 - **Invisible Characters**: Added `Invisible` to the character list to place a person the player cannot see but can talk to.
 - **Pickup and Hidden Finds**: Added a page for Pickup items by level, items from dust clouds and bridge shadows, how often shaking grass and the other spots appear, and what Hidden Grottoes hold and how often they refill. Requires eidos 0.3.2.
 
+### ROM Export
+- **Protected Program Area**: Fixed exported `.nds` ROMs changing bytes in the secure area when a mod has new Pokémon or needs a larger save. Every export now checks that this area, the signature and the sealed code are the same as in your ROM.
+
 ### ROM Hack Import
 - **Code Changes**: Converts TM and HM moves, item icons, Pokémon icon palettes, the type chart, added types, battle music by trainer class, moves with another move's effect or none, shiny odds, shiny locks, forgettable HMs, Triple Kick's power, Pickup items, special spots and Hidden Grottoes into the mod's own tables and rules. Works with hacks of every language.
 - **Left-Out Code**: Lists what the import cannot convert by what it is about, such as the summary screen, and marks code the hack's author added.
