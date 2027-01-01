@@ -282,8 +282,8 @@
                 <div class="values">
                   {#each o.values as _v, j}
                     <div class="value">
-                      <span class="num muted">{j === 0 ? "Default" : j + 1}</span>
-                      <input aria-label="Value {j + 1}" maxlength="31" bind:value={o.values[j]} />
+                      <span class="num muted" title="What a rule reads: setting.{o.key || "key"} == {j}">{j}{j === 0 ? " (default)" : ""}</span>
+                      <input aria-label="Value {j}" maxlength="31" bind:value={o.values[j]} />
                       <button class="step" disabled={j === 0} onclick={() => moveValue(o, j, -1)} aria-label="Move value up">&#9650;</button>
                       <button class="step" disabled={j === o.values.length - 1} onclick={() => moveValue(o, j, 1)} aria-label="Move value down">&#9660;</button>
                       <button class="step" onclick={() => o.values.splice(j, 1)} aria-label="Remove value">-</button>

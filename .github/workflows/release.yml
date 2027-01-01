@@ -24,6 +24,7 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       release: ${{ steps.draft.outputs.id }}
+      public: ${{ steps.public.outputs.public }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -38,6 +39,17 @@ jobs:
             echo "tag ${GITHUB_REF_NAME} does not match version $version"
             exit 1
           fi
+      # Publishing a draft that was built by hand makes its tag, which starts
+      # this workflow again: its files are out already and stay as they are.
+      - id: public
+        name: Is this version out already
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ steps.v.outputs.version }}
+        run: |
+          draft=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          [ "$draft" = "false" ] && public=true || public=false
+          echo "public=$public" >> "$GITHUB_OUTPUT"
       - id: notes
         name: Notes from CHANGELOG.md
         run: |
@@ -50,6 +62,7 @@ jobs:
       # Made once here, so the builds do not each make a draft.
       - id: draft
         name: Draft release
+        if: steps.public.outputs.public != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: v${{ steps.v.outputs.version }}
@@ -72,6 +85,7 @@ jobs:
 
   build:
     needs: version
+    if: needs.version.outputs.public != 'true'
     strategy:
       fail-fast: false
       matrix:

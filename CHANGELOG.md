@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Mods
+- **Choice Settings**: Each value shows the number a rule reads, from 0.
+
 ## 0.4.1
 
 Adds walking sprites for following Pokémon, static Pokémon icons and field moves in the party menu.
