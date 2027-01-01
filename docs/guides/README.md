@@ -2,6 +2,7 @@
 
 | Guide | What it is about |
 |---|---|
+| [A new Pokémon from start to finish](pokemon.md) | Stats, ability, sprites, cry, evolution, and into the grass |
 | [Your first scripts](scripts.md) | Gifts, one-time battles, a Pokémon every Monday |
 | [Flags and variables](flags.md) | Which ones to use, and what comes back when |
 | [Maps, doors and people](maps.md) | Moving people, new rooms, walls and ground |
