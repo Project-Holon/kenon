@@ -6,6 +6,7 @@
 //! 501 = eidos/sprites/follow/501.png            # 6 frames of 32x32
 //! 521 female = eidos/sprites/follow/521-female.png like 0x1000
 //! 585 form 2 shiny = eidos/sprites/follow/585-form2-shiny.png
+//! 521 = eidos/sprites/follow/521.png flies      # no footprints, no splash
 //! 143 = none                                    # does not follow
 //! ```
 //!
@@ -58,9 +59,10 @@ fn io(e: std::io::Error) -> Error {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Sex {
+    // (first, so it is listed first)
+    Any,
     Male,
     Female,
-    Any,
 }
 
 /// Which sprite: a species' form, for one sex or either, plain or shiny.
@@ -122,11 +124,41 @@ impl Key {
     }
 }
 
+/// How a sprite moves over the ground: one that flies makes no splash and
+/// leaves no footprints. `Auto` goes by the species.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Air {
+    #[default]
+    Auto,
+    Flies,
+    Walks,
+}
+
+impl Air {
+    fn word(self) -> Option<&'static str> {
+        match self {
+            Air::Auto => None,
+            Air::Flies => Some("flies"),
+            Air::Walks => Some("walks"),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Value {
-    Picture { png: String, like: u16 },
-    Code(u16),
+    Picture { png: String, like: u16, air: Air },
+    Code(u16, Air),
     Nobody,
+}
+
+impl Value {
+    fn air(&self) -> Air {
+        match self {
+            Value::Picture { air, .. } | Value::Code(_, air) => *air,
+            Value::Nobody => Air::Auto,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -139,6 +171,8 @@ enum Line {
         value: Value,
     },
 }
+
+const AFTER: &str = "after the picture: `like <object code>`, `flies` or `walks`";
 
 fn number(s: &str, last: u32) -> Option<u32> {
     crate::overworld::c_number(s).filter(|&n| n <= last)
@@ -160,21 +194,27 @@ fn parse_body(body: &str) -> Result<Line, String> {
         .ok_or("expected `following = on` or `<species> = <picture.png>`")?;
     let mut words = right.split_whitespace();
     let value = words.next().ok_or("nothing stands after the `=`")?;
-    let like = match (words.next(), words.next(), words.next()) {
-        (None, ..) => None,
-        (Some("like"), Some(n), None) => Some(
-            number(n, LAST_CODE)
-                .filter(|&n| n != 0)
-                .ok_or("after the picture: `like <object code>`")? as u16,
-        ),
-        _ => return Err("after the picture: `like <object code>`".into()),
-    };
+    let (mut like, mut air) = (None, Air::Auto);
+    while let Some(w) = words.next() {
+        match w {
+            "flies" if air == Air::Auto => air = Air::Flies,
+            "walks" if air == Air::Auto => air = Air::Walks,
+            "like" if like.is_none() => {
+                let code = words.next().and_then(|n| number(n, LAST_CODE));
+                like = code.filter(|&n| n != 0).map(|n| n as u16);
+                if like.is_none() {
+                    return Err(AFTER.into());
+                }
+            }
+            _ => return Err(AFTER.into()),
+        }
+    }
     let mut words = left.split_whitespace();
     let first = words.next().unwrap_or("");
     if first == "following" {
-        return match (words.next(), like, value) {
-            (None, None, "on") => Ok(Line::Following(true)),
-            (None, None, "off") => Ok(Line::Following(false)),
+        return match (words.next(), like, air, value) {
+            (None, None, Air::Auto, "on") => Ok(Line::Following(true)),
+            (None, None, Air::Auto, "off") => Ok(Line::Following(false)),
             _ => Err("`following` is `on` or `off`".into()),
         };
     }
@@ -206,10 +246,13 @@ fn parse_body(body: &str) -> Result<Line, String> {
     }
     let digits = value.starts_with(|c: char| c.is_ascii_digit()) && !value.contains(['.', '/']);
     let value = if value == "none" {
+        if air != Air::Auto {
+            return Err("`flies` and `walks` belong to a picture or a code".into());
+        }
         Value::Nobody
     } else if digits {
         let code = number(value, LAST_CODE).filter(|&n| n != 0);
-        Value::Code(code.ok_or("an object code is 1 to 0x3EFF")? as u16)
+        Value::Code(code.ok_or("an object code is 1 to 0x3EFF")? as u16, air)
     } else if value.contains("..") || value.starts_with('/') || value.contains(['\\', ':']) {
         return Err("the picture must be inside the mod's folder".into());
     } else if value.len() < 5 || !value.ends_with(".png") {
@@ -220,6 +263,7 @@ fn parse_body(body: &str) -> Result<Line, String> {
         Value::Picture {
             png: value.into(),
             like: like.unwrap_or(LIKE),
+            air,
         }
     };
     if like.is_some() && !matches!(value, Value::Picture { .. }) {
@@ -359,14 +403,14 @@ fn file(bridge: &Bridge, key: Key) -> Result<Option<Arc<Vec<u8>>>, Error> {
 
 fn make(bridge: &Bridge, value: &Value) -> Result<Arc<Vec<u8>>, String> {
     match value {
-        Value::Picture { png, like } => {
+        Value::Picture { png, like, .. } => {
             let project = bridge.project().ok_or("no project is open")?;
             let bytes = std::fs::read(project.root.join(png)).map_err(|e| format!("{png}: {e}"))?;
             overworld::made_like(bridge, *like, &bytes)
                 .map(Arc::new)
                 .map_err(|why| format!("{png}: {why}"))
         }
-        Value::Code(code) => overworld::sprite(bridge, *code)
+        Value::Code(code, _) => overworld::sprite(bridge, *code)
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("0x{code:X} is not a flat sprite")),
         Value::Nobody => Err("this form does not follow".into()),
@@ -398,6 +442,8 @@ pub struct Sprite {
     pub frames: usize,
     pub width: usize,
     pub height: usize,
+    /// What the mod's line says about flying.
+    pub air: Air,
     /// Why eidos leaves the mod's line out.
     pub problem: Option<String>,
 }
@@ -443,6 +489,7 @@ pub fn list(bridge: &Bridge) -> Result<Followers, Error> {
                 frames,
                 width,
                 height,
+                air: Air::Auto,
                 problem: None,
             },
         );
@@ -459,6 +506,7 @@ pub fn list(bridge: &Bridge) -> Result<Followers, Error> {
                 entry.entry(key).and_modify(|s| {
                     s.source = "mod";
                     s.over_game = true;
+                    s.air = value.air();
                     s.problem = Some(why);
                 });
             }
@@ -475,6 +523,7 @@ pub fn list(bridge: &Bridge) -> Result<Followers, Error> {
                         frames,
                         width,
                         height,
+                        air: value.air(),
                         problem: made.err(),
                     },
                 );
@@ -541,6 +590,11 @@ pub fn set_sprite(bridge: &Bridge, key: Key, png: &[u8]) -> Result<(), Error> {
     let mut words = format!("{} = {rel}", key.words(key.form != 0));
     if like != LIKE {
         words.push_str(&format!(" like 0x{like:04X}"));
+    }
+    // A new picture of the same sprite moves as the old one did.
+    let old = read(Some(project)).sprites.remove(&key);
+    if let Some(word) = old.and_then(|v| v.air().word()) {
+        words.push_str(&format!(" {word}"));
     }
     let line = Line::Sprite {
         key,
@@ -609,6 +663,36 @@ fn drop_pictures(project: &Project, old: impl Iterator<Item = String>) -> Result
             std::fs::remove_file(path).map_err(io)?;
         }
     }
+    Ok(())
+}
+
+/// Says whether one of the mod's sprites flies.
+pub fn set_air(bridge: &Bridge, key: Key, air: Air) -> Result<(), Error> {
+    let project = project_of(bridge)?;
+    let value = read(Some(project)).sprites.remove(&key);
+    let (mut words, png) = match value {
+        Some(Value::Picture { png, like, .. }) => {
+            let mut w = png.clone();
+            if like != LIKE {
+                w.push_str(&format!(" like 0x{like:04X}"));
+            }
+            (w, png)
+        }
+        Some(Value::Code(code, _)) => (format!("0x{code:04X}"), String::new()),
+        _ => return Err(bad("the mod has no sprite of its own here")),
+    };
+    if let Some(word) = air.word() {
+        words.push_str(&format!(" {word}"));
+    }
+    let form = key.form != 0;
+    let line = Line::Sprite {
+        key,
+        form,
+        value: Value::Nobody,
+    };
+    let text = format!("{} = {words}", key.words(form));
+    replace(project, key, Some((line, text)), &png)?;
+    bridge.invalidate();
     Ok(())
 }
 
@@ -721,7 +805,8 @@ mod tests {
             value,
             Value::Picture {
                 png: "a/b.png".into(),
-                like: 0x1000
+                like: 0x1000,
+                air: Air::Auto
             }
         );
         assert!(matches!(
@@ -734,10 +819,21 @@ mod tests {
         assert!(matches!(
             ok("501 = 0x3100"),
             Line::Sprite {
-                value: Value::Code(0x3100),
+                value: Value::Code(0x3100, _),
                 ..
             }
         ));
+        for (line, air) in [
+            ("501 = a.png flies", Air::Flies),
+            ("501 = a.png walks like 0x1000", Air::Walks),
+            ("501 = 0x1019 like 0x1000", Air::Auto),
+            ("501 = 0x1019 flies", Air::Flies),
+        ] {
+            match parse(line).unwrap() {
+                Ok(Line::Sprite { value, .. }) => assert_eq!(value.air(), air, "{line}"),
+                other => assert!(other.is_err() && air == Air::Auto, "{line}"),
+            }
+        }
         assert!(parse("  # only a comment").is_none());
         for wrong in [
             "501",
@@ -756,6 +852,10 @@ mod tests {
             "501 = 0x3100 like 0x1000",
             "501 = a.png likes 0x1000",
             "501 = 0x4000",
+            "501 = a.png flies walks",
+            "501 = none flies",
+            "following = on flies",
+            "501 = a.png like",
         ] {
             assert!(parse(wrong).unwrap().is_err(), "{wrong}");
         }

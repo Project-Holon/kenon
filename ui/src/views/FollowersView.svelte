@@ -17,6 +17,7 @@
   let { version, readOnly, onSaved }: { version: number; readOnly: boolean; onSaved: () => void } = $props();
 
   type Sex = "male" | "female" | "any";
+  type Air = "auto" | "walks" | "flies";
   interface Sprite {
     form: number;
     sex: Sex;
@@ -26,6 +27,7 @@
     frames: number;
     width: number;
     height: number;
+    air: Air;
     problem: string | null;
   }
   interface Follower {
@@ -144,6 +146,14 @@
   const setOn = (on: boolean) => run(() => invoke("set_following", { on }), on ? "Following is on" : "Following is off");
   const setStays = (f: Follower, stays: boolean) =>
     run(() => invoke("set_follower_stays", { species: f.species, stays }), stays ? "Does not follow" : "Follows");
+
+  const AIR = [
+    ["auto", "Automatic"],
+    ["walks", "Walks"],
+    ["flies", "Flies"],
+  ] as const;
+  const setAir = (f: Follower, s: Sprite, air: Air) =>
+    s.air !== air && run(() => invoke("set_follower_air", { key: key(f.species, s), air }), "Saved");
 
   async function choose(k: Key) {
     const file = await open({ title: "Choose a PNG sheet", filters: [{ name: "PNG picture", extensions: ["png"] }] });
@@ -289,6 +299,17 @@
               <p class="muted small">
                 {s.source === "mod" ? "This mod's sprite" : "The game's sprite"}, {s.frames} frames of {s.width}x{s.height}.
               </p>
+            {/if}
+
+            {#if s.source === "mod"}
+              <div class="air">
+                <div class="sexes" role="group" aria-label="Movement">
+                  {#each AIR as [id, text] (id)}
+                    <button class:primary={s.air === id} aria-pressed={s.air === id} disabled={readOnly || busy} onclick={() => setAir(f, s, id)}>{text}</button>
+                  {/each}
+                </div>
+                <span class="muted small">Flying Pokémon leave no footprints and make no splash.</span>
+              </div>
             {/if}
 
             <div class="actions">
@@ -525,6 +546,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
+  }
+  .air {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.8rem;
   }
   .add {
     display: flex;

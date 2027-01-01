@@ -807,6 +807,17 @@ async fn set_follower_sprite(
     kenon_core::followers::set_sprite(&bridge, key, &png).map_err(|e| e.to_string())
 }
 
+/// Says whether a walking sprite of the mod flies.
+#[tauri::command]
+async fn set_follower_air(
+    state: State<'_, AppState>,
+    key: kenon_core::followers::Key,
+    air: kenon_core::followers::Air,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::followers::set_air(&bridge, key, air).map_err(|e| e.to_string())
+}
+
 /// Takes the mod's walking sprite away: the game's shows again.
 #[tauri::command]
 async fn remove_follower_sprite(
@@ -4222,6 +4233,7 @@ pub fn run() {
             followers,
             set_following,
             set_follower_sprite,
+            set_follower_air,
             remove_follower_sprite,
             set_follower_stays,
             remove_character,

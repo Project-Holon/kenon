@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use kenon_core::bridge::{encode_png, Bridge};
-use kenon_core::followers::{self, Key, Sex, FILE};
+use kenon_core::followers::{self, Air, Key, Sex, FILE};
 use kenon_core::image::Rgba;
 use kenon_core::min_eidos::{need, Features};
 use kenon_core::project::Project;
@@ -102,6 +102,17 @@ fn a_sprite_is_added_and_taken_away() {
         1,
         "{n:?}"
     );
+    // What it says about flying stays with a new picture.
+    followers::set_air(&b, large, Air::Flies).unwrap();
+    followers::set_sprite(&b, large, &sheet(384, 64)).unwrap();
+    assert!(file(&b).contains("female-shiny.png like 0x10EF flies\n"));
+    assert_eq!(
+        followers::list(&b).unwrap().list[520].sprites[0].air,
+        Air::Flies
+    );
+    followers::set_air(&b, large, Air::Auto).unwrap();
+    assert!(file(&b).contains("female-shiny.png like 0x10EF\n"));
+    assert!(followers::set_air(&b, key(7), Air::Walks).is_err());
     // Away again: the game's shows, the pictures go.
     for k in [key(501), large, key(1)] {
         followers::remove_sprite(&b, k).unwrap();
