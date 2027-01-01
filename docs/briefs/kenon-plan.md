@@ -7,7 +7,7 @@ Read this first, then `README.md`, `LEGAL.md`, and the four docs in `docs/`.
 kenon is the modding suite for eidos, the native port of Pokemon Black and
 White. It edits the game's data, writes scripts, and packs mods. It targets
 the eidos data root (the unpacked game data) and the mod contract in
-`docs/mod-contract.md`, `docs/bw-format.md` and `docs/events-and-rules.md`.
+`docs/mod-contract.md`, `docs/bw-format.md` and `docs/rules.md`.
 
 ## Decisions already made
 

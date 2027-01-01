@@ -328,7 +328,7 @@ pages.push({
   id: "page:not-possible-yet",
   title: "Not possible yet",
   blocks: [
-    { t: "p", text: "What a mod cannot do yet with API ${apiVersion}." },
+    { t: "p", text: `What a mod cannot do yet with API ${apiVersion}.` },
     { t: "list", items: gaps },
   ],
 });

@@ -67,3 +67,20 @@ fn doc_rules_pass_the_checker() {
         assert!(docs.contains(&kw), "the docs lack the action {kw}");
     }
 }
+
+/// The rules of docs/rules.md pass the checker too.
+#[test]
+fn guide_rules_pass_the_checker() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../docs/rules.md");
+    let text = fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+    let rules: Vec<&str> = text
+        .split("```rule\n")
+        .skip(1)
+        .map(|r| r.split("```").next().unwrap())
+        .collect();
+    assert_eq!(rules.len(), 6);
+    for rule in rules {
+        let e = errors(rule, None);
+        assert!(e.is_empty(), "{rule}: {e:?}");
+    }
+}

@@ -341,7 +341,7 @@ Not decided:
 
 - `docs/mod-contract.md`: the tooling side of the port contract, including
   the manifest keys and the override grammar.
-- `docs/events-and-rules.md`: the event catalogue and the rule surface.
+- `docs/rules.md`: how to write a rule.
 - eidos `docs/mod-interface.md`, section 3: the manifest and pack schema.
 - eidos `docs/mod-rules.md`, section 2: where a packed mod is read.
 - eidos `docs/mods.md`: the data surface that exists today.

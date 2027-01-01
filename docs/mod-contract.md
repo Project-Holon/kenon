@@ -130,7 +130,7 @@ binding key: renaming one later breaks every mod bound to it
 (`docs/mod-interface.md`, section 4). The catalogue is the port's, 359 entries
 (160 events, 27 override points, 81 state entries and 91 data tables) in
 `docs/mod-events.md`, section 1, and the tooling uses those names and does
-not rename them. `docs/events-and-rules.md` follows the same catalogue.
+not rename them. `Docs` in kenon lists the same catalogue.
 
 A mod that does not write C declares a rule under the `rule` key instead. The
 port decided the rule substrate: a small interpreter in the port runs the
@@ -226,7 +226,7 @@ other.
 | the manifest | `eidos_mod.txt`, `key = value`, unknown key ignored (`sdk/vfs.c`, `read_manifest`) | the tooling writes the same file and the same keys |
 | the override grammar | `<region>:<address> <mode> <symbol> [sig=] [switch=]` (`docs/mod-interface.md`, section 3) | the tooling emits this grammar and one object per address |
 | the event names | the permanent binding key, 359 entries (`docs/mod-events.md`, section 1) | the tooling uses those names and never renames one |
-| the rule substrate | a small interpreter in the port runs a rule, and the port fixes the grammar (`docs/mod-rules.md`, section 1; `docs/mod-interface.md`, item 14) | the tooling writes rules in the port's grammar and packages them (`docs/events-and-rules.md`) |
+| the rule substrate | a small interpreter in the port runs a rule, and the port fixes the grammar (`docs/mod-rules.md`, section 1; `docs/mod-interface.md`, item 14) | the tooling writes rules in the port's grammar and packages them (`docs/rules.md`) |
 | the interface version | `api`, and the port fixes what a mismatch does (`docs/mod-interface.md`, item 5) | the tooling records the `api` the mod was built against |
 | the conflict rule | later in the load order wins, the earlier is reported as shadowed at run time (`docs/mod-overrides.md`) | the tooling reports a conflict it can see at pack time; the port owns the run-time report |
 | the mod list | the port owns mod management in the game's own menu, and enable and disable without a restart | kenon produces the `.bw` and stops; it does not own the list or the order |
@@ -265,7 +265,7 @@ the packed single-file mod.
 ## Related documents
 
 - `docs/bw-format.md`: the `.bw` container and the manifest.
-- `docs/events-and-rules.md`: the event catalogue and the rule surface.
+- `docs/rules.md`: how to write a rule.
 - eidos `docs/mod-interface.md`: the hookable set, the slot, the manifest
   schema, the event and state API, and the trust model.
 - eidos `docs/mod-events.md`: the 359-entry catalogue, the state API and the

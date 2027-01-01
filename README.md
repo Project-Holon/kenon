@@ -86,6 +86,14 @@ certificate. Updates are signed with kenon's own key: [docs/updates.md](docs/upd
 To build an installer without that key, run
 `npm run tauri -- build --config '{"bundle":{"createUpdaterArtifacts":false}}'`.
 
+## Guides
+
+- [Rules](docs/rules.md): change the game without code
+- [Scripts](docs/script-editor.md): what people say and do on maps
+- [Move animations](docs/move-animations.md)
+- [Templates](docs/templates.md): the Pokémon, moves and items of later games
+- [History](docs/history.md): go back to an earlier save of a mod
+
 ## Community
 
 Join the [Project Holon Discord](https://discord.gg/5s46T9XbZm) to share custom mods, report editor bugs, request features, or get help with modding.

@@ -1,7 +1,7 @@
 {
  "meta": {
   "generatedBy": "tools/mod-docs.mjs",
-  "eidosRevision": "ed84e70",
+  "eidosRevision": "6d2588ac",
   "apiVersion": 8,
   "apiStatus": "open",
   "sources": [
@@ -16056,11 +16056,7 @@
    "blocks": [
     {
      "t": "p",
-     "text": "A rule acts on one event without any code. It has an event, zero or more guards (`when`) and one or more actions (`do`). It has no loops, functions, local variables or branches."
-    },
-    {
-     "t": "p",
-     "text": "A rule file holds one rule. The manifest binds the file to its event with a `rule = <event> <path>` line; the event in the file must match."
+     "text": "A rule changes what happens in the game without code: when something happens, only if some conditions hold, then do this."
     },
     {
      "t": "code",
@@ -16068,20 +16064,140 @@
      "text": "language 1\nrule faint_penalty on battle.faint\n    when event.side == 0\n    do sub money 1000\n"
     },
     {
+     "t": "table",
+     "head": [
+      "Line",
+      "In Pick",
+      "Meaning"
+     ],
+     "rows": [
+      [
+       "rule <name> on <event>",
+       "When",
+       "What the rule waits for. One rule has one event."
+      ],
+      [
+       "when <condition>",
+       "Only if",
+       "Must be true. With several, all of them. With none, the rule runs every time."
+      ],
+      [
+       "do <action>",
+       "Then",
+       "What happens, from top to bottom."
+      ]
+     ]
+    },
+    {
      "t": "list",
      "items": [
-      "Several `when` lines must all hold.",
-      "A rule that reaches 256 steps stops for that firing without refusing.",
-      "Division or modulo by zero gives 0. An unset cell reads 0.",
-      "Several mods on one event all run, in load order. Writes chain and any refusal refuses."
+      "`Pick` and `Text` edit the same file. What Pick cannot offer it shows as text, and keeps.",
+      "A rule file holds one rule. kenon writes the manifest line that binds it, `rule = <event> <path>`.",
+      "Several mods on one event all run, in load order. Writes chain and any refusal refuses.",
+      "Division by zero gives 0. A `state` number that was never set is 0.",
+      "A rule that reaches 256 steps stops for that firing without refusing."
      ]
     },
     {
      "t": "p",
-     "text": "Need a loop, a search of the party, a fallback or anything beyond this? Write a code mod; the two mix in one mod."
+     "text": "A rule has no loops, functions or branches. To go through the party or a box, write a code mod. One mod can have both."
     }
    ],
    "id": "page:overview"
+  },
+  {
+   "section": "rules",
+   "slug": "first-rule",
+   "title": "Your first rule",
+   "blocks": [
+    {
+     "t": "p",
+     "text": "This rule takes 1000 from the player each time one of their Pokemon faints."
+    },
+    {
+     "t": "list",
+     "items": [
+      "Press `New`, type `faint_penalty` and pick the event `Battle: A Pokémon faints`. Press `Create`.",
+      "Under `Only if`, press `Add a condition` and make it say that the side is the player's. Battle events happen for both sides.",
+      "Under `Then`, press `Add an action`, pick `Subtract from`, then `Money` and 1000.",
+      "Press `Save`. The line at the bottom says `No problems.`",
+      "Press `Test in game`. `Options` beside it can start the game in a battle."
+     ]
+    },
+    {
+     "t": "code",
+     "lang": "rule",
+     "text": "language 1\nrule faint_penalty on battle.faint\n    when event.side == 0\n    do sub money 1000\n"
+    },
+    {
+     "t": "p",
+     "text": "Rules that remember something use two events. This one marks the route at a catch. `state.caught_in` is the mod's own list, saved with the game."
+    },
+    {
+     "t": "code",
+     "lang": "rule",
+     "text": "language 1\nrule mark_route on catch.result\n    when event.caught == 1\n    do set state.caught_in[area] 1\n"
+    },
+    {
+     "t": "p",
+     "text": "A second rule looks at it before the next ball."
+    },
+    {
+     "t": "code",
+     "lang": "rule",
+     "text": "language 1\nrule one_per_route on catch.attempt\n    when state.caught_in[area] == 1\n    do refuse\n    do message \"You already caught a Pokemon here.\"\n"
+    }
+   ],
+   "id": "page:first-rule"
+  },
+  {
+   "section": "rules",
+   "slug": "rule-does-nothing",
+   "title": "When a rule does nothing",
+   "blocks": [
+    {
+     "t": "table",
+     "head": [
+      "Cause",
+      "What to do"
+     ],
+     "rows": [
+      [
+       "The wrong side",
+       "Battle events happen for both sides. Check `event.side`: 0 is the player's."
+      ],
+      [
+       "The wrong moment",
+       "The game works many values out again. Change the value in the event it comes from: `event.amount` in `mon.exp`, not the level afterwards."
+      ],
+      [
+       "The event cannot be stopped",
+       "`refuse` works only where the event's page gives a refusal. An item cannot be refused, but `event.count` in `item.add` can be set to 0."
+      ],
+      [
+       "A number means something else",
+       "`event.outcome == 1` is a loss, not a win. The numbers are on the event's page, and Pick shows their names."
+      ],
+      [
+       "A list without its key",
+       "`level` alone is an error. `level[event.mon]` is a Pokemon's level."
+      ],
+      [
+       "Another Pokemon",
+       "`hp[0]` is the first in the party. `hp[event.mon]` is the one the event is about."
+      ],
+      [
+       "Not saved",
+       "`edited` beside the rule's name means it is not saved yet."
+      ]
+     ]
+    },
+    {
+     "t": "p",
+     "text": "To see whether a rule runs at all, add `do message \"here\"` and take the conditions out one at a time."
+    }
+   ],
+   "id": "page:rule-does-nothing"
   },
   {
    "section": "rules",
@@ -16109,7 +16225,7 @@
       ],
       [
        "text",
-       "A string literal."
+       "Words in quotes, or a text of the mod's strings file: `@key`, or `@key(value, ...)` with values in its `{1}` to `{9}` places."
       ],
       [
        "mon",
@@ -16149,8 +16265,12 @@
        "The payload page marks the field writable. Any other field is a load error."
       ],
       [
-       "money, hp[m], battle_style",
-       "The state field page says the port can write it."
+       "money, hp[m], work[w], national_dex, tera_type[m], dynamax_level[m], gigantamax[m]",
+       "Always. `national_dex` takes 1 only."
+      ],
+      [
+       "battle_value[k], battle_ratio[k], battle_work[n]",
+       "In a `battle.code` rule."
       ],
       [
        "state.<cell>, state.<cell>[key]",
@@ -16303,7 +16423,7 @@
    "blocks": [
     {
      "t": "p",
-     "text": "What a mod cannot do yet with API ${apiVersion}."
+     "text": "What a mod cannot do yet with API 8."
     },
     {
      "t": "list",
@@ -16316,22 +16436,15 @@
       "Tell a Pokemon Centre heal by name. Compare `heal.script_id` with the nurse's script id instead.",
       "See how many of an item the player buys at the moment they pick it.",
       "Make a Pokemon disobey, for example above a level cap.",
-      "Change type effectiveness in battle.",
       "Read or set a nickname, or force the nickname screen after a catch.",
       "Read a trainer's class, party size or highest level, or whether a trainer was beaten.",
       "Tell which party Pokemon took part in a battle.",
-      "Block the Day Care, trades, the Entralink or Dream World sync.",
+      "Block the Day Care, the Entralink or the Dream World sync.",
       "Block a Pokemon joining the party.",
-      "Give the player a new Pokemon or egg made by the mod.",
-      "Export a Pokemon to a file and import it again, for example to carry a team to the next game.",
+      "Make a new Pokemon or egg from a species and a level. `mon_import` only adds one that `mon_export` wrote.",
       "Receive messages from another game in a rule.",
       "Read a zone's wild encounter slots.",
       "Hook the link and minigame screens. Items from them report source `OTHER`.",
-      "Add moves past 560 with their own battle animations.",
-      "Add new overworld characters.",
-      "Add species past the original ones, up to 2047.",
-      "Replace a game function from a code mod. `eidos_override` and `eidos_original` answer -1 for now; native mods can.",
-      "Receive a save sent by a peer in a code mod. `on_save_received` does nothing yet.",
       "Cap a code mod's memory or running time. A runaway mod can slow the game."
      ]
     }
