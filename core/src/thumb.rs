@@ -19,7 +19,7 @@ pub const SCRATCH: u32 = RAM;
 const END: u32 = 0xFFFF_FFF0;
 const STEPS: usize = 20_000;
 
-/// What to do with a call.
+/// What to do with a call, by its address and r0 to r3.
 pub enum Call {
     /// It returns this.
     Answer(u32),
@@ -33,6 +33,8 @@ pub struct Run<'a> {
     ram: Vec<u8>,
     /// What it read from the images: the address and the length.
     pub reads: Vec<(Image, u32, u32)>,
+    /// The instructions it ran, the same way.
+    pub ran: Vec<(Image, u32, u32)>,
     r: [u32; 16],
     n: bool,
     z: bool,
@@ -48,6 +50,7 @@ impl<'a> Run<'a> {
             images,
             ram: vec![0; RAM_SIZE],
             reads: Vec::new(),
+            ran: Vec::new(),
             r: [0; 16],
             n: false,
             z: false,
@@ -74,8 +77,14 @@ impl<'a> Run<'a> {
         Some(bytes.iter().rev().fold(0, |v, &b| v << 8 | u32::from(b)))
     }
 
-    fn fetch(&self, pc: u32) -> Option<u16> {
-        self.images.iter().find_map(|&i| self.code.u16_at(i, pc))
+    fn fetch(&mut self, pc: u32) -> Option<u16> {
+        let code = self.code;
+        let (image, op) = self
+            .images
+            .iter()
+            .find_map(|&i| Some((i, code.u16_at(i, pc)?)))?;
+        self.ran.push((image, pc, 2));
+        Some(op)
     }
 
     /// Writes to the run's own memory; anywhere else the function would
@@ -166,7 +175,12 @@ impl<'a> Run<'a> {
     }
 
     /// Calls the Thumb function at `at`; gives its r0.
-    pub fn call(&mut self, at: u32, args: [u32; 4], calls: &dyn Fn(u32) -> Call) -> Option<u32> {
+    pub fn call(
+        &mut self,
+        at: u32,
+        args: [u32; 4],
+        calls: &dyn Fn(u32, &[u32; 4]) -> Call,
+    ) -> Option<u32> {
         self.r[..4].copy_from_slice(&args);
         self.r[13] = RAM + RAM_SIZE as u32;
         self.r[14] = END | 1;
@@ -181,7 +195,7 @@ impl<'a> Run<'a> {
     }
 
     /// Runs one instruction; gives where the next one is.
-    fn step(&mut self, pc: u32, calls: &dyn Fn(u32) -> Call) -> Option<u32> {
+    fn step(&mut self, pc: u32, calls: &dyn Fn(u32, &[u32; 4]) -> Call) -> Option<u32> {
         let op = self.fetch(pc)?;
         let next = pc.wrapping_add(2);
         let reg = |at: u16| (op >> at & 7) as usize;
@@ -395,8 +409,9 @@ impl<'a> Run<'a> {
     }
 
     /// A call to `to` (bit 0: Thumb), back to `after`.
-    fn goes(&mut self, to: u32, after: u32, calls: &dyn Fn(u32) -> Call) -> Option<u32> {
-        match calls(to & !1) {
+    fn goes(&mut self, to: u32, after: u32, calls: &dyn Fn(u32, &[u32; 4]) -> Call) -> Option<u32> {
+        let args = [self.r[0], self.r[1], self.r[2], self.r[3]];
+        match calls(to & !1, &args) {
             Call::Answer(v) => {
                 self.r[0] = v;
                 Some(after)

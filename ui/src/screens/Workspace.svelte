@@ -29,6 +29,7 @@
   import TypesView from "../views/TypesView.svelte";
   import MachinesView from "../views/MachinesView.svelte";
   import ShopsView from "../views/ShopsView.svelte";
+  import FindsView from "../views/FindsView.svelte";
   import StartersView from "../views/StartersView.svelte";
   import GimmicksView from "../views/GimmicksView.svelte";
   import RomExport from "../lib/RomExport.svelte";
@@ -338,6 +339,8 @@
         <MachinesView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "shops"}
         <ShopsView {version} {readOnly} onSaved={saved} />
+      {:else if current.kind === "finds"}
+        <FindsView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "starters"}
         <StartersView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "gimmicks"}

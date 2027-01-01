@@ -4,6 +4,8 @@
   // It can work like several entries at once, in order; the keys each base
   // takes and their built-in values come from eidos's handler_params.json,
   // and only those are offered.
+  import { modNewRule, modSaveRule } from "./modApi";
+  import { POINTS, ruleFor } from "./battlePoints";
   import { untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { enumValues } from "./tables";
@@ -85,6 +87,25 @@
 
   // Battle code eidos adds that no game entry has (core handlers.rs
   // NAMED_BASES): listed by name in eidos's reference, numbered by kenon.
+  // The mod's own rule or code answers (core handlers.rs CODE).
+  const CODE = 0x20000;
+  const pointsOf = (p: Edit) => (p.values.points ?? "").split(" ").filter(Boolean);
+  function togglePoint(i: number, name: string, on: boolean) {
+    const now = pointsOf(parts[i]);
+    setValue(i, "points", (on ? [...now, name] : now.filter((n) => n !== name)).join(" "));
+  }
+  async function makeRule(p: Edit) {
+    try {
+      if (dirty) await save(true);
+      const name = (names[id] ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || `${table.replace(/s$/, "")}_${id}`;
+      const path = await modNewRule(name, "battle.code");
+      await modSaveRule(path, ruleFor(name, id, table, pointsOf(p)));
+      onSaved();
+      toast(`Made ${path}. Say what it does under Rules.`);
+    } catch (e) {
+      toast(String(e));
+    }
+  }
   // Pound has no battle code: a move that works like it only does damage.
   const PLAIN = 1;
   let named = $state<[string, number][]>([]);
@@ -106,6 +127,7 @@
     const values: Record<string, string> = {};
     for (const [k, b] of Object.entries(entryOf(p.base)?.keys ?? {})) values[k] = p.keys[k] ?? (b === null ? "" : String(b));
     if (p.keys.while) values.while = p.keys.while;
+    if (p.base === CODE) values.points = p.keys.points ?? "";
     return { base: p.base, values };
   }
   function reset() {
@@ -124,7 +146,7 @@
     b !== undefined && (b === null ? v === "" : String(b) === v || (typeof b === "number" && v !== "" && Number(v) === b));
   function changed(e: Edit): Part {
     const builtin = entryOf(e.base)?.keys ?? {};
-    return { base: e.base, keys: Object.fromEntries(Object.entries(e.values).filter(([k, v]) => (k === "while" ? v !== "" : !isSame(builtin[k], v)))) };
+    return { base: e.base, keys: Object.fromEntries(Object.entries(e.values).filter(([k, v]) => (k === "while" || k === "points" ? v !== "" : !isSame(builtin[k], v)))) };
   }
   const current = $derived(parts.map(changed));
   const dirty = $derived.by(() => {
@@ -298,6 +320,7 @@
   const warned = (a: number, b: number) => [...(entryOf(a)?.work_warn ?? []), ...(entryOf(b)?.work_warn ?? [])];
   const risky = $derived(parts.some((p, i) => parts.slice(i + 1).some((q) => shared(p.base, q.base).some((s) => warned(p.base, q.base).includes(s)))));
   function blocked(b: number, at: number) {
+    if (b === CODE) return parts.some((p, j) => j !== at && p.base === CODE);
     if (noCode(b)) return true;
     // A base whose own line joins several bases cannot be joined again
     // (eidos refuses it).
@@ -315,7 +338,7 @@
   const orderedKeys = (e: Entry) => Object.keys(e.keys).sort((a, b) => keyRank(a) - keyRank(b));
   /// eidos takes up to four bases on one line.
   const MAX_BASES = 4;
-  const nameOf = (b: number) => (b === id && !added ? `Its own (${names[id] ?? id})` : (names[b] ?? (keyOf(b) !== String(b) ? nameOfKey(keyOf(b)) : String(b))));
+  const nameOf = (b: number) => b === CODE ? "My own rule" : (b === id && !added ? `Its own (${names[id] ?? id})` : (names[b] ?? (keyOf(b) !== String(b) ? nameOfKey(keyOf(b)) : String(b))));
 </script>
 
 <div class="window block handler">
@@ -341,6 +364,7 @@
         <span class="name">Works like</span>
         <select value="" disabled={readOnly} onchange={(e) => e.currentTarget.value !== "" && (parts = [editOf({ base: Number(e.currentTarget.value), keys: {} })])}>
           <option value="">None (no battle effect)</option>
+          <option value={String(CODE)}>My own rule</option>
           {#each bases as b}<option value={String(b.i)} disabled={noCode(b.i)}>{b.name}{noCode(b.i) ? " (no battle code)" : adjustable(b.i) ? " (numbers)" : ""}</option>{/each}
         </select>
       </label>
@@ -354,6 +378,7 @@
             <select value={String(p.base)} disabled={readOnly} onchange={(ev) => setBase(i, Number(ev.currentTarget.value))}>
               {#if !added && i === 0}<option value={String(id)}>{nameOf(id)}</option>{/if}
               {#if table === "moves" && i === 0 && id !== PLAIN}<option value={String(PLAIN)}>None (no battle effect)</option>{/if}
+              <option value={String(CODE)} disabled={blocked(CODE, i)}>My own rule</option>
               {#each bases.filter((b) => (b.i !== id || added) && !(table === "moves" && i === 0 && b.i === PLAIN)) as b}
                 <option value={String(b.i)} disabled={blocked(b.i, i)}>{b.name}{noCode(b.i) ? " (no battle code)" : adjustable(b.i) ? " (numbers)" : ""}</option>
               {/each}
@@ -363,7 +388,18 @@
             <button class="quiet" onclick={() => setBase(i, null)} title="Remove this effect">Remove</button>
           {/if}
         </div>
-        {#if conditions.length && e && !e.no_while}
+        {#if p.base === CODE}
+          <div class="points">
+            <span class="name">Runs when</span>
+            <div class="checks">
+              {#each POINTS as pt (pt.name)}
+                <label><input type="checkbox" checked={pointsOf(p).includes(pt.name)} disabled={readOnly} onchange={(ev) => togglePoint(i, pt.name, ev.currentTarget.checked)} /> {pt.label}</label>
+              {/each}
+            </div>
+          </div>
+          {#if !readOnly}<button onclick={() => makeRule(p)} disabled={!pointsOf(p).length}>Make the rule</button>{/if}
+        {/if}
+        {#if conditions.length && (p.base === CODE || (e && !e.no_while))}
           <label class="field works cond">
             <span class="name">Only while</span>
             <select value={p.values.while ?? ""} disabled={readOnly} onchange={(ev) => setValue(i, "while", ev.currentTarget.value)}>
@@ -394,13 +430,14 @@
                     {#each choices(k) as [v, l]}<option value={v}>{l}</option>{/each}
                   </select>
                 {/if}
-                {#if !isSame(e.keys[k], p.values[k])}
-                  <span class="muted small">Built in: {builtinLabel(e, k)}</span>
+                <!-- A general effect (Stat multiplier) has no original to compare with. -->
+                {#if !named.some(([, n]) => n === p.base) && !isSame(e.keys[k], p.values[k])}
+                  <span class="muted small">{names[p.base] ?? nameOf(p.base)}: {builtinLabel(e, k)}</span>
                 {/if}
               </label>
             {/each}
           </div>
-        {:else}
+        {:else if p.base !== CODE}
           <p class="muted note">No values to change.</p>
         {/if}
         {#if e?.notes.length && Object.keys(e.keys).length}
@@ -427,6 +464,15 @@
 </div>
 
 <style>
+  .points {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .checks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 0.25rem 1rem;
+  }
   .block {
     padding: 0.9rem 1rem;
   }

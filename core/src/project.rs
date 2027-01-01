@@ -323,7 +323,7 @@ impl Project {
         write_atomic(&path, text.as_bytes())
     }
 
-    pub(crate) fn table_path(&self, name: &str) -> PathBuf {
+    pub fn table_path(&self, name: &str) -> PathBuf {
         self.data.join("eidos/tables").join(format!("{name}.txt"))
     }
 

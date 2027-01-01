@@ -2529,6 +2529,25 @@ fn set_machine(state: State<AppState>, index: usize, mv: u16) -> Result<(), Stri
     kenon_core::machines::set(&bridge, index, mv).map_err(|e| e.to_string())
 }
 
+/// What a player finds (Pickup, special spots, Hidden Grottoes): the mod's,
+/// then the game's.
+#[tauri::command]
+async fn finds(
+    state: State<'_, AppState>,
+) -> Result<(kenon_core::finds::Finds, kenon_core::finds::Finds), String> {
+    let bridge = state.need_bridge()?;
+    Ok((
+        kenon_core::finds::read(&bridge),
+        kenon_core::finds::game(&bridge),
+    ))
+}
+
+#[tauri::command]
+fn set_finds(state: State<AppState>, finds: kenon_core::finds::Finds) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::finds::write(&bridge, &finds).map_err(|e| e.to_string())
+}
+
 /// Adds the next new TM (TM96 on), teaching `mv`; returns its index.
 #[tauri::command]
 fn add_machine(state: State<AppState>, mv: u16) -> Result<usize, String> {
@@ -4398,6 +4417,8 @@ pub fn run() {
             text_bank_names,
             machines,
             set_machine,
+            finds,
+            set_finds,
             add_machine,
             remove_last_machine,
             shops,

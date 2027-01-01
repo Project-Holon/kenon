@@ -7,13 +7,17 @@
 - **Editing**: Pokémon, moves, items, abilities, trainers, wild encounters, trades, sprites, icons, characters, walking sprites, textures, particles, music, sound effects and text. Maps, scripts, shops, starters, types, battle gimmicks, 3D models, new entries and `.nds` export are for Black and White only.
 - **ROM Hacks**: `Open a project` reads Black 2 and White 2 hacks, and hacks shared as a whole `.nds` ROM for all four games.
 
+### World
+- **Pickup and Hidden Finds**: Added a page for Pickup's items by level, the items of dust clouds and bridge shadows, how often shaking grass and the other spots appear, and what Hidden Grottoes hold and how often they refill. Requires eidos 0.3.2.
+
 ### ROM Hack Import
-- **Code Changes**: Converts TM and HM moves, item icons, Pokémon icon palettes, the type chart, added types, battle music by trainer class, moves with another move's effect or none, shiny odds, shiny locks, forgettable HMs and Triple Kick's power into the mod's own tables and rules. Works with hacks of every language.
-- **Left-Out Code**: Lists what the import cannot convert by what it is about, such as Pickup items or Hidden Grottoes, and marks code the hack's author added.
+- **Code Changes**: Converts TM and HM moves, item icons, Pokémon icon palettes, the type chart, added types, battle music by trainer class, moves with another move's effect or none, shiny odds, shiny locks, forgettable HMs, Triple Kick's power, Pickup items, special spots and Hidden Grottoes into the mod's own tables and rules. Works with hacks of every language.
+- **Left-Out Code**: Lists what the import cannot convert by what it is about, such as the summary screen, and marks code the hack's author added.
 - **Added Trainers**: Trainers, encounters and trades a hack adds are listed and can be edited.
 - **Archives and Overlays**: Fixed hacks with wrong archive sizes or padded overlays failing to import.
 
 ### Pokémon and Moves
+- **In Battle Values**: The value an effect has without a change names the move, ability or item it comes from, and general effects such as `Stat multiplier` no longer show one.
 - **Moves Without an Effect**: Added `None (no battle effect)` under `In battle`.
 
 ### Mods

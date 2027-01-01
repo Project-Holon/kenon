@@ -4,6 +4,9 @@
  "features": {
   "manifest eidos": "0.2.8",
   "rules bw2 table": "0.3.2",
+  "tables/pickup.txt": "0.3.2",
+  "tables/special_spots.txt": "0.3.2",
+  "tables/grottoes.txt": "0.3.2",
   "manifest limit.types": "0.2.8",
   "tables/ability_handlers.txt": "0.2.8",
   "tables/move_handlers.txt": "0.2.8",

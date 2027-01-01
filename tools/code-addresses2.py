@@ -30,6 +30,8 @@ NAMES = {
     "move_handlers": "gWazaHandlerRegistry",
     "ability_handlers": "gAbilityHandlerRegistry",
     "item_handlers": "gItemHandlerRegistry",
+    "pickup_common": "sPickupCommonItems",
+    "pickup_rare": "sPickupRareItems",
 }
 LANGUAGES = {"O": "", "D": "_de", "F": "_fr", "I": "_it", "S": "_es"}
 

@@ -2,6 +2,7 @@
 // view, and what each number stands for. The numbers are eidos's
 // (sdk/api enums, mod-events.md). A field that is not listed is a number.
 import type { RuleEvent, StateField } from "../modApi";
+import { BATTLE_VALUES, POINTS } from "../battlePoints.ts";
 
 /// What a number is: a name from the game's lists, one of a few choices, or
 /// plain.
@@ -54,6 +55,9 @@ export const CHOICES: Record<Kind, [number, string][]> = {
   moveSlot: seq("Move 1", "Move 2", "Move 3", "Move 4"),
   terrain: seq("None", "Misty", "Grassy", "Electric", "Psychic"),
   weather: seq("None", "Sun", "Rain", "Hail", "Sandstorm"),
+  codeKind: [[0, "Move"], [4, "Ability"], [5, "Item"], [1, "Field effect"], [2, "Side effect"]],
+  point: POINTS.map((p): [number, string] => [p.id, p.label]),
+  battleValue: BATTLE_VALUES,
 };
 
 /// Events, in the order they are offered.
@@ -256,7 +260,8 @@ const FIELDS: Record<string, [title: string, kind?: Kind]> = {
   play_seconds: ["Play time (seconds)"],
   player: ["Player number"],
   pocket: ["Bag pocket number"],
-  point: ["Battle event number"],
+  point: ["Moment", "point"],
+  "battle.code.kind": ["Belongs to a", "codeKind"],
   prev_zone: ["Area before", "zone"],
   price: ["Price"],
   rate: ["Catch rate (%)"],
@@ -415,8 +420,8 @@ const STATES: Record<string, [title: string, kind?: Kind, of?: Kind]> = {
   national_dex: ["Has the National Pokédex", "yesno"],
   battle_style: ["Battle style (number)"],
   work: ["Script variable", "number", "number"],
-  battle_value: ["Battle value", "number", "number"],
-  battle_ratio: ["Battle value × n/4096", "number", "number"],
+  battle_value: ["Battle value", "number", "battleValue"],
+  battle_ratio: ["Battle value, multiplied by n/4096", "number", "battleValue"],
   battle_work: ["Battle code memory", "number", "number"],
   battle_terrain: ["Terrain", "terrain"],
   battle_terrain_turns: ["Terrain turns left"],

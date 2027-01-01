@@ -149,6 +149,21 @@ fn from_english(game_code: &str, region: &str, addr: u32) -> Option<u32> {
         .map(|r| r.target + (addr - r.start))
 }
 
+/// Where a function is in the cartridge, by its name: the region, the
+/// address and the size.
+pub fn find(game_code: &str, name: &str) -> Option<(&'static str, u32, u32)> {
+    if !knows(game_code) {
+        return None;
+    }
+    let mut all = table(game_code).functions.values().flatten();
+    let f = all.find(|f| f.name == name)?;
+    Some((
+        &f.region,
+        from_english(game_code, &f.region, f.address)?,
+        f.size,
+    ))
+}
+
 /// The function that holds `addr` in a region (`arm9`, `ov093`) of the
 /// cartridge, and where it starts there.
 pub fn function_at(game_code: &str, region: &str, addr: u32) -> Option<(&'static Function, u32)> {

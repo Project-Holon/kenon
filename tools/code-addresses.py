@@ -44,6 +44,9 @@ TABLES = [
     ("move_handlers", 93, 0x021F3030, 0x102 * 8, None, 0),
     ("ability_handlers", 93, 0x021F0E74, 0x9E * 8, None, 0),
     ("item_handlers", 93, 0x021F1EA4, 0xAC * 8, None, 0),
+    # Pickup's items by level (overlay 92, EVENT_BATTLE_RETURN).
+    ("pickup_common", 92, 0x021B9D6E, 18 * 2, None, 0),
+    ("pickup_rare", 92, 0x021B9D58, 11 * 2, None, 0),
     # Shops (overlay 21; eidos docs/game-tables.md): the 26 Poke Mart lists
     # (pointers to u16 item lists, one count byte each) and the 3 Battle
     # Subway prize lists (pointers to {u32 item, u32 price} rows).

@@ -20,6 +20,7 @@ export type Category =
   | { id: string; label: string; kind: "types" }
   | { id: string; label: string; kind: "machines" }
   | { id: string; label: string; kind: "shops" }
+  | { id: string; label: string; kind: "finds" }
   | { id: string; label: string; kind: "starters" }
   | { id: string; label: string; kind: "gimmicks" }
   | { id: string; label: string; kind: "models" }
@@ -108,6 +109,7 @@ export const GROUPS: Group[] = [
       { id: "trades", label: "In-game trades", kind: "table", tables: ["trades"] },
       { id: "starters", label: "Starters", kind: "starters" },
       { id: "shops", label: "Shops", kind: "shops" },
+      { id: "finds", label: "Pickup and hidden finds", kind: "finds" },
       { id: "models", label: "3D models", kind: "models" },
     ],
   },

@@ -14,6 +14,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::modcode;
 use crate::project::Project;
 
 /// The copy that came with this kenon (eidos sdk/handler_params.json); the
@@ -155,6 +156,20 @@ impl Params {
     }
 }
 
+/// The `code` part of a line: the mod's own rules or code answer the battle
+/// events it names, which are its key `points`.
+pub const CODE: usize = 0x2_0000;
+pub const POINTS: &str = "points";
+
+/// The battle events a `code` part can name.
+pub fn points() -> Vec<&'static str> {
+    modcode::RULES_TABLE
+        .lines()
+        .filter_map(|l| l.strip_prefix("point "))
+        .map(str::trim)
+        .collect()
+}
+
 /// One base of a line and the numbers changed in it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Part {
@@ -229,6 +244,21 @@ fn parse_base(word: &str) -> Option<usize> {
 
 fn parse_part(text: &str) -> Option<Part> {
     let mut words = text.split_whitespace();
+    if text.trim_start().starts_with("code ") {
+        let (keys, points): (Vec<&str>, Vec<&str>) = words.skip(1).partition(|w| w.contains('='));
+        let known = self::points();
+        // (one named by its number stays as it is written)
+        if points.is_empty() || points.iter().any(|p| !known.contains(p)) {
+            return None;
+        }
+        let mut keys: BTreeMap<String, String> = keys
+            .iter()
+            .filter_map(|w| w.split_once('='))
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        keys.insert(POINTS.into(), points.join(" "));
+        return Some(Part { base: CODE, keys });
+    }
     let base = parse_base(words.next()?)?;
     let keys = words
         .filter_map(|w| w.split_once('='))
@@ -247,7 +277,10 @@ fn format_row(row: &Row) -> String {
         .iter()
         .map(|p| {
             let mut s = entry_key(p.base);
-            for (k, v) in &p.keys {
+            if p.base == CODE {
+                s = format!("code {}", p.keys.get(POINTS).map_or("", String::as_str));
+            }
+            for (k, v) in p.keys.iter().filter(|(k, _)| *k != POINTS) {
                 s.push_str(&format!(" {k}={v}"));
             }
             s
@@ -435,6 +468,23 @@ pub fn set(
         if let Some(p) = out.iter().find(|p| clash(params, p.base, part.base)) {
             return Err(format!("{} and {} cannot be combined", p.base, part.base));
         }
+        if part.base == CODE {
+            let given = part.keys.get(POINTS).cloned().unwrap_or_default();
+            let known = points();
+            let chosen: Vec<&str> = given.split_whitespace().collect();
+            if chosen.is_empty() {
+                return Err("pick when the rule runs".into());
+            }
+            if let Some(p) = chosen.iter().find(|p| !known.contains(p)) {
+                return Err(format!("there is no battle event {p}"));
+            }
+            let mut keys = BTreeMap::from([(POINTS.to_string(), chosen.join(" "))]);
+            if let Some(v) = part.keys.get(WHILE).filter(|v| !v.is_empty()) {
+                keys.insert(WHILE.into(), check_value(&params.keys, WHILE, v)?);
+            }
+            out.push(Part { base: CODE, keys });
+            continue;
+        }
         let builtin = params
             .entries
             .get(entry_key(part.base))
@@ -606,14 +656,37 @@ mod tests {
     }
 
     #[test]
+    fn a_line_with_battle_code() {
+        let row = parse_row("167 + code power_ratio while=rain").unwrap();
+        assert_eq!((row[0].base, row[1].base), (167, CODE));
+        assert_eq!(row[1].keys[POINTS], "power_ratio");
+        assert_eq!(format_row(&row), "167 + code power_ratio while=rain");
+        let two = parse_row("code entry turn_end").unwrap();
+        assert_eq!(format_row(&two), "code entry turn_end");
+        // no moment, or one by its number: the line stays the user's
+        assert!(parse_row("code 0x55").is_none());
+        assert!(parse_row("code while=rain").is_none());
+        let dir = tempfile::tempdir().unwrap();
+        let project = Project::create(dir.path(), "test", None).unwrap();
+        let p = params("ability", None).unwrap();
+        set(&project, "ability", &p, 165, Some(two.clone())).unwrap();
+        assert_eq!(rows(&project, "ability")[&165], two);
+        let none = Part {
+            base: CODE,
+            keys: BTreeMap::new(),
+        };
+        assert!(set(&project, "ability", &p, 165, Some(vec![none])).is_err());
+    }
+
+    #[test]
     fn lines_with_code_stay() {
         let dir = tempfile::tempdir().unwrap();
         let project = Project::create(dir.path(), "test", None).unwrap();
         let p = params("ability", None).unwrap();
         let path = project.table_path("ability_handlers");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, "166 = 33 + code entry turn_end\n").unwrap();
-        let line = "33 + code entry turn_end";
+        std::fs::write(&path, "166 = 33 + code 0x55 turn_end\n").unwrap();
+        let line = "33 + code 0x55 turn_end";
         set(&project, "ability", &p, 165, parse_row("22")).unwrap();
         assert_eq!(own_lines(&project, "ability")[&166], line);
         // Not replaced by an edit, moved down with its entry.

@@ -17,7 +17,7 @@ use crate::code::{CodeImages, Image};
 use crate::codenames;
 use crate::pair::Pair;
 use crate::type_pictures::{self, TypeLook};
-use crate::{handlers, machines, species_add, trainer_music, types};
+use crate::{finds, handlers, machines, species_add, trainer_music, types};
 
 /// The code a step took care of, by image and address.
 pub type Covered = Vec<(Image, Range<u32>)>;
@@ -44,6 +44,7 @@ pub fn carry(mine: &Bridge, hack: &Bridge) -> Result<Carried, Error> {
     type_chart(mine, hack, old, new, &mut out)?;
     move_effects(mine, old, new, &mut out)?;
     trainer_songs(mine, old, new, &mut out)?;
+    found_items(mine, old, new, &mut out)?;
     for spot in &SPOTS {
         rule(mine, old, new, spot, &mut out)?;
     }
@@ -410,6 +411,56 @@ fn rule(
     Ok(())
 }
 
+/// Pickup, the spots on the way and Hidden Grottoes (crate::finds).
+fn found_items(
+    mine: &Bridge,
+    old: &CodeImages,
+    new: &CodeImages,
+    out: &mut Carried,
+) -> Result<(), Error> {
+    let pair = mine.pair();
+    let (was, _) = finds::of_code(old, pair);
+    let (is, from) = finds::of_code(new, pair);
+    if was == is {
+        return Ok(());
+    }
+    for (label, changed) in [
+        (
+            "Pickup items",
+            (&was.pickup_common, &was.pickup_rare) != (&is.pickup_common, &is.pickup_rare),
+        ),
+        (
+            "Shaking grass, dust clouds and shadows",
+            (was.spot_steps, was.spot_chance) != (is.spot_steps, is.spot_chance)
+                || [
+                    &was.dust,
+                    &was.dust_rare,
+                    &was.dust_last,
+                    &was.shadow,
+                    &was.shadow_rare,
+                ] != [
+                    &is.dust,
+                    &is.dust_rare,
+                    &is.dust_last,
+                    &is.shadow,
+                    &is.shadow_rare,
+                ],
+        ),
+        (
+            "Hidden Grottoes",
+            (was.grotto_steps, was.grotto_chance, &was.grottoes)
+                != (is.grotto_steps, is.grotto_chance, &is.grottoes),
+        ),
+    ] {
+        if changed {
+            out.done.push(label.into());
+        }
+    }
+    finds::write(mine, &finds::from_hack(is, &was))?;
+    out.covered.extend(from);
+    Ok(())
+}
+
 /// The battle song of each trainer class, as the hack's own code picks it,
 /// for every trainer of a class that has another one.
 fn trainer_songs(
@@ -419,21 +470,28 @@ fn trainer_songs(
     out: &mut Carried,
 ) -> Result<(), Error> {
     let pair = mine.pair();
-    let was = trainer_music::songs_by_code(old, pair);
-    let (Some((was, _)), Some((is, from))) = (was, trainer_music::songs_by_code(new, pair)) else {
+    let (Some(was), Some(is)) = (
+        trainer_music::songs_by_code(old, pair),
+        trainer_music::songs_by_code(new, pair),
+    ) else {
         return Ok(());
     };
-    if was == is {
+    if was.songs == is.songs {
         return Ok(());
     }
-    let done = trainer_music::set_by_class(mine, &is)?;
+    let done = trainer_music::set_by_class(mine, &is.songs)?;
     if done == 0 {
         return Ok(());
     }
     out.done.push(format!("Battle music: {done} trainers"));
-    out.covered.extend(from);
-    if let Some((image, at)) = old.table_at("fn_trainer_song") {
-        out.covered.push((image, at..at + 148));
+    // How a battle opens has no setting: a hack that changes that too stays
+    // on the list.
+    if was.effects == is.effects {
+        out.covered.extend(is.from);
+        // Code the songs moved out of the way of, and never reach now.
+        if let Some((image, at)) = old.table_at("fn_trainer_song") {
+            out.covered.push((image, at..at + 148));
+        }
     }
     Ok(())
 }

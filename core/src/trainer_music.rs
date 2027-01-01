@@ -477,13 +477,22 @@ pub fn class_songs(bridge: &Bridge) -> Vec<u16> {
     bridge
         .code()
         .and_then(|code| songs_by_code(code, bridge.pair()))
-        .map_or_else(Vec::new, |(songs, _)| songs)
+        .map_or_else(Vec::new, |p| p.songs)
+}
+
+/// What the function picks by class.
+pub(crate) struct Picked {
+    pub songs: Vec<u16>,
+    /// How the battle opens.
+    pub effects: Vec<u16>,
+    /// The code and the data that decide it.
+    pub from: Covered,
 }
 
 /// The song of each class as the cartridge's own function picks it
 /// (`ENCEFF_SelectEffectAndBgmForTrainer`), and the code and data that
 /// decide it.
-pub(crate) fn songs_by_code(code: &CodeImages, pair: Pair) -> Option<(Vec<u16>, Covered)> {
+pub(crate) fn songs_by_code(code: &CodeImages, pair: Pair) -> Option<Picked> {
     let (image, function) = code.table_at("fn_trainer_song")?;
     let at = |name| code.table_at(name).map(|t| t.1);
     let (field, kind) = (at("fn_trainer_field")?, at("fn_trainer_kind")?);
@@ -495,12 +504,13 @@ pub(crate) fn songs_by_code(code: &CodeImages, pair: Pair) -> Option<(Vec<u16>, 
     let images = [image, Image::Arm9];
     let (effect, song) = (thumb::SCRATCH, thumb::SCRATCH + 4);
     let mut out = Vec::new();
+    let mut effects = Vec::new();
     let mut from: Covered = Vec::new();
     for class in 0..classes {
         let mut run = thumb::Run::new(code, &images);
         // what BTL_SETUP_Init puts there first
         run.set_u16(song, WILD_SONG)?;
-        run.call(function, [0, 0, effect, song], &|to| {
+        run.call(function, [0, 0, effect, song], &|to, _| {
             if to == field {
                 // the trainer's record: its class is asked for
                 thumb::Call::Answer(class)
@@ -512,9 +522,19 @@ pub(crate) fn songs_by_code(code: &CodeImages, pair: Pair) -> Option<(Vec<u16>, 
             }
         })?;
         out.push(run.u16_at(song)?);
-        from.extend(run.reads.iter().map(|&(i, a, n)| (i, a..a + n)));
+        effects.push(run.u16_at(effect)?);
+        from.extend(
+            run.reads
+                .iter()
+                .chain(&run.ran)
+                .map(|&(i, a, n)| (i, a..a + n)),
+        );
     }
-    Some((out, from))
+    Some(Picked {
+        songs: out,
+        effects,
+        from,
+    })
 }
 
 /// Gives trainers the songs a ROM hack gives their classes. Returns how many

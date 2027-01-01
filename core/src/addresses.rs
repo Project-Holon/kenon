@@ -30,6 +30,7 @@ fn image(name: &str) -> Image {
         "shop_counts" | "shop_lists" | "bp_counts" | "bp_lists" | "trainer_music" => {
             Image::Overlay(21)
         }
+        "pickup_common" | "pickup_rare" => Image::Overlay(92),
         "tile_normals" | "tile_dists" => Image::Overlay(21),
         "lift_anims" | "lift_flip" | "lift_zones" | "lift_areas" => Image::Overlay(43),
         _ => Image::Arm9,

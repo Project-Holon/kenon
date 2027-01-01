@@ -135,3 +135,53 @@ fn a_table_rule_needs_the_eidos_that_runs_it() {
         );
     }
 }
+
+#[test]
+fn what_a_player_finds() {
+    use kenon_core::finds;
+    let Some((b, _dir)) = bridge(&["black2", "white2"]) else {
+        return;
+    };
+    let game = finds::game(&b);
+    println!("{game:?}");
+    assert_eq!((game.pickup_common[0], game.pickup_rare[2]), (17, 221));
+    assert_eq!((game.dust[0], game.dust.len()), (548, 17));
+    assert_eq!(
+        (game.dust_rare[9], game.dust_last.as_slice()),
+        (110, &[229][..])
+    );
+    assert_eq!(
+        (game.shadow.len(), game.shadow_rare.as_slice()),
+        (6, &[571][..])
+    );
+    assert_eq!((game.spot_steps, game.spot_chance), (None, None));
+    assert_eq!(
+        (game.grotto_steps, game.grotto_chance),
+        (Some(256), Some(5))
+    );
+    assert_eq!(game.grottoes.len(), 20);
+    let weights = [1, 4, 15, 1, 4, 10, 25, 1, 4, 10, 25];
+    assert!(game.grottoes.values().all(|w| *w == weights));
+
+    // What the mod changes, and only that, goes into its tables.
+    let mut mine = game.clone();
+    mine.pickup_common[2] = 288;
+    mine.dust = vec![72, 73, 73];
+    (mine.spot_steps, mine.spot_chance) = (Some(0), Some(100));
+    mine.grotto_steps = Some(1);
+    mine.grotto_all = vec![1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0];
+    finds::write(&b, &mine).unwrap();
+    assert_eq!(finds::read(&b), mine);
+    let text = |t| std::fs::read_to_string(b.project().unwrap().table_path(t)).unwrap();
+    assert_eq!(text("pickup"), "# Written by kenon.\ncommon.3 = 288\n");
+    assert_eq!(
+        text("special_spots"),
+        "# Written by kenon.\nsteps = 0\nchance = 100\ndust = 72 73 73\n"
+    );
+    assert_eq!(
+        text("grottoes"),
+        "# Written by kenon.\nsteps = 1\nall = 1 1 1 0 0 0 0 0 0 0 0\n"
+    );
+    finds::write(&b, &game).unwrap();
+    assert!(!b.project().unwrap().table_path("pickup").exists());
+}
