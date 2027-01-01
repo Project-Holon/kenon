@@ -170,12 +170,31 @@ const ABILITIES: Kind = Kind {
     icons: None,
 };
 
+/// A new trainer also gets a party, its speech and its place in the trainers'
+/// shared script (trainer_add.rs). Beaten trainer `n` is event flag 1420 + n,
+/// and the flags from 2400 on are the game's own (Hall of Fame, Fly places).
+const TRAINERS: Kind = Kind {
+    table: "trainers",
+    has_record: true,
+    limit: "",
+    last: 615,
+    ceiling: 979,
+    name_bank: 190,
+    enum_name: "trainer",
+    texts: &[Text {
+        bank: 190,
+        per_id: 1,
+        line: Line::Name,
+    }],
+    icons: None,
+};
+
 /// The text archive (a/0/0/2).
 const TEXT_ARC: u16 = 2;
 
 /// The kind of content a table holds, when new entries can be added to it.
 pub fn kind(table: &str) -> Option<&'static Kind> {
-    [&MOVES, &ITEMS, &ABILITIES]
+    [&MOVES, &ITEMS, &ABILITIES, &TRAINERS]
         .into_iter()
         .find(|k| k.table == table)
 }
@@ -355,6 +374,10 @@ pub fn add_at(
     if k.table == "items" {
         crate::balls::item_added(bridge, id, from)?;
     }
+    if k.table == TRAINERS.table {
+        bridge.invalidate();
+        crate::trainer_add::added(bridge, id, from)?;
+    }
     // The limit last: until it is written the port ignores the new id.
     set_limit(project, k, Some(id))?;
     bridge.invalidate();
@@ -407,6 +430,9 @@ pub fn remove(bridge: &Bridge, table: &str, id: usize) -> Result<Removed, Error>
     }
     if k.table == "moves" && crate::move_kinds::removed(project, id)? {
         report.updated.push("Move kinds".into());
+    }
+    if k.table == TRAINERS.table {
+        crate::trainer_add::removed(bridge, id)?;
     }
     crate::templates::removed(project, k.table, id)?;
     if k.table == ABILITIES.table {

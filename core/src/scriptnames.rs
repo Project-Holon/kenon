@@ -30,6 +30,10 @@ const MAP_VARS: RangeInclusive<u32> = 0x4000..=0x401F;
 const FREE_FLAGS: RangeInclusive<u32> = 2500..=2719;
 /// The same for variables. The save has 0x13E of them.
 const FREE_VARS: RangeInclusive<u32> = 0x40E8..=0x410F;
+/// The game sets flag 1420 + n when trainer n is beaten
+/// (EVENT_TRAINER_SetDefeatedFlag). The last is trainer 979's, the last one a
+/// mod can add (content.rs).
+const TRAINER_FLAGS: RangeInclusive<u32> = 1421..=2399;
 /// The game clears these each day.
 const DAILY_FLAGS: RangeInclusive<u32> = 2720..=2911;
 /// A movement list's name has this many moves at most.
@@ -787,6 +791,8 @@ fn help(meaning: &str, file: u16, n: u32) -> String {
         "Cleared when a map is entered"
     } else if meaning == "flag" && DAILY_FLAGS.contains(&n) {
         "Cleared each day"
+    } else if meaning == "flag" && TRAINER_FLAGS.contains(&n) {
+        "On when a trainer is beaten"
     } else {
         ""
     };
@@ -1074,7 +1080,7 @@ fn uses_of(u: &Use, add: &mut dyn FnMut(&'static str, u32, bool)) {
                 let Value::Num(n) = *value else { continue };
                 if saved(n) && scripttext::takes_variable(arg.kind) {
                     add("variable", n, help.result() == Some(i) || i == 0);
-                } else if arg.meaning.as_deref() == Some("flag") {
+                } else if arg.meaning.as_deref() == Some("flag") && !scripttext::is_variable(n) {
                     add("flag", n, !reads_flag);
                 }
             }

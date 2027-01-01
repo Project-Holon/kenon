@@ -110,6 +110,7 @@ pub mod texedit;
 pub mod texsets;
 pub mod text_from;
 pub mod thumb;
+pub mod trainer_add;
 pub mod trainer_mons;
 pub mod trainer_music;
 pub mod trainer_picture;

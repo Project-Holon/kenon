@@ -150,7 +150,7 @@ export function flagNote(flag: number, kind: "npc" | "hidden" | "item" | "traine
   if (flag <= 99) return `${base}, cleared each time the map is entered: ${kind === "npc" || kind === "trainer" ? "the person" : "the item"} comes back`;
   if (kind === "hidden") return `${base}, set when it is picked up`;
   if (kind === "item") return `${base}, set when the item is taken`;
-  if (flag >= 1420 && flag < 1420 + 1000) {
+  if (flag >= 1420 && flag < 1420 + 980) {
     return `${base}, set when trainer ${flag - 1420} is beaten`;
   }
   return `${base}, the person is gone once it is set`;

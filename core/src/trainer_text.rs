@@ -243,3 +243,65 @@ pub fn add_trainer_line(
         text: text.to_string(),
     })
 }
+
+/// Gives the index an entry for every trainer up to `trainer`. One with no
+/// line points past the rows.
+pub fn extend(bridge: &Bridge, trainer: u16) -> Result<(), Error> {
+    let t = tables(bridge)?;
+    let mut index = t.index.clone();
+    let none = (t.rows.len() as u16).to_le_bytes();
+    while index.len() / 2 <= trainer as usize {
+        index.extend_from_slice(&none);
+    }
+    if index.len() == t.index.len() {
+        return Ok(());
+    }
+    let member = Member {
+        arc: INDEX_ARCHIVE,
+        index: 0,
+    };
+    catalog::write_member(bridge, member, &index)
+}
+
+/// Takes every line of a trainer away: the rows, their texts, and the later
+/// rows' places.
+pub fn remove_lines(bridge: &Bridge, trainer: u16) -> Result<(), Error> {
+    let t = tables(bridge)?;
+    if trainer as usize >= t.index.len() / 2 {
+        return Ok(());
+    }
+    let lines = t.lines(trainer)?;
+    let Some(&(first, _)) = lines.first() else {
+        return Ok(());
+    };
+    let gone = lines.len() * ROW;
+    let mut rows = t.rows.clone();
+    rows.drain(first..first + gone);
+    let mut index = t.index.clone();
+    for n in 0..index.len() / 2 {
+        let v = rd16(&index, n * 2).map_or(0, usize::from);
+        let moved = if n == trainer as usize {
+            rows.len()
+        } else if v > first {
+            v - gone
+        } else {
+            v
+        };
+        index[n * 2..n * 2 + 2].copy_from_slice(&(moved as u16).to_le_bytes());
+    }
+    let bank_member = Member {
+        arc: BANK_ARCHIVE,
+        index: BANK as usize,
+    };
+    let mut bank =
+        msg::Bank::parse(&bridge.member(bank_member)?).map_err(|e| Error::Format(e.to_string()))?;
+    let section = bank
+        .sections
+        .first_mut()
+        .ok_or_else(|| Error::Format("the bank has no text".into()))?;
+    section.messages.drain(first / ROW..(first + gone) / ROW);
+    let table = |arc: u16| Member { arc, index: 0 };
+    catalog::write_member(bridge, table(ROWS_ARCHIVE), &rows)?;
+    catalog::write_member(bridge, table(INDEX_ARCHIVE), &index)?;
+    catalog::write_member(bridge, bank_member, &bank.build())
+}

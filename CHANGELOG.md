@@ -21,6 +21,7 @@
 - **One Line of Saves**: Added `History`: every save is a point with the changes it made, and the mod can go back to any of them. Works for existing mods from the first time they open.
 
 ### World
+- **New Trainers**: `New` on the Trainers page adds a trainer with a party, speech and sprite of its own, up to 364 of them.
 - **Flags**: Added a page with every flag, its name, the scripts and people that use it, and the free ones. Flags 1 to 99 are marked as cleared each time a map is entered.
 - **Invisible Characters**: `Invisible` in the character list places a person the player cannot see but can talk to.
 - **Pickup and Hidden Finds**: Added a page for Pickup's items by level, the items of dust clouds and bridge shadows, how often shaking grass and the other spots appear, and what Hidden Grottoes hold and how often they refill. Requires eidos 0.3.2.

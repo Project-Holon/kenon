@@ -48,6 +48,12 @@ flag | 150 | Talked to the Move Reminder
 flag | 153 | Saved the Day-Care Man
 flag | 154 | Talked to the mayor, Black City
 flag | 155 | Talked to the mayor, White Forest
+flag | 156 | Got the prize for 5 other Trainers, Trade center
+flag | 157 | Got the prize for 10 other Trainers, Trade center
+flag | 158 | Got the prize for 20 other Trainers, Trade center
+flag | 159 | Got the prize for 30 other Trainers, Trade center
+flag | 160 | Got the prize for 40 other Trainers, Trade center
+flag | 161 | Got the prize for 50 other Trainers, Trade center
 flag | 162 | Talked about trades, Trade center
 flag | 163 | Got the Exp. Share, Battle Company
 flag | 164 | Got the Lemonade, Castelia City
@@ -173,6 +179,10 @@ flag | 292 | Met the Maid who buys mushrooms
 flag | 293 | Met the ore collector
 flag | 294 | Met the billionaire
 flag | 295 | Told about the cruise, Royal Unova
+flag | 296 | Beat the Ferris wheel partner again, spring
+flag | 297 | Beat the Ferris wheel partner again, summer
+flag | 298 | Beat the Ferris wheel partner again, autumn
+flag | 299 | Beat the Ferris wheel partner again, winter
 flag | 300 | Finished the Dragonspiral Tower story
 flag | 301 | Got the type-boosting item, Nacrene City
 flag | 302 | Told about the Pokémon League entrance

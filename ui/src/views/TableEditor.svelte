@@ -113,7 +113,7 @@
 
   // New entries: moves and items a mod adds after the game's own
   // (core/src/content.rs). `added` is null for other tables.
-  const ADDS: Record<string, string> = { moves: "move", items: "item" };
+  const ADDS: Record<string, string> = { moves: "move", items: "item", trainers: "trainer" };
   const noun = $derived(ADDS[tables[0]] ?? null);
   let added = $state<{ last: number; ids: number[]; ceiling: number } | null>(null);
   let dialog = $state<{ mode: "add" | "remove" } | null>(null);

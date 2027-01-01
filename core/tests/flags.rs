@@ -16,6 +16,10 @@ fn flags_with_their_uses() {
     let map: Vec<_> = flags.iter().filter(|f| f.named.number <= 99).collect();
     assert!(!map.is_empty() && map.iter().all(|f| f.named.name.is_empty()));
     assert!(map[0].named.help.contains("Cleared when a map is entered"));
+    // A script that takes its flag from a variable names no flag, and the
+    // ones it works out are named by hand.
+    assert!(flags.iter().all(|f| f.named.number < 2912));
+    assert!((156..=161).chain(296..=299).all(|n| of(n).is_some()));
     assert!(!free.is_empty() && free.iter().all(|n| of(*n).is_none()));
     println!("{} flags, {} free", flags.len(), free.len());
 }
