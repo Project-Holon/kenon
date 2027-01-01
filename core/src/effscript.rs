@@ -567,6 +567,13 @@ fn hex(b: &[u8]) -> String {
 
 /// A text form's binary, or the first error with its line number.
 pub fn assemble(text: &str) -> Result<Vec<u8>, String> {
+    assemble_lines(text).map(|(b, _)| b)
+}
+
+/// As [`assemble`], with where each command and end went: (its offset in the
+/// binary, its line, from 1).
+#[allow(clippy::type_complexity)]
+pub fn assemble_lines(text: &str) -> Result<(Vec<u8>, Vec<(usize, usize)>), String> {
     enum Line<'a> {
         Variant(&'a str, Vec<u8>),
         Label(&'a str),
@@ -713,7 +720,11 @@ pub fn assemble(text: &str) -> Result<Vec<u8>, String> {
             rec[4..].copy_from_slice(extra);
         }
     }
+    let mut at = Vec::new();
     for (no, l) in &lines {
+        if matches!(l, Line::Command(..) | Line::End(_)) {
+            at.push((out.len(), *no));
+        }
         match l {
             Line::Pad(p) => out[1..HEADER].copy_from_slice(p),
             Line::Command(id, args) => {
@@ -744,7 +755,7 @@ pub fn assemble(text: &str) -> Result<Vec<u8>, String> {
             _ => {}
         }
     }
-    Ok(out)
+    Ok((out, at))
 }
 
 /// A decimal (signed) or 0x hex number as the u32 the game reads.

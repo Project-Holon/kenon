@@ -7,7 +7,22 @@
 - **Editing**: Pokémon, moves, items, abilities, trainers, wild encounters, trades, sprites, icons, characters, walking sprites, textures, particles, music, sound effects and text. Maps, scripts, shops, starters, types, battle gimmicks, 3D models, new entries and `.nds` export are for Black and White only.
 - **ROM Hacks**: `Open a project` reads Black 2 and White 2 hacks, and hacks shared as a whole `.nds` ROM for all four games.
 
+### Templates
+- **Later Generations**: Added `Templates`: 376 Pokémon, their forms, Mega Evolutions and Gigantamax forms, 375 moves, 151 abilities and 275 items of generations 6 to 9, with stats, learnsets, evolutions, sprites, icons, walking sprites, cries, animations and names in five languages. Pick single entries or whole lists, for a new project or an open one.
+- **Conflicts**: Names and numbers the mod already uses are listed before anything is added.
+- **Fixed Numbers**: Template entries have the same number in every mod.
+- **Walking Sprites**: Templates include walking sprites for Victini to Genesect.
+
+### Move Animations
+- **Timeline**: Added `Move animations`: camera, Pokémon, particles, background and sound on separate tracks, with settings by name, undo, and the script as text beside it.
+- **Live Battle**: The animation plays in the page, with any two Pokémon, place, hour, season, weather and terrain, and frame-by-frame steps. Requires eidos 0.3.2.
+
+### History
+- **One Line of Saves**: Added `History`: every save is a point with the changes it made, and the mod can go back to any of them. Works for existing mods from the first time they open.
+
 ### World
+- **Flags**: Added a page with every flag, its name, the scripts and people that use it, and the free ones. Flags 1 to 99 are marked as cleared each time a map is entered.
+- **Invisible Characters**: `Invisible` in the character list places a person the player cannot see but can talk to.
 - **Pickup and Hidden Finds**: Added a page for Pickup's items by level, the items of dust clouds and bridge shadows, how often shaking grass and the other spots appear, and what Hidden Grottoes hold and how often they refill. Requires eidos 0.3.2.
 
 ### ROM Hack Import
@@ -18,7 +33,16 @@
 
 ### Pokémon and Moves
 - **In Battle Values**: The value an effect has without a change names the move, ability or item it comes from, and general effects such as `Stat multiplier` no longer show one.
+- **More Ways to Evolve**: Added level, item and trade evolutions with conditions: friendship, held item, known move, time, rain, place, party, gender, nature and chance. Forms have their own, on their `Forms` tab. Requires eidos 0.3.2.
+- **Longer Level-Up Lists**: A Pokémon can learn up to 63 moves by level, up from 25. More than 25 require eidos 0.3.2, and an exported `.nds` ROM keeps the last 25.
+- **Trainer Animations**: Trainer front sprites take a GIF or separate frames, as Pokémon do.
+- **Terrain Pictures**: Terrains take one of the game's effect backgrounds or a PNG.
+- **Removing Entries**: Removing a Pokémon, move, item or ability no longer renumbers the ones after it.
+- **Footprints**: Renamed the page that was called `Pokedex icons`.
 - **Moves Without an Effect**: Added `None (no battle effect)` under `In battle`.
+
+### Testing
+- **Test Options**: `Test options` sets up the test save before `Test in game`: the party with forms, moves and items, a wild or trainer battle to start in, the Bag, money, badges, the National Pokédex, flags, and the date and time.
 
 ### Mods
 - **Rules and Tables by Name**: Added a picking view: events, conditions, actions, Pokémon, moves, items, areas and settings are chosen from lists. `Pick` and `Text` switch between both views of the same file at any time.

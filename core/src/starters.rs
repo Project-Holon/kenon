@@ -176,15 +176,10 @@ pub fn set(bridge: &Bridge, s: &Starters) -> Result<(), Error> {
     let project = bridge
         .project()
         .ok_or_else(|| Error::BadPath("no project is open".into()))?;
-    let last = crate::species_add::layout(bridge)
-        .last
-        .max(crate::species_add::LAST_GAME);
+    let added = crate::species_add::layout(bridge).species;
     for &sp in &s.species {
-        if sp == 0
-            || sp as usize > last
-            || (sp as usize > crate::species_add::LAST_GAME
-                && (sp as usize) < crate::species_add::FIRST_NEW)
-        {
+        let s = sp as usize;
+        if !(1..=crate::species_add::LAST_GAME).contains(&s) && !added.contains(&s) {
             return Err(Error::BadPath(format!("{sp} is not a Pokemon")));
         }
     }

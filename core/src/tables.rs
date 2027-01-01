@@ -21,6 +21,10 @@ use crate::pair::Pair;
 
 const SCHEMAS: &str = include_str!("schemas.json");
 
+/// The most moves a level-up list holds in the game, and in eidos from 0.3.2.
+pub const GAME_LEVEL_MOVES: usize = 25;
+pub const LEVEL_MOVES: usize = 63;
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Schemas {
@@ -445,6 +449,23 @@ pub fn record(bridge: &Bridge, id: &str, index: usize, season: usize) -> Result<
             crate::wild_forms::overlay(p, index, season, &mut r);
         }
     }
+    // Abilities past a byte are in eidos's species_abilities table.
+    if id == "species" {
+        let line = crate::species_abilities::of(bridge, index);
+        for s in &mut r.sections {
+            let Section::Fields { values, .. } = s else {
+                continue;
+            };
+            for (i, f) in crate::species_abilities::FIELDS.iter().enumerate() {
+                if let Some(v) = values.iter_mut().find(|v| v.key == *f) {
+                    v.max = crate::species_abilities::LAST as i64;
+                    if let Some(line) = line {
+                        v.value = line[i] as i64;
+                    }
+                }
+            }
+        }
+    }
     Ok(r)
 }
 
@@ -482,7 +503,7 @@ pub fn record_of(
                 columns: columns(&e.fields),
                 rows,
                 fixed: false,
-                max_rows: 25,
+                max_rows: LEVEL_MOVES,
             });
         }
         Some("countedList") => {
@@ -572,7 +593,31 @@ pub fn save(bridge: &Bridge, id: &str, index: usize, edit: &Edit) -> Result<(), 
     let old = bridge.member(member(t, index))?;
     // Wild forms past the form field go to eidos's wild_forms table.
     let mut split;
-    let edit = if id == "encounters" {
+    let edit = if id == "species"
+        && crate::species_abilities::FIELDS
+            .iter()
+            .any(|f| edit.values.contains_key(*f))
+    {
+        split = edit.clone();
+        let now = crate::species_abilities::of(bridge, index);
+        let mut v = [0usize; 3];
+        for (i, f) in crate::species_abilities::FIELDS.iter().enumerate() {
+            let own = || {
+                let field = t.fields.iter().find(|x| x.name == *f)?;
+                read_field(&old, 0, field)
+            };
+            v[i] = match (edit.values.get(*f), now) {
+                (Some(&a), _) => a.clamp(0, crate::species_abilities::LAST as i64) as usize,
+                (None, Some(line)) => line[i],
+                (None, None) => own().unwrap_or(0) as usize,
+            };
+        }
+        let record = crate::species_abilities::set(bridge, index, v)?;
+        for (f, a) in crate::species_abilities::FIELDS.iter().zip(record) {
+            split.values.insert(f.to_string(), a as i64);
+        }
+        &split
+    } else if id == "encounters" {
         split = edit.clone();
         let seasons = t
             .seasons
@@ -1300,6 +1345,15 @@ pub fn entries(bridge: &Bridge, id: &str) -> Result<std::sync::Arc<Vec<Entry>>, 
 
 fn make_entries(bridge: &Bridge, id: &str) -> Result<Vec<Entry>, Error> {
     let t = table_in(bridge, id)?;
+    // Numbers between the mod's entries that none of them uses.
+    let unused = match crate::content::kind(id) {
+        Some(k) => {
+            let have = crate::content::present(bridge, k)?;
+            let n = crate::content::count(bridge, k)?;
+            (k.last + 1..n).filter(|i| !have.contains(i)).collect()
+        }
+        None => std::collections::BTreeSet::new(),
+    };
     // The mod's entries after the game's count too (crate::content).
     let count = match crate::content::kind(id) {
         Some(k) => crate::content::count(bridge, k)?,
@@ -1388,6 +1442,7 @@ fn make_entries(bridge: &Bridge, id: &str) -> Result<Vec<Entry>, Error> {
         )
     };
     Ok((0..count)
+        .filter(|i| !unused.contains(i))
         .map(|index| Entry {
             index,
             name: names

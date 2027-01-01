@@ -201,6 +201,7 @@ pub fn remove(bridge: &Bridge, id: usize) -> Result<crate::content::Removed, Err
         renumbered: (id + 1..n).map(|v| (v, v - 1)).collect(),
         ..Default::default()
     };
+    crate::templates::removed(project, "types", id)?;
     let remap = |v: i64| -> crate::tables::Remap {
         let v = v as usize;
         if v == id {

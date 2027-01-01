@@ -79,17 +79,10 @@ pub fn removed(project: &Project, table: &str, id: usize) -> Result<bool, Error>
         return Ok(false);
     };
     let old = all(project);
-    let shift = |v: usize| if v > id { v - 1 } else { v };
     let new: BTreeMap<(String, usize), usize> = old
         .iter()
         .filter(|((k, i), v)| !(k == kind && (*i == id || **v == id)))
-        .map(|((k, i), v)| {
-            if k == kind {
-                ((k.clone(), shift(*i)), shift(*v))
-            } else {
-                ((k.clone(), *i), *v)
-            }
-        })
+        .map(|(k, v)| (k.clone(), *v))
         .collect();
     if new == old {
         return Ok(false);
@@ -142,10 +135,10 @@ mod tests {
         added(&project, "items", 627, 17).unwrap();
         added(&project, "abilities", 165, 22).unwrap();
         assert_eq!(all(&project).len(), 4);
-        // 560 goes: 561 took its lines (none now), 562 becomes 561.
+        // 560 goes: 561 took its lines (none now), 562 stays as it is.
         assert!(removed(&project, "moves", 560).unwrap());
         let rows = all(&project);
-        assert_eq!(rows.get(&("move".into(), 561)), Some(&53));
+        assert_eq!(rows.get(&("move".into(), 562)), Some(&53));
         assert_eq!(rows.get(&("item".into(), 627)), Some(&17));
         assert_eq!(rows.len(), 2);
     }

@@ -261,6 +261,15 @@ pub fn uses(project: &Project) -> Vec<String> {
             })
         })
     });
+    // A trainer's are drawn by the same code (crate::trainer_picture).
+    let trainers = (crate::trainer_picture::ARC, crate::trainer_picture::PER);
+    let paged = paged
+        || project
+            .members(trainers.0)
+            .into_iter()
+            .filter(|i| i % trainers.1 == 1)
+            .filter_map(|i| project.member(trainers.0, i))
+            .any(|b| crate::flipbook::is_long(&b));
     if paged {
         out.push("a/0/0/4 pages".into());
     }
@@ -337,6 +346,14 @@ pub fn uses(project: &Project) -> Vec<String> {
                 _ => {}
             }
         }
+    }
+    // Pairs of move and level, and the end mark.
+    let long = |i: &usize| {
+        let most = 4 * (crate::tables::GAME_LEVEL_MOVES + 1);
+        project.member(18, *i).is_some_and(|b| b.len() > most)
+    };
+    if project.members(18).iter().any(long) {
+        out.push("level-up list over 25".into());
     }
     if settings.iter().any(|p| has_key_word(p)) {
         out.push("settings @key".into());

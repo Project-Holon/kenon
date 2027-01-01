@@ -185,18 +185,14 @@ pub fn set(bridge: &Bridge, item: usize, heal: Heal) -> Result<(), Error> {
 /// After an added item is removed: its line goes, later ones move down.
 pub fn item_removed(project: &crate::project::Project, id: usize) -> Result<bool, Error> {
     let rows = project.table_lines(TABLE);
-    if !rows.keys().any(|&i| i >= id) {
+    if !rows.contains_key(&id) {
         return Ok(false);
     }
-    let shifted = rows
-        .into_iter()
-        .filter(|(i, _)| *i != id)
-        .map(|(i, l)| (if i > id { i - 1 } else { i }, l))
-        .collect();
+    let left = rows.into_iter().filter(|(i, _)| *i != id).collect();
     project
         .write_table_lines(
             TABLE,
-            &shifted,
+            &left,
             "<item> = [hp=<1..65535 | 1/2..1/16 | full>] [held_hp=<1..65535>]",
         )
         .map_err(|e| Error::Missing(e.to_string()))?;

@@ -12,7 +12,7 @@ use crate::project::Project;
 use crate::sdat::{Kind, Sdat};
 use crate::sound_add::{append, put32, rd32, Entry};
 
-const LIST: &str = "sdat.txt";
+pub(crate) const LIST: &str = "sdat.txt";
 /// The wave archives of the game's cries, and the most a cry has room for.
 const LAST_CRY: u32 = 650;
 const CRY_BYTES: usize = 0x5C30;

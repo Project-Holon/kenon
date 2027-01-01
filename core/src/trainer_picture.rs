@@ -11,12 +11,15 @@ use crate::ncgr::Ncgr;
 use crate::{catalog, lz};
 
 /// The front sprites' archive, and its members per graphic.
-const ARC: u16 = 72;
-const PER: usize = 8;
+pub const ARC: u16 = 72;
+pub const PER: usize = 8;
+
+/// A still front sprite is 80x80.
+pub(crate) const SIDE: usize = 80;
 
 /// The shared bank's pieces in the sheet's order: column, row, columns and
 /// rows, in tiles.
-const PIECES: [(usize, usize, usize, usize); 6] = [
+pub(crate) const PIECES: [(usize, usize, usize, usize); 6] = [
     (0, 0, 8, 8),
     (8, 0, 2, 4),
     (8, 4, 2, 4),
@@ -28,6 +31,11 @@ const PIECES: [(usize, usize, usize, usize); 6] = [
 /// The still graphic whose small sheet `m` is.
 fn still_sheet(bridge: &Bridge, m: Member) -> Option<Member> {
     if m.arc != ARC || !m.index.is_multiple_of(PER) {
+        return None;
+    }
+    // The mod's own animation (crate::flipbook) has cells of its own.
+    let mine = |p: &std::sync::Arc<crate::project::Project>| p.member(ARC, m.index + 2).is_some();
+    if bridge.project().is_some_and(mine) {
         return None;
     }
     let bank = bridge.base_archive(ARC).ok()?;
@@ -68,6 +76,27 @@ pub fn follow(bridge: &Bridge, m: Member) -> Result<(), Error> {
     }
     let out = Ncgr::with_data(&file, &picture.data).map_err(|e| Error::Format(e.to_string()))?;
     catalog::write_member(bridge, battle, &out)
+}
+
+/// After a small sheet went back to the game's: the animation the mod gave
+/// that trainer goes too.
+pub fn revert_rest(bridge: &Bridge, m: Member) -> Result<(), Error> {
+    let Some(project) = bridge.project() else {
+        return Ok(());
+    };
+    let whole = m.arc == ARC && m.index.is_multiple_of(PER);
+    if !whole || project.member(ARC, m.index + 2).is_none() {
+        return Ok(());
+    }
+    for index in m.index + 1..m.index + PER {
+        if project.member(ARC, index).is_some() {
+            project
+                .revert_member(ARC, index)
+                .map_err(|e| Error::Missing(e.to_string()))?;
+        }
+    }
+    bridge.invalidate();
+    Ok(())
 }
 
 /// Gives a project's edited sheets their battle pictures, where the project

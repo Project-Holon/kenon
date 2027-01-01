@@ -64,6 +64,8 @@ pub struct Params {
 /// The condition a part takes unless its base is marked `no_while` or not
 /// listed: it works only while the state holds. No key of the base's own.
 pub const WHILE: &str = "while";
+/// Keys eidos 0.3.1 reads and its handler_params.json does not list.
+const LATE_KEYS: [&str; 3] = ["background", "scroll", "scroll.2"];
 
 fn parse(text: &str) -> Result<Value, String> {
     let v: Value = serde_json::from_str(text).map_err(|e| format!("handler_params.json: {e}"))?;
@@ -95,6 +97,18 @@ pub fn params(kind: &str, file: Option<&Path>) -> Result<Params, String> {
             return;
         };
         for (name, value) in from {
+            // A named base eidos lists without all of its keys (the
+            // terrains' pictures in 0.3.1).
+            if let (Some(have), Some(keys)) = (
+                to.get_mut(name)
+                    .and_then(|e| e.get_mut("keys"))
+                    .and_then(Value::as_object_mut),
+                value.get("keys").and_then(Value::as_object),
+            ) {
+                for (k, v) in keys.iter().filter(|(k, _)| LATE_KEYS.contains(&k.as_str())) {
+                    have.entry(k.clone()).or_insert_with(|| v.clone());
+                }
+            }
             // A game id that is not listed takes no keys in that eidos.
             if name.parse::<usize>().is_ok() || to.contains_key(name) {
                 continue;
@@ -267,7 +281,7 @@ fn parse_part(text: &str) -> Option<Part> {
     Some(Part { base, keys })
 }
 
-fn parse_row(line: &str) -> Option<Row> {
+pub(crate) fn parse_row(line: &str) -> Option<Row> {
     let row: Option<Row> = line.split('#').next()?.split('+').map(parse_part).collect();
     row.filter(|r| !r.is_empty())
 }
@@ -573,30 +587,21 @@ pub fn remove_type_keys(project: &Project, word: Option<&str>, id: usize) -> Res
 pub fn remove_id(project: &Project, kind: &str, id: usize) -> Result<bool, String> {
     let old = rows(project, kind);
     let own = own_lines(project, kind);
-    if !old.keys().chain(own.keys()).any(|&i| i >= id) {
+    let named = |r: &Row| r.iter().any(|p| p.base == id);
+    if !(old.contains_key(&id) || own.contains_key(&id) || old.values().any(named)) {
         return Ok(false);
     }
-    let own = own
-        .into_iter()
-        .filter(|(i, _)| *i != id)
-        .map(|(i, line)| (if i > id { i - 1 } else { i }, line))
-        .collect();
-    let shifted = old
+    let own = own.into_iter().filter(|(i, _)| *i != id).collect();
+    let left = old
         .into_iter()
         .filter(|(i, _)| *i != id)
         .map(|(i, mut r)| {
             r.retain(|p| p.base != id);
-            for p in &mut r {
-                // Named bases are not entries: they do not move.
-                if p.base > id && p.base < NAMED_FIRST {
-                    p.base -= 1;
-                }
-            }
-            (if i > id { i - 1 } else { i }, r)
+            (i, r)
         })
         .filter(|(_, r)| !r.is_empty())
         .collect();
-    write_all(project, kind, &shifted, own)?;
+    write_all(project, kind, &left, own)?;
     Ok(true)
 }
 
@@ -689,12 +694,14 @@ mod tests {
         let line = "33 + code 0x55 turn_end";
         set(&project, "ability", &p, 165, parse_row("22")).unwrap();
         assert_eq!(own_lines(&project, "ability")[&166], line);
-        // Not replaced by an edit, moved down with its entry.
+        // Not replaced by an edit, nor moved when another entry goes.
         assert!(set(&project, "ability", &p, 166, parse_row("22")).is_err());
         set(&project, "ability", &p, 165, None).unwrap();
         assert_eq!(own_lines(&project, "ability")[&166], line);
-        assert!(remove_id(&project, "ability", 165).unwrap());
-        assert_eq!(own_lines(&project, "ability")[&165], line);
+        assert!(!remove_id(&project, "ability", 165).unwrap());
+        assert_eq!(own_lines(&project, "ability")[&166], line);
+        assert!(remove_id(&project, "ability", 166).unwrap());
+        assert!(own_lines(&project, "ability").is_empty());
     }
 
     #[test]

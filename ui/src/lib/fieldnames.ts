@@ -146,6 +146,8 @@ export function scriptKind(id: number): string {
 export function flagNote(flag: number, kind: "npc" | "hidden" | "item" | "trainer"): string {
   if (flag === 0) return "No flag";
   const base = `Flag ${flag}`;
+  // The game clears these each time a map is entered (core scriptnames.rs).
+  if (flag <= 99) return `${base}, cleared each time the map is entered: ${kind === "npc" || kind === "trainer" ? "the person" : "the item"} comes back`;
   if (kind === "hidden") return `${base}, set when it is picked up`;
   if (kind === "item") return `${base}, set when the item is taken`;
   if (flag >= 1420 && flag < 1420 + 1000) {

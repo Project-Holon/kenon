@@ -30,12 +30,15 @@ const EXES: [&str; 5] = [
 /// The first eidos with `--preview-move` and `--test-saves`.
 pub const FIRST: &str = "0.2.8";
 
+/// The first eidos with `--preview-serve`.
+pub const FIRST_LIVE: &str = "0.3.2";
+
 /// Why no eidos can be started.
 #[derive(Debug, PartialEq, Eq)]
 pub enum NoProgram {
     /// None where the launcher keeps them, and none located.
     Missing,
-    /// Only versions before `FIRST`: the newest one.
+    /// Only versions before the one needed: the newest one.
     TooOld(String),
 }
 
@@ -79,20 +82,26 @@ fn compare(a: &str, b: &str) -> Ordering {
 
 /// The eidos program to run. `located` is the one the user chose, used when
 /// the launcher has none that can do it.
-pub fn program(located: Option<&Path>) -> Result<PathBuf, NoProgram> {
+/// `first` is the first version that can do what is asked ([`FIRST`],
+/// [`FIRST_LIVE`]).
+pub fn program(located: Option<&Path>, first: &str) -> Result<PathBuf, NoProgram> {
     if let Some(p) = std::env::var_os("KENON_EIDOS").map(PathBuf::from) {
         if let Some(exe) = find_exe(&p) {
             return Ok(exe);
         }
     }
-    program_in(eidos_user_folder().as_deref(), located)
+    program_in(eidos_user_folder().as_deref(), located, first)
 }
 
-fn program_in(user: Option<&Path>, located: Option<&Path>) -> Result<PathBuf, NoProgram> {
+fn program_in(
+    user: Option<&Path>,
+    located: Option<&Path>,
+    first: &str,
+) -> Result<PathBuf, NoProgram> {
     let mut old = None;
     if let Some(user) = user {
         match installed(user) {
-            Some((exe, id)) if numbers(&id) >= numbers(FIRST) => return Ok(exe),
+            Some((exe, id)) if numbers(&id) >= numbers(first) => return Ok(exe),
             Some((_, id)) => old = Some(id),
             None => {}
         }
@@ -172,6 +181,40 @@ pub fn move_args(
     args
 }
 
+/// The arguments for the live preview (eidos docs/preview-serve.md): `name`
+/// is this start's own, which its pictures' memory is called by.
+pub fn serve_args(
+    profile: &Path,
+    project: &Path,
+    name: &str,
+    game_code: &str,
+    size: (u32, u32),
+    sound: bool,
+) -> Vec<OsString> {
+    let game = match game_code.get(..3) {
+        Some("IRA") => "white",
+        Some("IRE") => "black2",
+        Some("IRD") => "white2",
+        _ => "black",
+    };
+    let mut args: Vec<OsString> = vec![
+        "--profile-dir".into(),
+        profile.into(),
+        "--mod".into(),
+        project.into(),
+        "--preview-serve".into(),
+        name.into(),
+        "--game".into(),
+        game.into(),
+        "--preview-size".into(),
+        format!("{}x{}", size.0, size.1).into(),
+    ];
+    if sound {
+        args.push("--preview-sound".into());
+    }
+    args
+}
+
 /// Where "Test in game" keeps a mod's test save:
 /// `<eidos user folder>/kenon-tests/<mod folder name>`, so each mod keeps
 /// one playthrough across edits.
@@ -234,9 +277,9 @@ mod tests {
     fn which_program() {
         let dir = tempfile::tempdir().unwrap();
         let user = dir.path().join("eidos");
-        let run = |located: Option<&Path>| program_in(Some(&user), located);
+        let run = |located: Option<&Path>| program_in(Some(&user), located, FIRST);
 
-        assert_eq!(program_in(None, None), Err(NoProgram::Missing));
+        assert_eq!(program_in(None, None, FIRST), Err(NoProgram::Missing));
         assert_eq!(run(None), Err(NoProgram::Missing));
         let mine = touch(&dir.path().join("mine/eidos.exe"));
         assert_eq!(run(Some(&mine)), Ok(mine.clone()));

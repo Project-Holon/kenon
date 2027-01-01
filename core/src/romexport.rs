@@ -61,6 +61,7 @@ use crate::project::{game_versions, Project, LANGUAGES, SCRIPT_TEXT};
 use crate::rom::{crc16, Game, Rom};
 use crate::rommods::{self, Compiler, ModCode};
 use crate::romrules::Rules;
+use crate::trainer_picture;
 use crate::{
     blz_pack, effscript, fieldscript, lz, narc, reference, romblock, romcode, romdex, romeffects,
     romforms, romgimmicks, romoptions, romrules, romsheets, romstarters, romtables, romtypes, sdat,
@@ -637,6 +638,9 @@ fn arc_id(path: &str) -> Option<u16> {
     Some(n)
 }
 
+/// The level-up lists, pairs of move and level.
+const LEVEL_UP: u16 = 18;
+
 /// The files the export changes, by id.
 type Files = BTreeMap<usize, Vec<u8>>;
 
@@ -978,6 +982,22 @@ fn build(
                 }
             }
         }
+        if number == Some(LEVEL_UP) {
+            // The game reads a list into room for 25 moves and the end mark.
+            for (bytes, path) in mine.values_mut() {
+                let most = 4 * (crate::tables::GAME_LEVEL_MOVES + 1);
+                if bytes.len() > most {
+                    bytes.drain(..bytes.len() - most);
+                    notes.unchecked(
+                        (
+                            "Level-up lists over 25 moves",
+                            "The game's lists hold 25. The first moves of longer ones are left out.",
+                        ),
+                        path,
+                    );
+                }
+            }
+        }
         // A file the game cannot use yet: the game's own stays.
         let mut keep: BTreeMap<usize, &str> = BTreeMap::new();
         for (&i, (bytes, path)) in &mine {
@@ -994,6 +1014,22 @@ fn build(
                 );
             } else {
                 keep.insert(i, why);
+            }
+        }
+        if number == Some(trainer_picture::ARC) {
+            // The game loads one page of a sheet. A trainer's files go
+            // together: the game's own eight stay.
+            let long = mine
+                .iter()
+                .filter(|(i, (bytes, _))| {
+                    *i % trainer_picture::PER == 1 && crate::flipbook::is_long(bytes)
+                })
+                .map(|(i, _)| i / trainer_picture::PER);
+            for graphic in long {
+                let first = graphic * trainer_picture::PER;
+                for i in first..first + trainer_picture::PER {
+                    keep.insert(i, "Trainer animations with many frames");
+                }
             }
         }
         for (i, (bytes, path)) in mine {

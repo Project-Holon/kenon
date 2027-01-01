@@ -135,6 +135,42 @@ pub fn current(project: &Project, key: Key) -> u32 {
         .unwrap_or_else(|| default_for(project, key))
 }
 
+/// The slot a key plays, a cry the mod gives by name included.
+pub fn playing(bridge: &Bridge, project: &Project, key: Key) -> u32 {
+    let (found, _) = found(bridge, project);
+    let base = Key { form: 0, ..key };
+    found
+        .get(&key)
+        .or_else(|| found.get(&base).filter(|_| key.species > LAST_GAME))
+        .copied()
+        .unwrap_or_else(|| default_for(project, key))
+}
+
+/// Sets many keys' cries at once to what [`crate::sound_add::add_cries`]
+/// gave: a slot or a wave archive's name.
+pub fn set_all(project: &Project, cries: &[(Key, String)]) -> Result<(), String> {
+    let mut rows = rows(project);
+    rows.extend(cries.iter().cloned());
+    write(project, &rows)
+}
+
+/// After the mod's name changed: the cries of its own it names by it.
+pub fn renamed(project: &Project, old: &str, new: &str) -> Result<(), String> {
+    let (old, new) = (sound_files::key(old), sound_files::key(new));
+    let mut rows = rows(project);
+    let mut changed = false;
+    for v in rows.values_mut() {
+        if let Some(name) = v.strip_prefix(&format!("{old}:")) {
+            *v = format!("{new}:{name}");
+            changed = true;
+        }
+    }
+    if old == new || !changed {
+        return Ok(());
+    }
+    write(project, &rows)
+}
+
 /// Sets a key's cry; None, or its default, drops the line.
 pub fn set(project: &Project, key: Key, slot: Option<u32>) -> Result<(), String> {
     if slot == Some(0) {
@@ -153,12 +189,6 @@ pub fn remove_species(project: &Project, id: usize) -> Result<(), String> {
     let rows = rows(project)
         .into_iter()
         .filter(|(k, _)| k.species != id)
-        .map(|(mut k, v)| {
-            if k.species > id {
-                k.species -= 1;
-            }
-            (k, v)
-        })
         .collect();
     write(project, &rows)
 }

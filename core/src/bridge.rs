@@ -463,6 +463,16 @@ impl Bridge {
             Some("screen") if parts.len() == 4 => {
                 let tiles = self.ncgr(member(1)?)?;
                 let palette = self.nclr(member(2)?)?;
+                // A palette file the game loads from palette n on (the
+                // battle's effect pictures: 8).
+                let palette = match query_number("palfirst") {
+                    Some(n @ 1..=15) => {
+                        let mut p = palette;
+                        p.colors.splice(0..0, vec![0; n * 16]);
+                        p
+                    }
+                    _ => palette,
+                };
                 let screen = Nscr::parse(&self.member(member(3)?)?)
                     .map_err(|e| Error::Format(format!("{path}: {e}")))?;
                 let zero = if query.split('&').any(|q| q == "zero=opaque") {

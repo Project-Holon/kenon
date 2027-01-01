@@ -176,12 +176,6 @@ pub fn remove_species(project: &Project, id: usize) -> Result<(), String> {
     let rows = all(project)
         .into_iter()
         .filter(|(k, _)| k.species != id)
-        .map(|(mut k, v)| {
-            if k.species > id {
-                k.species -= 1;
-            }
-            (k, v)
-        })
         .collect();
     write(project, &rows)
 }

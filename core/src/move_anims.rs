@@ -165,51 +165,23 @@ pub fn set(project: &Project, id: usize, anim: Option<u16>) -> Result<(), String
 /// added moves' values move down too). Its script goes and later added
 /// moves' scripts move down one id. Returns whether anything changed.
 pub fn remove_id(project: &Project, id: usize) -> Result<bool, String> {
-    let old = all(project);
+    let without = |m: &BTreeMap<usize, u16>| -> BTreeMap<usize, u16> {
+        m.iter()
+            .filter(|&(&i, &v)| i != id && v as usize != id)
+            .map(|(&i, &v)| (i, v))
+            .collect()
+    };
+    let (old, old_from) = (all(project), sources(project));
+    let (left, from) = (without(&old), without(&old_from));
     let mut changed = false;
-    let shifted: BTreeMap<usize, u16> = old
-        .iter()
-        .filter(|&(&i, &v)| i != id && v as usize != id)
-        .map(|(&i, &v)| {
-            let i = if i > id { i - 1 } else { i };
-            let v = if v as usize > id && v > LAST {
-                v - 1
-            } else {
-                v
-            };
-            (i, v)
-        })
-        .collect();
-    let old_from = sources(project);
-    let from: BTreeMap<usize, u16> = old_from
-        .iter()
-        .filter(|&(&i, &v)| i != id && v as usize != id)
-        .map(|(&i, &v)| {
-            (
-                if i > id { i - 1 } else { i },
-                if v as usize > id && v > LAST {
-                    v - 1
-                } else {
-                    v
-                },
-            )
-        })
-        .collect();
-    if shifted != old || from != old_from {
-        write_with(project, &shifted, &from)?;
+    if left != old || from != old_from {
+        write_with(project, &left, &from)?;
         changed = true;
     }
-    // The scripts: a/0/6/6 members of later added moves move down one.
-    let last = project.last_member(SCRIPTS).unwrap_or(0);
-    if last >= id && (id as u16) > LAST {
-        let io = |e: std::io::Error| e.to_string();
-        for v in id + 1..=last {
-            match project.member(SCRIPTS, v) {
-                Some(b) => project.write_member(SCRIPTS, v - 1, &b).map_err(io)?,
-                None => project.revert_member(SCRIPTS, v - 1).map_err(io)?,
-            }
-        }
-        project.revert_member(SCRIPTS, last).map_err(io)?;
+    if (id as u16) > LAST && project.member(SCRIPTS, id).is_some() {
+        project
+            .revert_member(SCRIPTS, id)
+            .map_err(|e| e.to_string())?;
         changed = true;
     }
     Ok(changed)

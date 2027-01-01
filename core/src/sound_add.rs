@@ -603,6 +603,76 @@ pub fn add_cry(
     Ok((wave_id, summary))
 }
 
+/// Adds many cries at once, each under a name of its own (letters, digits and
+/// `_`). Returns what a cries.txt line says for each: kept as small files of
+/// the mod, a wave archive's name; in a mod that has its own whole sound
+/// archive, its slot there. An error is that cry's alone.
+pub fn add_cries(
+    bridge: &Bridge,
+    cries: &[(String, Vec<u8>)],
+) -> Result<Vec<Result<String, Error>>, Error> {
+    let project = bridge
+        .project()
+        .ok_or_else(|| Error::BadPath("no project is open: changes need a mod to go in".into()))?;
+    let io = |e: std::io::Error| Error::Missing(e.to_string());
+    let sdat = bridge
+        .sdat()
+        .ok_or_else(|| Error::Missing("the sound archive".into()))?;
+    let template = sdat
+        .wave_archive_file(1)
+        .ok_or_else(|| bad("the game's first cry is missing"))?;
+    let made: Vec<Result<Vec<u8>, Error>> = cries
+        .iter()
+        .map(|(_, wav)| {
+            let wav = read_wav(wav)?;
+            Ok(crate::audio_import::cry_archive(template, &wav)?.0)
+        })
+        .collect();
+    let path = project.data.join(project.pair.sound_archive());
+    if path.is_file() {
+        let (first_file, first) = (sdat.file_count() as usize, sdat.count(Kind::WaveArc));
+        let (mut files, mut entries, mut out) = (Vec::new(), Vec::new(), Vec::new());
+        for ((name, _), swar) in cries.iter().zip(made) {
+            out.push(swar.and_then(|swar| {
+                entries.push(Entry {
+                    kind: Kind::WaveArc,
+                    name: format!("WAVE_CRY_{}", symbol(name)?),
+                    record: ((first_file + files.len()) as u32).to_le_bytes().to_vec(),
+                });
+                files.push(swar);
+                Ok((first as usize + files.len() - 1).to_string())
+            }));
+        }
+        if !files.is_empty() {
+            store(bridge, append(sdat.bytes(), &files, &entries)?)?;
+        }
+        return Ok(out);
+    }
+    fs::create_dir_all(&path).map_err(io)?;
+    let list = path.join(crate::sound_files::LIST);
+    let mut text = fs::read_to_string(&list).unwrap_or_default();
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    let key = crate::sound_files::key(&project.manifest.name);
+    let mut out = Vec::new();
+    for ((name, _), swar) in cries.iter().zip(made) {
+        out.push(swar.and_then(|swar| {
+            let name = format!("cry_{}", symbol(name)?.to_lowercase());
+            let file = format!("{name}.swar");
+            eidos_mod::manifest::write_atomic(&path.join(&file), &swar).map_err(io)?;
+            let line = format!("wavarc {name} = {file}\n");
+            if !text.contains(&line) {
+                text.push_str(&line);
+            }
+            Ok(format!("{key}:{name}"))
+        }));
+    }
+    eidos_mod::manifest::write_atomic(&list, text.as_bytes()).map_err(io)?;
+    bridge.invalidate();
+    Ok(out)
+}
+
 /// Adds the WAV as a sound effect and returns it. `name` is what the user
 /// calls it; the archive gets `SEQ_SE_<NAME>`.
 pub fn add_sound_effect(bridge: &Bridge, name: &str, wav: &[u8]) -> Result<NewSound, Error> {

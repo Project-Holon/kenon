@@ -1,7 +1,7 @@
 <script lang="ts">
   // Every picture of one Pokemon (or form slot) in one place: battle
   // sprites (a/0/0/4, 20 members per slot), party icons (a/0/0/7, 7 + 2n
-  // and the female one after it) and the Pokedex icon (a/1/6/7, n + 5).
+  // and the female one after it) and the footprint (a/1/6/7, n + 5).
   // Each opens in its picture screen, where it is edited or replaced.
   import { firstIcon } from "./game.svelte";
   import { invoke } from "@tauri-apps/api/core";

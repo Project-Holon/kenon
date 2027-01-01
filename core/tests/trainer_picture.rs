@@ -57,4 +57,36 @@ fn an_edited_trainer_changes_in_battle_too() {
     tiles[64] = vec![4; 64];
     catalog::save_sheet(&bridge, member(8 * 37), &tiles).unwrap();
     assert_eq!(project.members(72), [8 * 37]);
+    project.revert_member(72, 8 * 37).unwrap();
+    bridge.invalidate();
+
+    // A trainer given an animation: its small sheet changes alone, and goes
+    // back to the game's with everything else.
+    let frame = |v: u8| kenon_core::flipbook::Frame {
+        picture: kenon_core::image::Rgba {
+            width: 80,
+            height: 80,
+            pixels: [v, 0, 0, 255].repeat(80 * 80),
+        },
+        shiny: None,
+        ticks: 10,
+        own: false,
+    };
+    let frames = (1..=5).map(|i| frame(i * 40)).collect();
+    let side = kenon_core::flipbook::Side { frames, lift: 0 };
+    let done = kenon_core::flipbook::apply_trainer(&bridge, 2, &side).unwrap();
+    assert!(done.paged && done.still_cut == 0);
+    let back = kenon_core::flipbook::read_trainer(&bridge, 2).unwrap();
+    assert_eq!(back.frames.len(), 5);
+    // A file that comes out as the game's is not kept.
+    let made = project.members(72);
+    assert!(
+        [16, 17, 18, 19].iter().all(|i| made.contains(i))
+            && made.iter().all(|i| (16..24).contains(i))
+    );
+    let battle = bridge.member(member(17)).unwrap();
+    catalog::save_sheet(&bridge, member(16), &tiles).unwrap();
+    assert_eq!(bridge.member(member(17)).unwrap(), battle);
+    catalog::revert(&bridge, member(16)).unwrap();
+    assert!(project.members(72).is_empty());
 }

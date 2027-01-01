@@ -1792,6 +1792,9 @@ version = "0.4.1"
 dependencies = [
  "base64 0.22.1",
  "kenon-core",
+ "libc",
+ "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "tauri",
@@ -1800,6 +1803,7 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-updater",
  "tempfile",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

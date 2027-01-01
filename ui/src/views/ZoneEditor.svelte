@@ -411,6 +411,9 @@
   // The Values tab shows plain numbers instead of names.
   let showNumbers = $state(false);
   // Object code -> its billboard texture member, for drawing people.
+  /// The game's own character with no picture: it blocks the way and can be
+  /// talked to.
+  const INVISIBLE = 185;
   let objTex = $state<({ frames: number } | null)[]>([]);
   let spritePicker = $state(false);
   // What each event says and does, and text being edited (bank:id -> text).
@@ -2322,6 +2325,13 @@
             </button>
           </div>
           {#if spritePicker && !readOnly}
+            <button
+              class="unseen"
+              class:on={value(ev, "objCode") === INVISIBLE}
+              onclick={() => {
+                spritePicker = false;
+                save(ev, { objCode: INVISIBLE }, false);
+              }}>Invisible</button>
             <div class="sprites">
               {#each objTex as tex, code}
                 {#if tex !== null}
@@ -2783,6 +2793,12 @@
 </div>
 
 <style>
+  .unseen {
+    margin-bottom: 0.4rem;
+  }
+  .unseen.on {
+    border-color: var(--accent);
+  }
   .script-over {
     height: 100%;
     min-height: 0;

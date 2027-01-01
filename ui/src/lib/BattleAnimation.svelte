@@ -27,16 +27,30 @@
   // A Pokemon's battle sprites as whole frames (core/src/flipbook.rs):
   // from a GIF or PNGs, or built here from blank and duplicated frames.
   // A side that is not changed is not written.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { open } from "@tauri-apps/plugin-dialog";
   import { toast } from "morphe/menu.svelte";
   import { play } from "./sfx";
 
-  let { slot, name, onDone, onClose }: { slot: number; name: string; onDone: () => void; onClose: () => void } = $props();
+  let {
+    slot,
+    name,
+    trainer = false,
+    onDone,
+    onClose,
+  }: {
+    /// A Pokemon's or form's slot, or a trainer's graphic.
+    slot: number;
+    name: string;
+    /// A trainer's front sprite: one side, no shiny colours.
+    trainer?: boolean;
+    onDone: () => void;
+    onClose: () => void;
+  } = $props();
 
   const LABEL: Record<Which, string> = { front: "Front", back: "Back" };
-  const WHICH: Which[] = ["front", "back"];
+  const WHICH: Which[] = untrack(() => trainer) ? ["front"] : ["front", "back"];
   const MAX = [256, 128];
 
   let dialog = $state<HTMLDialogElement | null>(null);
@@ -60,7 +74,7 @@
   onMount(() => {
     dialog?.showModal();
     for (const w of WHICH) {
-      invoke<Side>("animation_read", { slot, back: w === "back" })
+      (trainer ? invoke<Side>("trainer_animation_read", { graphic: slot }) : invoke<Side>("animation_read", { slot, back: w === "back" }))
         .then((s) => (sides = { ...sides, [w]: s }))
         .catch(() => (sides = { ...sides, [w]: { frames: [], lift: 0 } }));
     }
@@ -209,11 +223,13 @@
     error = null;
     try {
       const send = (w: Which) => (changed[w] ? sides[w] : null);
-      const done = await invoke<Applied>("animation_apply", { slot, front: send("front"), back: send("back") });
+      const done = trainer
+        ? await invoke<Applied>("trainer_animation_apply", { graphic: slot, front: send("front") })
+        : await invoke<Applied>("animation_apply", { slot, front: send("front"), back: send("back") });
       play("save");
       const notes = [
         done.colors > done.keptColors ? `${done.colors} colors reduced to ${done.keptColors}` : "",
-        done.stillCut ? `summary picture cropped to 96 x 96` : "",
+        done.stillCut ? (trainer ? `still picture cropped to 80 x 80` : `summary picture cropped to 96 x 96`) : "",
         done.paged ? "requires eidos 0.3.1" : "",
       ].filter(Boolean);
       toast(`Battle animation saved${notes.length ? `: ${notes.join(", ")}` : ""}`);
@@ -267,7 +283,7 @@
     <span class="muted">{name}</span>
     <div class="bar">
       <button onclick={() => ((playing = !playing), play("select"))}>{playing ? "Pause" : "Play"}</button>
-      <button aria-pressed={shiny} class:primary={shiny} onclick={() => ((shiny = !shiny), play("select"))}>Shiny</button>
+      {#if !trainer}<button aria-pressed={shiny} class:primary={shiny} onclick={() => ((shiny = !shiny), play("select"))}>Shiny</button>{/if}
     </div>
   </header>
 
@@ -296,7 +312,7 @@
 
   <div class="tools">
     <button class="primary" disabled={busy || !side} onclick={importGif}>Import GIF...</button>
-    <button disabled={busy || !side || !frames.length} onclick={importShiny}>Import shiny GIF...</button>
+    {#if !trainer}<button disabled={busy || !side || !frames.length} onclick={importShiny}>Import shiny GIF...</button>{/if}
     <button disabled={busy || !side} onclick={addFrames}>Add frames...</button>
     <button disabled={busy || !side} onclick={() => insert(blank())}>Add blank frame</button>
     <button disabled={busy || !frames.length} onclick={clear}>Clear</button>
@@ -322,15 +338,15 @@
     <label class="end">Height above ground (px) <input class="num" inputmode="numeric" disabled={!side} value={side?.lift ?? 0} onchange={(e) => setLift(e.currentTarget.value)} /></label>
   </div>
 
-  {#if plain}<p class="muted">No shiny frames. Shinies use the normal colors.</p>{/if}
-  {#if changed.front !== changed.back}
+  {#if plain && !trainer}<p class="muted">No shiny frames. Shinies use the normal colors.</p>{/if}
+  {#if !trainer && changed.front !== changed.back}
     <p class="muted">Front and back share 15 colors. The {changed.front ? "back" : "front"} is matched to them.</p>
   {/if}
   {#if sizeError}<p class="muted">{sizeError}</p>{/if}
   {#if error}<p class="bad" role="alert">{error}</p>{/if}
 
   <footer>
-    <span class="muted hint">To draw on a frame, save and open Battle sprites, then Animation.</span>
+    <span class="muted hint">To draw on a frame, save and open {trainer ? "Trainer front sprites" : "Battle sprites"}, then Animation.</span>
     {#if leaving}
       <span>Discard the changes?</span>
       <button onclick={() => (leaving = false)}>Keep editing</button>

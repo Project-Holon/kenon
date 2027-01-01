@@ -7,6 +7,7 @@ export type Category =
   | { id: string; label: string; kind: "graphics"; archive: number | null; hint?: string }
   | { id: string; label: string; kind: "interface" }
   | { id: string; label: string; kind: "particles" }
+  | { id: string; label: string; kind: "animations" }
   | { id: string; label: string; kind: "sound"; group: "music" | "effect" | "cry" | "jingle" | "other" }
   | { id: string; label: string; kind: "text"; archive: number }
   | { id: string; label: string; kind: "table"; tables: string[] }
@@ -16,11 +17,14 @@ export type Category =
   | { id: string; label: string; kind: "followers" }
   | { id: string; label: string; kind: "worldmap" }
   | { id: string; label: string; kind: "scripts" }
+  | { id: string; label: string; kind: "flags" }
   | { id: string; label: string; kind: "abilities" }
   | { id: string; label: string; kind: "types" }
   | { id: string; label: string; kind: "machines" }
   | { id: string; label: string; kind: "shops" }
   | { id: string; label: string; kind: "finds" }
+  | { id: string; label: string; kind: "templates" }
+  | { id: string; label: string; kind: "history" }
   | { id: string; label: string; kind: "starters" }
   | { id: string; label: string; kind: "gimmicks" }
   | { id: string; label: string; kind: "models" }
@@ -58,9 +62,11 @@ export interface Group {
 /// The pages kenon does not have for Black 2 and White 2 yet: what they edit
 /// is in the game's code or laid out another way there.
 const FIRST_ONLY = new Set([
+  "templates",
   "shops",
   "starters",
   "scripts",
+  "flags",
   "world-map",
   "models",
   "types",
@@ -82,7 +88,7 @@ export const GROUPS: Group[] = [
       { id: "battle-sprites", label: "Battle sprites", kind: "graphics", archive: 4 },
       { id: "pokemon-icons", label: "Icons", kind: "graphics", archive: 7 },
       { id: "walking-sprites", label: "Walking sprites", kind: "followers" },
-      { id: "dex-icons", label: "Pokedex icons", kind: "graphics", archive: 167 },
+      { id: "dex-icons", label: "Footprints", kind: "graphics", archive: 167 },
     ],
   },
   {
@@ -102,6 +108,7 @@ export const GROUPS: Group[] = [
     items: [
       { id: "world-map", label: "Overworld map", kind: "worldmap" },
       { id: "scripts", label: "Scripts", kind: "scripts" },
+      { id: "flags", label: "Flags", kind: "flags" },
       { id: "trainers", label: "Trainers", kind: "table", tables: ["trainers", "trainerParties"] },
       { id: "trainer-sprites", label: "Trainer front sprites", kind: "graphics", archive: 72 },
       { id: "trainer-sprites-back", label: "Trainer back sprites", kind: "graphics", archive: 73 },
@@ -116,6 +123,7 @@ export const GROUPS: Group[] = [
   {
     label: "Battle",
     items: [
+      { id: "animations", label: "Move animations", kind: "animations" },
       { id: "battle-scenes", label: "Backgrounds", kind: "textures", archive: 11 },
       { id: "battle-effects", label: "Effects", kind: "graphics", archive: 95 },
       { id: "particles", label: "Move particles", kind: "particles" },
@@ -163,6 +171,8 @@ export const GROUPS: Group[] = [
     label: "Mod",
     items: [
       { id: "mod-settings", label: "Settings", kind: "mod", view: "settings" },
+      { id: "templates", label: "Templates", kind: "templates" },
+      { id: "history", label: "History", kind: "history" },
       { id: "mod-hooks", label: "Hooks", kind: "mod", view: "hooks" },
       { id: "mod-rules", label: "Rules", kind: "mod", view: "rules" },
       { id: "mod-tables", label: "Tables", kind: "mod", view: "tables" },

@@ -7,10 +7,10 @@
 //! start at 715, the first id whose sprite and icon members lie past the
 //! end of their archives, so nothing has to move. Ids 652..714 stay unused.
 //!
-//! Forms. A new species' forms take slots after the mod's last species
-//! (see [`Layout`]), in every archive, so species ids stay one run. Adding
-//! a species moves every form slot up one; removing one moves them down.
-//! The stats record's first-form fields point at them.
+//! Forms. A new species' forms take slots from 715 up too (see [`Layout`]),
+//! one run of them in every archive, which the stats record's first-form
+//! fields point at. Species keep their ids for good; a run of forms moves
+//! only when it grows and the slot after it is taken. Slots may be unused.
 //!
 //! What one species is, by archive (member index for species `n`):
 //!
@@ -24,7 +24,7 @@
 //! | a/1/9/4 (194)    | n                    | cry record (4 bytes)         |
 //! | a/0/0/4 (4)      | 20 n .. 20 n + 19    | battle sprites and palettes  |
 //! | a/0/0/7 (7)      | 7 + 2 n, 8 + 2 n     | party icon                   |
-//! | a/1/6/7 (167)    | n + 5                | Pokedex list icon            |
+//! | a/1/6/7 (167)    | n + 5                | footprint                    |
 //!
 //! Text lines (a/0/0/2): 70 name, 284 name in capitals, 281 name with its
 //! article, 260 category, 235 and 236 Pokedex entry. Form name, height and
@@ -35,7 +35,7 @@
 //! eidos files: `limit.species` (the last species), `icon_palette.txt` (a
 //! row per slot) and `cries.txt` (crate::cries).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::bridge::{Bridge, Error, Member};
 use crate::catalog;
@@ -117,7 +117,7 @@ pub(crate) fn revert(bridge: &Bridge, m: Member) -> Result<bool, Error> {
     }
     let l = layout(bridge);
     let (slot, k) = ((m.index - base) / per, (m.index - base) % per);
-    if !((FIRST_NEW..=l.last).contains(&slot) || l.form_at(slot).is_some()) {
+    if !(l.species.contains(&slot) || l.form_at(slot).is_some()) {
         return Ok(false);
     }
     let project = project_of(bridge)?;
@@ -185,13 +185,15 @@ fn project_of(bridge: &Bridge) -> Result<&std::sync::Arc<Project>, Error> {
     })
 }
 
-/// The mod's slots: species FIRST_NEW..=last, one id each, then the form
-/// slots of each species in species order. Form f (1 and up) of species S
+/// The mod's slots: its species, one id each, and the run of form slots of
+/// each. Form f (1 and up) of species S
 /// is slot F + f - 1 in every archive, F being S's stats record's first
 /// form (formStatsIndex, with formSpriteIndex equal to it: eidos's rule
 /// for species past 714).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Layout {
+    /// The species the mod adds.
+    pub species: BTreeSet<usize>,
     /// The last species the mod adds (FIRST_NEW - 1 when none).
     pub last: usize,
     /// Each species' form slots, form 1 first.
@@ -225,47 +227,30 @@ impl Layout {
     }
 }
 
-/// `limit.species` in the mod's manifest, read fresh from disk.
-fn limit_of(project: &Project) -> Option<usize> {
-    let fresh = Project::open(&project.root).ok()?;
-    fresh.manifest.other.iter().find_map(|line| {
-        let (k, v) = line.split('#').next()?.split_once('=')?;
-        if k.trim() == LIMIT_KEY {
-            v.trim().parse().ok()
-        } else {
-            None
-        }
-    })
-}
-
 /// Where the mod's species and forms are.
 pub fn layout(bridge: &Bridge) -> Layout {
     let Some(project) = bridge.project() else {
         return Layout {
+            species: BTreeSet::new(),
             last: FIRST_NEW - 1,
             forms: BTreeMap::new(),
             game: BTreeMap::new(),
         };
     };
-    let last = limit_of(project)
-        .filter(|&l| l >= FIRST_NEW)
-        // Without the key: the last slot that is its own base species (form
-        // slots, the mod's and moved game ones, have stats records too).
-        .or_else(|| {
-            project
-                .members(BASE_SPECIES_ARC)
-                .into_iter()
-                .filter(|&m| {
-                    m >= FIRST_NEW
-                        && project.member(BASE_SPECIES_ARC, m).is_some_and(|b| {
-                            b.len() >= 2 && u16::from_le_bytes([b[0], b[1]]) as usize == m
-                        })
-                })
-                .max()
+    // A species is its own base species; form slots name theirs.
+    let species: BTreeSet<usize> = project
+        .members(BASE_SPECIES_ARC)
+        .into_iter()
+        .filter(|&m| {
+            m >= FIRST_NEW
+                && project
+                    .member(BASE_SPECIES_ARC, m)
+                    .is_some_and(|b| b.len() >= 2 && u16::from_le_bytes([b[0], b[1]]) as usize == m)
         })
-        .unwrap_or(FIRST_NEW - 1);
+        .collect();
+    let last = species.last().copied().unwrap_or(FIRST_NEW - 1);
     let mut forms = BTreeMap::new();
-    for s in FIRST_NEW..=last {
+    for &s in &species {
         let Ok(rec) = bridge.member(Member {
             arc: STATS_ARC,
             index: s,
@@ -276,7 +261,7 @@ pub fn layout(bridge: &Bridge) -> Layout {
         let first = rec
             .get(28..30)
             .map_or(0, |b| u16::from_le_bytes([b[0], b[1]]) as usize);
-        if n > 1 && first > last {
+        if n > 1 && first >= FIRST_NEW {
             forms.insert(s, (first..first + n - 1).collect());
         }
     }
@@ -295,26 +280,26 @@ pub fn layout(bridge: &Bridge) -> Layout {
             u16::from_le_bytes([rec[30], rec[31]]) as usize,
             rec[32] as usize,
         );
-        if n > 1 && sprite > last {
+        if n > 1 && sprite >= FIRST_NEW {
             game.insert(g, (sprite..sprite + n - 1).collect());
         }
     }
-    Layout { last, forms, game }
+    Layout {
+        species,
+        last,
+        forms,
+        game,
+    }
 }
 
 /// The species ids the mod adds (715 and up), then its form slots, then
 /// the slots of game Pokemon's moved forms.
 pub fn added(bridge: &Bridge) -> Vec<usize> {
     let l = layout(bridge);
-    let mut out: Vec<usize> = (FIRST_NEW..=l.last).collect();
+    let mut out: Vec<usize> = l.species.iter().copied().collect();
     out.extend(l.forms.values().flatten());
     out.extend(l.game.values().flatten());
     out
-}
-
-/// The id the next new species gets.
-fn next_id(bridge: &Bridge) -> usize {
-    layout(bridge).last + 1
 }
 
 /// Every member of one slot, in ARCHIVES order.
@@ -333,7 +318,7 @@ fn pos(arc: u16) -> usize {
 }
 
 /// A slot's members as stored, so a copy keeps the game's packing (battle
-/// sprites and Pokedex icons are LZ packed, party icons raw). The records
+/// sprites and footprints are LZ packed, party icons raw). The records
 /// this module edits (stats, evolutions, base species) are raw in the game
 /// and are read unpacked.
 fn read_slot(bridge: &Bridge, slot: usize) -> SlotData {
@@ -358,6 +343,8 @@ fn read_slot(bridge: &Bridge, slot: usize) -> SlotData {
 struct Planned {
     kind: SlotKind,
     src: Option<usize>,
+    /// The first slot of the run of forms it is in, when that is set.
+    run: Option<usize>,
     /// The game's slot it was made from, when known.
     from: Option<usize>,
     data: SlotData,
@@ -417,6 +404,7 @@ fn planned(bridge: &Bridge, project: &Project, slot: usize) -> Planned {
     Planned {
         kind: SlotKind::Full,
         src: Some(slot),
+        run: None,
         from: game_source(project, slot),
         data: read_slot(bridge, slot),
         palette: project
@@ -437,7 +425,7 @@ const DEX_GAME_LINES: usize = 727;
 
 /// A slot's line in the DEX_BANKS: a game species' own, a mod slot's past
 /// the game's lines.
-fn dex_line(slot: usize) -> usize {
+pub(crate) fn dex_line(slot: usize) -> usize {
     if slot >= FIRST_NEW {
         DEX_GAME_LINES + slot - FIRST_NEW
     } else {
@@ -559,16 +547,27 @@ fn lang_lines(project: &Project, bank: usize, index: usize) -> BTreeMap<&'static
         .collect()
 }
 
+/// Each species the mod adds, with its forms.
+type Plan = BTreeMap<usize, (Planned, Vec<Planned>)>;
+
 /// The plan for the layout as it is: every species and its forms.
-fn plan_of(bridge: &Bridge, project: &Project, l: &Layout) -> Vec<(Planned, Vec<Planned>)> {
-    (FIRST_NEW..=l.last)
-        .map(|s| {
+fn plan_of(bridge: &Bridge, project: &Project, l: &Layout) -> Plan {
+    l.species
+        .iter()
+        .map(|&s| {
             let forms = l
                 .forms
                 .get(&s)
-                .map(|v| v.iter().map(|&f| planned(bridge, project, f)).collect())
+                .map(|v| {
+                    v.iter()
+                        .map(|&f| Planned {
+                            run: Some(v[0]),
+                            ..planned(bridge, project, f)
+                        })
+                        .collect()
+                })
                 .unwrap_or_default();
-            (planned(bridge, project, s), forms)
+            (s, (planned(bridge, project, s), forms))
         })
         .collect()
 }
@@ -584,18 +583,14 @@ fn set_forms(stats: &mut [u8], first: usize, count: usize) {
     }
 }
 
-/// Writes the mod's slots as `plan` lays them out: species at 715 on, then
-/// each species' forms. Fixes each stats record's form fields, each base
-/// species member and the icon palette rows, reverts the slots past the
-/// new end and sets `limit.species`. All of `plan` is read before this.
-fn apply(
-    bridge: &Bridge,
-    project: &Project,
-    plan: Vec<(Planned, Vec<Planned>)>,
-    old_end: usize,
-) -> Result<(), Error> {
-    let game = game_plan_of(bridge, project, &layout(bridge));
-    apply_with(bridge, project, plan, game, old_end)
+/// Writes the mod's slots as `plan` lays them out: each species at its id,
+/// each run of forms where it is, or in the next free slots. Fixes each
+/// stats record's form fields, each base species member and the icon
+/// palette rows, reverts the slots no longer used and sets
+/// `limit.species`. All of `plan` is read before this.
+fn apply(bridge: &Bridge, project: &Project, plan: Plan, old: &Layout) -> Result<(), Error> {
+    let game = game_plan_of(bridge, project, old);
+    apply_with(bridge, project, plan, game, old)
 }
 
 /// The moved form pictures of game Pokemon, as they are.
@@ -620,6 +615,7 @@ fn game_plan_of(bridge: &Bridge, project: &Project, l: &Layout) -> Vec<(usize, V
                     .iter()
                     .map(|&s| Planned {
                         kind,
+                        run: Some(slots[0]),
                         ..planned(bridge, project, s)
                     })
                     .collect(),
@@ -631,33 +627,70 @@ fn game_plan_of(bridge: &Bridge, project: &Project, l: &Layout) -> Vec<(usize, V
 fn apply_with(
     bridge: &Bridge,
     project: &Project,
-    plan: Vec<(Planned, Vec<Planned>)>,
+    plan: Plan,
     game: Vec<(usize, Vec<Planned>)>,
-    old_end: usize,
+    old: &Layout,
 ) -> Result<(), Error> {
     let io = |e: std::io::Error| Error::Missing(e.to_string());
-    let count = plan.len();
-    let mut next = FIRST_NEW + count;
+    let last = plan.keys().last().copied();
+    let mut taken: BTreeSet<usize> = plan.keys().copied().collect();
+    // Runs that can stay where they are, before any that need a new place.
+    let groups = || {
+        plan.iter()
+            .map(|(id, (_, f))| (id, f))
+            .chain(game.iter().map(|(g, f)| (g, f)))
+            .filter(|(_, f)| !f.is_empty())
+    };
+    let mut runs: BTreeMap<usize, usize> = BTreeMap::new();
+    for still in [true, false] {
+        for (&s, forms) in groups() {
+            if still {
+                let Some(first) = forms.iter().find_map(|f| f.run) else {
+                    continue;
+                };
+                // Slots of other runs are taken too, whoever comes first.
+                let free = (first..first + forms.len()).all(|x| {
+                    x <= CEILING
+                        && !taken.contains(&x)
+                        && old.form_at(x).is_none_or(|(o, _)| o == s)
+                });
+                if free {
+                    taken.extend(first..first + forms.len());
+                    runs.insert(s, first);
+                }
+            } else if let std::collections::btree_map::Entry::Vacant(run) = runs.entry(s) {
+                let first = crate::templates::next_free(
+                    project,
+                    "species",
+                    taken.last().map_or(FIRST_NEW, |t| t + 1).max(FIRST_NEW),
+                );
+                if first + forms.len() > CEILING + 1 {
+                    return Err(Error::BadPath(format!("Pokemon ids stop at {CEILING}")));
+                }
+                taken.extend(first..first + forms.len());
+                run.insert(first);
+            }
+        }
+    }
     let mut out: Vec<(usize, Planned)> = Vec::new();
-    for (i, (mut sp, forms)) in plan.into_iter().enumerate() {
-        let id = FIRST_NEW + i;
-        let first = if forms.is_empty() { 0 } else { next };
+    for (id, (mut sp, forms)) in plan {
+        let first = runs.get(&id).copied().unwrap_or(0);
         set_forms(&mut sp.data[pos(STATS_ARC)], first, forms.len() + 1);
         sp.data[pos(BASE_SPECIES_ARC)] = (id as u16).to_le_bytes().to_vec();
         out.push((id, sp));
         let n = forms.len() + 1;
-        for mut f in forms {
+        for (slot, mut f) in (first..).zip(forms) {
             // A form's record as the game's are: no form slots of its own,
             // the species' form count.
             set_forms(&mut f.data[pos(STATS_ARC)], 0, n);
             f.data[pos(BASE_SPECIES_ARC)] = (id as u16).to_le_bytes().to_vec();
-            out.push((next, f));
-            next += 1;
+            out.push((slot, f));
         }
     }
     // Game Pokemon's moved form pictures follow; their record points at
     // the first (formSpriteIndex) and counts them.
     for (g, forms) in game {
+        let first = runs.get(&g).copied().unwrap_or(0);
         let mut rec = bridge.member(Member {
             arc: STATS_ARC,
             index: g,
@@ -669,8 +702,8 @@ fn apply_with(
         set_forms(&mut base, 0, n);
         // formStatsIndex and formSpriteIndex both at the first slot, as for
         // an added species (eidos lists the forms in the Pokedex).
-        rec[28..30].copy_from_slice(&(next as u16).to_le_bytes());
-        rec[30..32].copy_from_slice(&(next as u16).to_le_bytes());
+        rec[28..30].copy_from_slice(&(first as u16).to_le_bytes());
+        rec[30..32].copy_from_slice(&(first as u16).to_le_bytes());
         rec[32] = n as u8;
         project.write_member(STATS_ARC, g, &rec).map_err(io)?;
         let moves = learnset(bridge, g)?;
@@ -690,8 +723,7 @@ fn apply_with(
                 stats[6] = (i + 1) as u8;
                 stats[7] = (i + 1) as u8;
             }
-            out.push((next, f));
-            next += 1;
+            out.push((first + i, f));
         }
     }
     let made = out.iter().filter_map(|(slot, p)| Some((*slot, p.from?)));
@@ -719,7 +751,12 @@ fn apply_with(
             rows.insert(*slot, p.palette.clone());
         }
     }
-    for slot in next..old_end {
+    let used = old
+        .species
+        .iter()
+        .chain(old.forms.values().flatten())
+        .chain(old.game.values().flatten());
+    for &slot in used.filter(|s| !taken.contains(s)) {
         for &(arc, per, base) in &ARCHIVES {
             for k in 0..per {
                 project
@@ -755,7 +792,7 @@ fn apply_with(
             write_lines_in(project, bank, Some(lang), &lines)?;
         }
     }
-    set_limit(project, (count > 0).then(|| FIRST_NEW + count - 1))
+    set_limit(project, last)
 }
 
 fn member(arc: u16, per: usize, base: usize, id: usize, k: usize) -> Member {
@@ -790,7 +827,7 @@ fn blank_into(
 pub fn blank_sprites(bridge: &Bridge, slot: usize, width: u16, height: u16) -> Result<(), Error> {
     let project = project_of(bridge)?;
     let l = layout(bridge);
-    if !((FIRST_NEW..=l.last).contains(&slot) || l.form_at(slot).is_some()) {
+    if !(l.species.contains(&slot) || l.form_at(slot).is_some()) {
         return Err(Error::BadPath(format!(
             "{slot} is not a Pokemon or form the mod adds"
         )));
@@ -809,150 +846,181 @@ pub fn blank_sprites(bridge: &Bridge, slot: usize, width: u16, height: u16) -> R
     Ok(())
 }
 
-/// Adds a species made from `from` (stats, moves, sprites, icon, cry,
-/// Pokedex text) under `name`. Returns its id. With `sprite`, its battle
-/// sprites start blank at that width and height instead of copied.
+/// A species to add: made from `from` (stats, moves, sprites, icon, cry,
+/// Pokedex text) under `name`.
+#[derive(Debug, Clone)]
+pub struct New {
+    /// Its id, or the next free one.
+    pub id: Option<usize>,
+    pub from: usize,
+    pub name: String,
+    /// Its battle sprites start blank at this width and height instead of
+    /// copied.
+    pub sprite: Option<(u16, u16)>,
+}
+
+/// Adds one species (see [`add_all`]). Returns its id.
 pub fn add(
     bridge: &Bridge,
     from: usize,
     name: &str,
     sprite: Option<(u16, u16)>,
 ) -> Result<usize, Error> {
+    let new = New {
+        id: None,
+        from,
+        name: name.to_string(),
+        sprite,
+    };
+    Ok(add_all(bridge, &[new])?[0])
+}
+
+/// Adds species, in order, writing the slots once. Returns their ids.
+pub fn add_all(bridge: &Bridge, new: &[New]) -> Result<Vec<usize>, Error> {
     if bridge.pair() == crate::pair::Pair::Second {
         return Err(Error::Refused(crate::pair::NOT_YET.into()));
     }
     let project = project_of(bridge)?;
-    let name = name.trim();
-    if name.is_empty() {
-        return Err(Error::BadPath("give the new Pokemon a name".into()));
-    }
-    if from == 0 || (from > LAST_GAME && from < FIRST_NEW) {
-        return Err(Error::BadPath(
-            "start from a Pokemon of the game or one the mod adds".into(),
-        ));
-    }
     let l = layout(bridge);
-    let id = l.last + 1;
-    if l.end() + 1 > CEILING + 1 {
-        return Err(Error::BadPath(format!("Pokemon ids stop at {CEILING}")));
-    }
-    if from >= id {
-        return Err(Error::BadPath(format!(
-            "there is no Pokemon {from} to start from"
-        )));
-    }
-    // The new species goes after the others; the form slots after it move
-    // up one.
-    let mut plan = plan_of(bridge, project, &l);
-    let mut data = read_slot(bridge, from);
-    data[pos(EVOLUTION_ARC)] = vec![0u8; 42];
-    blank_into(bridge, &mut data, sprite)?;
-    plan.push((
-        Planned {
-            kind: SlotKind::Full,
-            src: None,
-            from: game_source(project, from),
-            data,
-            palette: palette_row(icon_palette(bridge, from)),
-            // The source's height and weight; a species has no form name.
-            dex: {
-                let mut d = dex_lines(bridge, from);
-                d[0].clear();
-                d
-            },
-            dex_lang: {
-                let mut d = dex_lang(project, from);
-                d[0].clear();
-                d
-            },
-        },
-        Vec::new(),
-    ));
-    apply(bridge, project, plan, l.end())?;
-    // Its cry: the source's.
-    let cry = crate::cries::current(
-        project,
-        crate::cries::Key {
-            species: from,
-            form: 0,
-        },
-    );
-    crate::cries::set(
-        project,
-        crate::cries::Key {
-            species: id,
-            form: 0,
-        },
-        Some(cry),
-    )
-    .map_err(Error::Missing)?;
-    // Its Pokedex search shape: the source's. The letter group is left to
-    // eidos, which takes the name's first letter.
-    let key = crate::cries::Key {
-        species: id,
-        form: 0,
-    };
-    let shape = crate::dex_search::current(
-        bridge,
-        project,
-        crate::cries::Key {
-            species: from,
-            form: 0,
-        },
-    )
-    .shape;
-    crate::dex_search::set(
-        bridge,
-        project,
-        key,
-        crate::dex_search::Search {
-            shape,
-            letter: None,
-        },
-    )
-    .map_err(Error::Missing)?;
-    let display = crate::msg::Display(&name.encode_utf16().collect::<Vec<_>>()).to_string();
-    let old_name = line(bridge, 70, from)?;
-    for &(bank, kind) in &TEXTS {
-        let text = match kind {
-            Line::Name => display.clone(),
-            Line::Caps => display.to_uppercase(),
-            Line::Copy => {
-                let source = line(bridge, bank, from)?;
-                if !old_name.is_empty() {
-                    source
-                        .replace(&old_name, &display)
-                        .replace(&old_name.to_uppercase(), &display.to_uppercase())
-                } else {
-                    source
-                }
+    let mut next = l.end();
+    let mut ids = Vec::new();
+    for n in new {
+        let id = match n.id {
+            Some(id) => id,
+            None => {
+                next = crate::templates::next_free(project, "species", next);
+                next += 1;
+                next - 1
             }
         };
+        let taken = l.species.contains(&id) || l.form_at(id).is_some() || ids.contains(&id);
+        if id < FIRST_NEW || taken {
+            return Err(Error::BadPath(format!("the number {id} is taken")));
+        }
+        if id > CEILING {
+            return Err(Error::BadPath(format!("Pokemon ids stop at {CEILING}")));
+        }
+        ids.push(id);
+    }
+    for n in new {
+        if n.name.trim().is_empty() {
+            return Err(Error::BadPath("give the new Pokemon a name".into()));
+        }
+        if n.from == 0 || (n.from > LAST_GAME && !l.species.contains(&n.from)) {
+            return Err(Error::BadPath(
+                "start from a Pokemon of the game or one the mod adds".into(),
+            ));
+        }
+    }
+    let mut plan = plan_of(bridge, project, &l);
+    for (n, &id) in new.iter().zip(&ids) {
+        let from = n.from;
+        let mut data = read_slot(bridge, from);
+        data[pos(EVOLUTION_ARC)] = vec![0u8; 42];
+        blank_into(bridge, &mut data, n.sprite)?;
+        plan.insert(
+            id,
+            (
+                Planned {
+                    kind: SlotKind::Full,
+                    src: None,
+                    run: None,
+                    from: game_source(project, from),
+                    data,
+                    palette: palette_row(icon_palette(bridge, from)),
+                    // The source's height and weight; a species has no form name.
+                    dex: {
+                        let mut d = dex_lines(bridge, from);
+                        d[0].clear();
+                        d
+                    },
+                    dex_lang: {
+                        let mut d = dex_lang(project, from);
+                        d[0].clear();
+                        d
+                    },
+                },
+                Vec::new(),
+            ),
+        );
+    }
+    apply(bridge, project, plan, &l)?;
+    let base = |species: usize| crate::cries::Key { species, form: 0 };
+    for (n, &id) in new.iter().zip(&ids) {
+        // Its cry: the source's.
+        let cry = crate::cries::current(project, base(n.from));
+        crate::cries::set(project, base(id), Some(cry)).map_err(Error::Missing)?;
+        // Its Pokedex search shape: the source's. The letter group is left
+        // to eidos, which takes the name's first letter.
+        let shape = crate::dex_search::current(bridge, project, base(n.from)).shape;
+        crate::dex_search::set(
+            bridge,
+            project,
+            base(id),
+            crate::dex_search::Search {
+                shape,
+                letter: None,
+            },
+        )
+        .map_err(Error::Missing)?;
+    }
+    new_texts(bridge, project, &ids, new)?;
+    bridge.invalidate();
+    Ok(ids)
+}
+
+/// `text` with the name `old` made `new`, in capitals too.
+fn renamed(text: String, old: &str, new: &str) -> String {
+    if old.is_empty() {
+        text
+    } else {
+        text.replace(old, new)
+            .replace(&old.to_uppercase(), &new.to_uppercase())
+    }
+}
+
+/// The text lines of the species `new`, at `ids`.
+fn new_texts(bridge: &Bridge, project: &Project, ids: &[usize], new: &[New]) -> Result<(), Error> {
+    let display: Vec<String> = new
+        .iter()
+        .map(|n| crate::msg::Display(&n.name.trim().encode_utf16().collect::<Vec<_>>()).to_string())
+        .collect();
+    let old: Vec<String> = new
+        .iter()
+        .map(|n| line(bridge, 70, n.from))
+        .collect::<Result<_, _>>()?;
+    for &(bank, kind) in &TEXTS {
         let mut lines = project.msg_lines(TEXT_ARC, bank);
-        lines.insert(id, text);
+        for (k, n) in new.iter().enumerate() {
+            let text = match kind {
+                Line::Name => display[k].clone(),
+                Line::Caps => display[k].to_uppercase(),
+                Line::Copy => renamed(line(bridge, bank, n.from)?, &old[k], &display[k]),
+            };
+            lines.insert(ids[k], text);
+        }
         write_lines(project, bank, &lines)?;
         // The source's translations of a copied line, its name in that
         // language made the new one.
         if let Line::Copy = kind {
-            for (lang, source) in lang_lines(project, bank, from) {
-                let old = lang_lines(project, 70, from)
-                    .remove(lang)
-                    .unwrap_or_else(|| old_name.clone());
-                let text = if old.is_empty() {
-                    source
-                } else {
-                    source
-                        .replace(&old, &display)
-                        .replace(&old.to_uppercase(), &display.to_uppercase())
-                };
+            for lang in LANGUAGES {
                 let mut lines = project.msg_lines_in(TEXT_ARC, bank, Some(lang));
-                lines.insert(id, text);
-                write_lines_in(project, bank, Some(lang), &lines)?;
+                let names = project.msg_lines_in(TEXT_ARC, 70, Some(lang));
+                let mut any = false;
+                for (k, n) in new.iter().enumerate() {
+                    if let Some(source) = lines.get(&n.from).cloned() {
+                        let was = names.get(&n.from).unwrap_or(&old[k]);
+                        lines.insert(ids[k], renamed(source, was, &display[k]));
+                        any = true;
+                    }
+                }
+                if any {
+                    write_lines_in(project, bank, Some(lang), &lines)?;
+                }
             }
         }
     }
-    bridge.invalidate();
-    Ok(id)
+    Ok(())
 }
 
 /// The tables whose records name a species and its form.
@@ -976,13 +1044,12 @@ pub fn add_form(
 ) -> Result<usize, Error> {
     let project = project_of(bridge)?;
     let l = layout(bridge);
-    if !(FIRST_NEW..=l.last).contains(&species) {
+    if !l.species.contains(&species) {
         return Err(Error::BadPath(format!(
             "{species} is not a Pokemon the mod adds"
         )));
     }
-    let mod_slot =
-        from >= FIRST_NEW && from < l.end() && (from <= l.last || l.form_at(from).is_some());
+    let mod_slot = l.species.contains(&from) || l.form_at(from).is_some();
     if from == 0 || !(from <= LAST_GAME || mod_slot) {
         return Err(Error::BadPath(
             "start from a Pokemon of the game or a Pokemon or form the mod adds".into(),
@@ -995,7 +1062,7 @@ pub fn add_form(
     let mut data = read_slot(bridge, from);
     data[pos(EVOLUTION_ARC)] = vec![0u8; 42];
     blank_into(bridge, &mut data, sprite)?;
-    let forms = &mut plan[species - FIRST_NEW].1;
+    let forms = &mut plan.get_mut(&species).expect("a species the mod adds").1;
     if forms.len() + 1 >= MAX_FORMS {
         return Err(Error::BadPath(format!(
             "a Pokemon has at most {MAX_FORMS} forms"
@@ -1004,6 +1071,7 @@ pub fn add_form(
     forms.push(Planned {
         kind: SlotKind::Full,
         src: None,
+        run: None,
         from: game_source(project, from),
         data,
         palette: palette_row(icon_palette(bridge, from)),
@@ -1027,7 +1095,7 @@ pub fn add_form(
     let shape = crate::dex_search::current(bridge, project, source).shape;
     let own =
         crate::dex_search::current(bridge, project, crate::cries::Key { species, form: 0 }).shape;
-    apply(bridge, project, plan, l.end())?;
+    apply(bridge, project, plan, &l)?;
     if shape.is_some() && shape != own {
         crate::dex_search::set(
             bridge,
@@ -1052,11 +1120,9 @@ fn game_forms(bridge: &Bridge, g: usize) -> Result<(Vec<u8>, Vec<Planned>), Erro
         arc: STATS_ARC,
         index: g,
     })?;
-    if u16::from_le_bytes([rec[28], rec[29]]) != 0 {
-        return Err(Error::BadPath(format!(
-            "Pokemon {g}'s forms have stats of their own, so kenon cannot add a form to it"
-        )));
-    }
+    // Forms with stats of their own (Basculin, Darmanitan): their records
+    // come along.
+    let stats = u16::from_le_bytes([rec[28], rec[29]]) as usize;
     let (sprite, n) = (
         u16::from_le_bytes([rec[30], rec[31]]) as usize,
         rec[32] as usize,
@@ -1065,8 +1131,20 @@ fn game_forms(bridge: &Bridge, g: usize) -> Result<(Vec<u8>, Vec<Planned>), Erro
     let mut out = Vec::new();
     for f in 1..n {
         let k = sprite + f - 1;
+        let own = |data: &mut SlotData| -> Result<(), Error> {
+            if stats > 0 {
+                let index = stats + f - 1;
+                data[pos(STATS_ARC)] = bridge.member(Member {
+                    arc: STATS_ARC,
+                    index,
+                })?;
+                data[pos(LEARNSET_ARC)] = learnset(bridge, index)?;
+            }
+            Ok(())
+        };
         let p = if shared {
             let mut data = read_slot(bridge, g);
+            own(&mut data)?;
             for shiny in 0..2 {
                 data[pos(SPRITE_ARC) + 18 + shiny] = bridge.member_stored(Member {
                     arc: SPRITE_ARC,
@@ -1076,6 +1154,7 @@ fn game_forms(bridge: &Bridge, g: usize) -> Result<(Vec<u8>, Vec<Planned>), Erro
             Planned {
                 kind: SlotKind::Palettes,
                 src: None,
+                run: None,
                 from: None,
                 data,
                 palette: Vec::new(),
@@ -1086,9 +1165,11 @@ fn game_forms(bridge: &Bridge, g: usize) -> Result<(Vec<u8>, Vec<Planned>), Erro
             let slot = GAME_FORM_SLOTS + k;
             let mut data = read_slot(bridge, slot);
             data[pos(STATS_ARC)] = Vec::new();
+            own(&mut data)?;
             Planned {
                 kind: SlotKind::Pictures,
                 src: None,
+                run: None,
                 from: Some(slot),
                 data,
                 palette: palette_row(icon_palette(bridge, slot)),
@@ -1215,6 +1296,7 @@ pub fn add_game_form(bridge: &Bridge, g: usize, from: usize) -> Result<usize, Er
         Planned {
             kind,
             src: None,
+            run: None,
             from: (kind == SlotKind::Pictures).then_some(g),
             data,
             palette: palette_row(icon_palette(bridge, g)),
@@ -1228,6 +1310,7 @@ pub fn add_game_form(bridge: &Bridge, g: usize, from: usize) -> Result<usize, Er
         Planned {
             kind,
             src: None,
+            run: None,
             from: f.from,
             data: f.data.clone(),
             palette: f.palette.clone(),
@@ -1237,9 +1320,101 @@ pub fn add_game_form(bridge: &Bridge, g: usize, from: usize) -> Result<usize, Er
     };
     forms.push(copy);
     let form = forms.len();
-    apply_with(bridge, project, plan, game, l.end())?;
+    apply_with(bridge, project, plan, game, &l)?;
     bridge.invalidate();
     Ok(form)
+}
+
+/// Forms to add to one Pokemon, each made from the Pokemon itself.
+#[derive(Debug, Clone)]
+pub struct NewForms {
+    pub species: usize,
+    pub count: usize,
+    /// The first slot its run of forms should have, when it has none yet.
+    pub first: usize,
+}
+
+/// Adds forms to Pokemon of the game and of the mod, writing the slots
+/// once. Returns each one's first new form number, or why it cannot have
+/// more.
+pub fn add_forms(bridge: &Bridge, new: &[NewForms]) -> Result<Vec<Result<usize, Error>>, Error> {
+    if bridge.pair() == crate::pair::Pair::Second {
+        return Err(Error::Refused(crate::pair::NOT_YET.into()));
+    }
+    let project = project_of(bridge)?;
+    let l = layout(bridge);
+    let mut plan = plan_of(bridge, project, &l);
+    let mut game: BTreeMap<usize, Vec<Planned>> =
+        game_plan_of(bridge, project, &l).into_iter().collect();
+    let mut out = Vec::new();
+    for n in new {
+        let s = n.species;
+        let ours = plan.contains_key(&s);
+        if !ours && !(1..=LAST_GAME).contains(&s) {
+            out.push(Err(Error::BadPath(format!("there is no Pokemon {s}"))));
+            continue;
+        }
+        if !ours && !game.contains_key(&s) {
+            match game_forms(bridge, s) {
+                Ok((_, forms)) => {
+                    game.insert(s, forms);
+                }
+                Err(e) => {
+                    out.push(Err(e));
+                    continue;
+                }
+            }
+        }
+        let forms = if ours {
+            &mut plan.get_mut(&s).expect("checked").1
+        } else {
+            game.get_mut(&s).expect("put in above")
+        };
+        if forms.len() + n.count >= MAX_FORMS {
+            out.push(Err(Error::BadPath(format!(
+                "a Pokemon has at most {MAX_FORMS} forms"
+            ))));
+            continue;
+        }
+        let start = forms.len() + 1;
+        for k in 0..n.count {
+            let mut data = read_slot(bridge, s);
+            data[pos(EVOLUTION_ARC)] = vec![0u8; 42];
+            forms.push(Planned {
+                kind: if ours {
+                    SlotKind::Full
+                } else {
+                    SlotKind::Pictures
+                },
+                src: None,
+                run: None,
+                from: game_source(project, s),
+                data,
+                palette: palette_row(icon_palette(bridge, s)),
+                dex: if ours {
+                    dex_lines(bridge, s)
+                } else {
+                    game_form_dex(bridge, s, start + k)
+                },
+                dex_lang: Vec::new(),
+            });
+        }
+        if forms.iter().all(|f| f.run.is_none()) {
+            forms[0].run = Some(n.first);
+        }
+        out.push(Ok(start));
+    }
+    apply_with(bridge, project, plan, game.into_iter().collect(), &l)?;
+    bridge.invalidate();
+    Ok(out)
+}
+
+/// The slot of form `form` (1 and up) of a species whose forms are at the
+/// mod's slots.
+pub fn form_slot(bridge: &Bridge, species: usize, form: usize) -> Option<usize> {
+    let l = layout(bridge);
+    let run = l.forms.get(&species).or_else(|| l.game.get(&species))?;
+    run.get(form.checked_sub(1)?).copied()
 }
 
 /// A species' level-up moves, as stored.
@@ -1295,7 +1470,7 @@ pub fn relayout(bridge: &Bridge) -> Result<(), Error> {
     let project = project_of(bridge)?;
     let l = layout(bridge);
     let plan = plan_of(bridge, project, &l);
-    apply(bridge, project, plan, l.end())?;
+    apply(bridge, project, plan, &l)?;
     bridge.invalidate();
     Ok(())
 }
@@ -1342,7 +1517,7 @@ pub fn remove_game_form(bridge: &Bridge, g: usize, form: usize) -> Result<(), Er
         }
         bridge.invalidate();
     }
-    apply_with(bridge, project, plan, game, l.end())?;
+    apply_with(bridge, project, plan, game, &l)?;
     bridge.invalidate();
     Ok(())
 }
@@ -1400,7 +1575,7 @@ pub fn remove_form(bridge: &Bridge, species: usize, form: usize) -> Result<Remov
     let project = project_of(bridge)?;
     let l = layout(bridge);
     let count = l.forms.get(&species).map_or(0, Vec::len);
-    if !(FIRST_NEW..=l.last).contains(&species) || form == 0 || form > count {
+    if !l.species.contains(&species) || form == 0 || form > count {
         return Err(Error::BadPath(format!(
             "Pokemon {species} has no form {form}"
         )));
@@ -1408,10 +1583,13 @@ pub fn remove_form(bridge: &Bridge, species: usize, form: usize) -> Result<Remov
     // References first, read with the old form numbers.
     let report = remap_form_refs(bridge, project, species, form)?;
     let mut plan = plan_of(bridge, project, &l);
-    plan[species - FIRST_NEW].1.remove(form - 1);
-    apply(bridge, project, plan, l.end())?;
+    if let Some((_, forms)) = plan.get_mut(&species) {
+        forms.remove(form - 1);
+    }
+    apply(bridge, project, plan, &l)?;
     crate::cries::remove_form(project, species, form).map_err(Error::Missing)?;
     crate::followers::remove_form(project, species, form)?;
+    crate::species_abilities::species_removed(project, species, form)?;
     crate::dex_search::remove_form(project, species, form).map_err(Error::Missing)?;
     bridge.invalidate();
     Ok(report)
@@ -1482,32 +1660,29 @@ pub fn set_icon_palette(bridge: &Bridge, icon: usize, male: u8, female: u8) -> R
     Ok(())
 }
 
-/// Removes a species the mod adds: the later ones move down one id in every
-/// archive and text bank, and every species id in the mod's records
-/// follows (wild encounters, trainer parties, evolutions, trades...).
+/// Removes a species the mod adds, with its forms. The other species keep
+/// their ids. What named it names nothing (wild encounters, trainer
+/// parties, evolutions, trades...).
 pub fn remove(bridge: &Bridge, id: usize) -> Result<Removed, Error> {
     let project = project_of(bridge)?;
-    let end = next_id(bridge);
-    if id < FIRST_NEW || id >= end {
+    if !layout(bridge).species.contains(&id) {
         return Err(Error::BadPath(format!(
             "{id} is not a Pokemon the mod adds"
         )));
     }
-    let last = end - 1;
-    let remap = |v: i64| -> tables::Remap {
-        let v = v as usize;
-        if v == id {
+    let remap = |v: i64| {
+        if v as usize == id {
             tables::Remap::Drop
-        } else if v > id && v <= last {
-            tables::Remap::To((v - 1) as i64)
         } else {
             tables::Remap::Keep
         }
     };
-    let mut report = Removed {
-        renumbered: (id + 1..=last).map(|v| (v, v - 1)).collect(),
-        ..Removed::default()
-    };
+    let mut report = Removed::default();
+    crate::templates::removed(project, "species", id)?;
+    crate::species_abilities::species_removed(project, id, 0)?;
+    if crate::evolutions::removed(project, "species", id).map_err(Error::Missing)? {
+        report.updated.push("Evolutions".into());
+    }
     // References first, read with the old ids.
     for t in &tables::schemas().tables {
         if !tables::editable(t) {
@@ -1528,13 +1703,12 @@ pub fn remove(bridge: &Bridge, id: usize) -> Result<Removed, Error> {
             report.updated.push(format!("{} {index}", t.label));
         }
     }
-    // The slots: the species and its forms go, the later species and every
-    // form slot move down.
+    // The slots: the species' and its forms'.
     bridge.invalidate();
     let l = layout(bridge);
     let mut plan = plan_of(bridge, project, &l);
-    plan.remove(id - FIRST_NEW);
-    apply(bridge, project, plan, l.end())?;
+    plan.remove(&id);
+    apply(bridge, project, plan, &l)?;
     crate::cries::remove_species(project, id).map_err(Error::Missing)?;
     crate::followers::remove_species(project, id)?;
     crate::regional_dex::remove_species(project, id).map_err(Error::Missing)?;
@@ -1542,16 +1716,11 @@ pub fn remove(bridge: &Bridge, id: usize) -> Result<Removed, Error> {
     if crate::gimmicks::removed(project, "species", id).map_err(Error::Missing)? {
         report.updated.push("Battle gimmicks".into());
     }
-    // Its lines go and the later species' move down, in the plain files
-    // and the modder's translations.
+    // Its lines, in the plain files and the modder's translations.
     for &(bank, _) in &TEXTS {
         for lang in std::iter::once(None).chain(LANGUAGES.iter().map(|&l| Some(l))) {
-            let lines: BTreeMap<usize, String> = project
-                .msg_lines_in(TEXT_ARC, bank, lang)
-                .into_iter()
-                .filter(|(i, _)| *i != id)
-                .map(|(i, s)| (if i > id && i <= last { i - 1 } else { i }, s))
-                .collect();
+            let mut lines = project.msg_lines_in(TEXT_ARC, bank, lang);
+            lines.remove(&id);
             write_lines_in(project, bank, lang, &lines)?;
         }
     }

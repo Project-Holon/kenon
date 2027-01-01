@@ -351,7 +351,7 @@ pub fn item_removed(project: &crate::project::Project, id: usize) -> Result<bool
     let new: BTreeMap<usize, usize> = rows
         .iter()
         .filter(|(_, &it)| it != id)
-        .map(|(&k, &it)| (k, if it > id { it - 1 } else { it }))
+        .map(|(&k, &it)| (k, it))
         .collect();
     if new == rows {
         return Ok(false);

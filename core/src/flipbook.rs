@@ -27,7 +27,7 @@ use crate::nanr::Nanr;
 use crate::ncgr::Ncgr;
 use crate::nclr::{bgr555_to_rgba, rgb_to_bgr555, Palette};
 use crate::project::Project;
-use crate::{lz, nitro};
+use crate::{lz, nitro, trainer_picture};
 
 /// How long a frame shows when its file does not say, in 60ths of a second.
 pub const DEFAULT_TICKS: u16 = 6;
@@ -567,6 +567,144 @@ pub fn apply(
     Ok(applied)
 }
 
+/// A trainer's front sprite as whole frames. Its eight files are those of a
+/// Pokemon's side, in the trainers' own archive: the small picture, the
+/// sheet, cells, cell animation, groups, group animation, header, palette.
+pub fn read_trainer(bridge: &Bridge, graphic: usize) -> Result<Side, Error> {
+    let base = trainer_picture::PER * graphic;
+    let parts: Vec<String> = [1, 7, 2, 3, 4]
+        .iter()
+        .map(|k| format!("{}:{}", trainer_picture::ARC, base + k))
+        .collect();
+    let rig = bridge.rig(&parts.iter().map(String::as_str).collect::<Vec<_>>())?;
+    let own = |i: usize| {
+        (0..rig.frames.len()).any(|j| rig.frames[j] == rig.frames[i] && rig.maps[j] != rig.maps[i])
+    };
+    let group = trainer_member(bridge, base + 4)?;
+    let whole = crate::rig::Nmcr::parse(&group)
+        .map_err(format)
+        .is_ok_and(|g| g.groups.len() == 1 && g.groups[0].len() == 1);
+    Ok(Side {
+        frames: (0..rig.frames.len())
+            .map(|i| Frame {
+                picture: rig.frames[i].clone(),
+                shiny: None,
+                ticks: rig.durations[i].clamp(1, u16::MAX as u32) as u16,
+                own: whole && own(i),
+            })
+            .collect(),
+        lift: 0,
+    })
+}
+
+fn trainer_member(bridge: &Bridge, index: usize) -> Result<Vec<u8>, Error> {
+    bridge.member(Member {
+        arc: trainer_picture::ARC,
+        index,
+    })
+}
+
+/// Gives a trainer's front sprite an animation. Its feet stay where the
+/// game's trainers stand.
+pub fn apply_trainer(bridge: &Bridge, graphic: usize, side: &Side) -> Result<Applied, Error> {
+    let base = trainer_picture::PER * graphic;
+    let b = book(side)?;
+    let mut weights: BTreeMap<Pair, u32> = BTreeMap::new();
+    for p in b.pics.iter().flat_map(|p| &p.pixels).flatten() {
+        *weights.entry(*p).or_default() += 1;
+    }
+    let new = colors(&weights, &BTreeMap::new());
+    let palette = trainer_member(bridge, base + 7)?;
+    let mut all = Palette::parse(&palette).map_err(format)?.colors;
+    if all.len() < 16 {
+        return Err(format("the palette has fewer than 16 colors"));
+    }
+    all[1..=new.normal.len()].copy_from_slice(&new.normal);
+    all[new.normal.len() + 1..16].fill(0);
+    let game = |k: usize| {
+        bridge.game_member(Member {
+            arc: SPRITE_ARC,
+            index: 20 * TEMPLATE + k,
+        })
+    };
+    let (small, still_cut) = trainer_still(&trainer_member(bridge, base)?, &b, &new)?;
+    let (sheet, spots) = sheet(&game(2)?, &b, &new)?;
+    // The first trainer's one part: the middle of 80x80 above its feet.
+    let stands = bridge.game_member(Member {
+        arc: trainer_picture::ARC,
+        index: 4,
+    })?;
+    let middle = crate::rig::Nmcr::parse(&stands).map_err(format)?.groups[0]
+        .first()
+        .ok_or_else(|| format("the game's trainer sprites are not as expected"))?
+        .y;
+    let feet = middle + (trainer_picture::SIDE / 2) as i16;
+    let below = b.drawn[3] as i16 - (b.height / 2) as i16;
+    let group = crate::blank_sprite::with_node_y(&game(6)?, feet - b.lift - below)?;
+    let total = b.play.iter().map(|p| p.1).sum();
+    let mut place = header(&b, &spots, 0);
+    // The game's trainers give no box for the drawn part.
+    place[4..12].fill(0);
+    let applied = Applied {
+        colors: weights.len(),
+        kept_colors: weights.len().min(15),
+        still_cut,
+        paged: sheet.len() > PAGE_BYTES + 256,
+    };
+    let out = [
+        sheet,
+        cells(&b, &spots),
+        timeline(&game(5)?, b"RNAN", &b.play)?,
+        group,
+        timeline(&game(7)?, b"RAMN", &[(0, total)])?,
+        place,
+        Palette::with_colors(&palette, &all).map_err(format)?,
+        // Last: the sheet before it is already an animation's.
+        small,
+    ];
+    for (bytes, k) in out.iter().zip([1, 2, 3, 4, 5, 6, 7, 0]) {
+        let index = base + k;
+        let arc = trainer_picture::ARC;
+        catalog::write_member(bridge, Member { arc, index }, bytes)?;
+    }
+    bridge.invalidate();
+    Ok(applied)
+}
+
+/// The small picture of a trainer from the first frame, its feet at the
+/// bottom. Returns how many drawn pixels did not fit.
+fn trainer_still(file: &[u8], b: &Book, colors: &Colors) -> Result<(Vec<u8>, usize), Error> {
+    const SIDE: i32 = trainer_picture::SIDE as i32;
+    let mut out = Ncgr::parse(file).map_err(format)?;
+    out.data.fill(0);
+    // Where the tile at a column and row is in the sheet.
+    let mut tiles = HashMap::new();
+    for (left, top, wide, high) in trainer_picture::PIECES {
+        for row in top..top + high {
+            for column in left..left + wide {
+                tiles.insert((column, row), tiles.len());
+            }
+        }
+    }
+    let pic = &b.pics[b.play[0].0 as usize];
+    let mut cut = 0;
+    if let Some([l, _, r, bottom]) = pic.drawn() {
+        let dx = (SIDE - (l + r) as i32).div_euclid(2);
+        let dy = SIDE - bottom as i32;
+        for (i, p) in pic.pixels.iter().enumerate() {
+            let Some(p) = p else { continue };
+            let (x, y) = ((i % pic.width) as i32 + dx, (i / pic.width) as i32 + dy);
+            if (0..SIDE).contains(&x) && (0..SIDE).contains(&y) {
+                let (x, y) = (x as usize, y as usize);
+                out.set_pixel(tiles[&(x / 8, y / 8)], x % 8, y % 8, colors.index[p]);
+            } else {
+                cut += 1;
+            }
+        }
+    }
+    Ok((Ncgr::with_data(file, &out.data).map_err(format)?, cut))
+}
+
 /// Where the still picture's tile at a column and row is in its file: the
 /// game's one cell lays the picture out as 64x64, 32x64, 64x32 and 32x32
 /// pixels, one after the other.
@@ -881,10 +1019,14 @@ fn node(file: &[u8], b: &Book) -> Result<Vec<u8>, Error> {
 /// Whether a member of the battle sprites is a sheet of more than one page
 /// (stored as in the mod, packed or not).
 pub fn is_paged(index: usize, stored: &[u8]) -> bool {
-    use crate::lz;
+    matches!(index % 20, 2 | 3 | 11 | 12) && is_long(stored)
+}
+
+/// Whether a stored sheet has more than one page.
+pub fn is_long(stored: &[u8]) -> bool {
     let size = match lz::sniff(stored) {
         Some((_, size)) if !stored.starts_with(b"RGCN") => size,
         _ => stored.len(),
     };
-    matches!(index % 20, 2 | 3 | 11 | 12) && size > PAGE_BYTES + 256
+    size > PAGE_BYTES + 256
 }

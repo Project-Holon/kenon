@@ -193,11 +193,7 @@ pub fn set(bridge: &Bridge, project: &Project, species: usize, place: Place) -> 
 /// After a species the mod adds is removed: its line goes, later species'
 /// lines move down one.
 pub fn remove_species(project: &Project, id: usize) -> Result<(), String> {
-    let rows = all(project)
-        .into_iter()
-        .filter(|(s, _)| *s != id)
-        .map(|(s, p)| (if s > id { s - 1 } else { s }, p))
-        .collect();
+    let rows = all(project).into_iter().filter(|(s, _)| *s != id).collect();
     write(project, &rows)
 }
 

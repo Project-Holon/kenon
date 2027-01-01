@@ -26,6 +26,7 @@
   import { LANGUAGES, textLang, loadLanguages, clearReferences } from "../lib/textLang.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import NewProjectDialog from "../lib/NewProjectDialog.svelte";
+  import { startFrom } from "../lib/templates";
   import PatchImportDialog from "../lib/PatchImportDialog.svelte";
   import { autoUpdate, setAutoUpdate, updates } from "../lib/updater.svelte";
 
@@ -189,6 +190,7 @@
     play("decide");
     const next = await newProject(root, project);
     creating = false;
+    if (project.template) startFrom(project.template);
     onProject(next);
   }
 

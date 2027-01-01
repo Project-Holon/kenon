@@ -717,6 +717,7 @@ pub(crate) fn drop_override(bridge: &Bridge, m: Member) -> Result<(), Error> {
         .and_then(|()| project.write_side_text(m.arc, m.index, SCRIPT_TEXT, None))
         .map_err(|e| Error::Missing(e.to_string()))?;
     bridge.invalidate();
+    crate::trainer_picture::revert_rest(bridge, m)?;
     crate::trainer_picture::follow(bridge, m)
 }
 
@@ -886,7 +887,7 @@ fn make_named_sheets(bridge: &Bridge, arc: u16) -> Result<Option<Vec<NamedSheet>
             }
             out
         }
-        // Pokedex icons (a/1/6/7): species n is member n + 5, palette 0,
+        // Footprints (a/1/6/7): species n is member n + 5, palette 0,
         // cells 2 and animations 1 up to Arceus (493), cells 4 and
         // animations 3 after (ov206 zukan_info.c GetSpeciesCellFileId,
         // GetPaletteFileId, CLACT_RegisterCellAnim(GetCellAnimFileId,

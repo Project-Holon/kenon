@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { open as openFile, save } from "@tauri-apps/plugin-dialog";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
@@ -29,6 +30,12 @@
   import TypesView from "../views/TypesView.svelte";
   import MachinesView from "../views/MachinesView.svelte";
   import ShopsView from "../views/ShopsView.svelte";
+  import { starting } from "../lib/templates";
+  import AnimationsView from "../views/AnimationsView.svelte";
+  import FlagsView from "../views/FlagsView.svelte";
+  import TestOptions, { count as countOptions, keep as keepOptions, kept as keptOptions } from "../lib/TestOptions.svelte";
+  import HistoryView from "../views/HistoryView.svelte";
+  import TemplatesView from "../views/TemplatesView.svelte";
   import FindsView from "../views/FindsView.svelte";
   import StartersView from "../views/StartersView.svelte";
   import GimmicksView from "../views/GimmicksView.svelte";
@@ -50,7 +57,8 @@
     onHome,
   }: { status: Status; readOnly: boolean; onStatus: (s: Status) => void; onHome: () => void } = $props();
 
-  let current = $state<Category>(ALL.find((c) => c.id === "pokemon-icons")!);
+  // A new project made from a template opens on the picking.
+  let current = $state<Category>(ALL.find((c) => c.id === (starting() ? "templates" : "pokemon-icons"))!);
   let sound = $state(sfxOn());
   // Bumped after a save, so views reload what changed.
   let version = $state(0);
@@ -147,8 +155,32 @@
     forgetThumbs();
     clearEnums();
     version++;
+    point(current.label);
     onStatus(await appStatus());
   }
+
+  // Each save is a point of the mod's history, a moment later so that
+  // several files of one save make one point.
+  let pending: string | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function point(label: string) {
+    if (readOnly || current.kind === "history") return;
+    if (pending !== null && pending !== label) record();
+    pending = label;
+    clearTimeout(timer);
+    timer = setTimeout(record, 2000);
+  }
+  async function record() {
+    clearTimeout(timer);
+    const label = pending;
+    pending = null;
+    if (label !== null) await invoke("history_record", { label }).catch((e) => console.error(e));
+  }
+  // The mod as it was before the first save.
+  onMount(() => {
+    if (!readOnly) invoke("history_record", { label: "Opened" }).catch((e) => console.error(e));
+    return () => void record();
+  });
 
   // The mod's part for the other pair of games, with that pair's ROM.
   async function changePair(pair: Pair) {
@@ -193,6 +225,9 @@
 
   // Test in game: eidos on the mod's own test save (core preview.rs).
   let testNote = $state("");
+  let testOptions = $state(keptOptions());
+  let showTest = $state(false);
+  $effect(() => keepOptions(testOptions));
   let testTimer: ReturnType<typeof setTimeout> | undefined;
   function note(text: string) {
     testNote = text;
@@ -203,7 +238,7 @@
     play("decide");
     try {
       lastRun.kind = "test";
-      if (!(await startEidos("test_in_game"))) return;
+      if (!(await startEidos("test_in_game", { options: testOptions }))) return;
       note("Starting eidos");
     } catch (e) {
       note(String(e));
@@ -262,6 +297,7 @@
         {#if exportNote}<span class="tag" role="status">{exportNote}</span>{/if}
         {#if testNote}<span class="tag" role="status">{testNote}</span>{/if}
         {#if status.pair === "bw"}
+          <button onclick={() => (showTest = true)}>Test options{countOptions(testOptions) ? ` (${countOptions(testOptions)})` : ""}</button>
           <button onclick={testInGame} title="Launches eidos with the saved mod on a separate test save without modifying your saves.">Test in game</button>
         {/if}
         <button onclick={exportPackage} title="Pack this project into one .bw file">Export .bw</button>
@@ -295,6 +331,9 @@
   {#if romExport}
     <RomExport name={status.project?.name ?? "game"} onClose={() => (romExport = false)} />
   {/if}
+  {#if showTest}
+    <TestOptions bind:options={testOptions} onTest={testInGame} onClose={() => (showTest = false)} />
+  {/if}
   {#if showChanges}
     <ChangesDialog
       onClose={() => {
@@ -323,6 +362,8 @@
         <GraphicsBrowser archive={current.archive} {start} {readOnly} {version} onSaved={saved} />
       {:else if current.kind === "particles"}
         <ParticlesView {readOnly} {version} onSaved={saved} />
+      {:else if current.kind === "animations"}
+        <AnimationsView {version} {readOnly} {start} onSaved={saved} />
       {:else if current.kind === "interface"}
         <InterfaceView screen={interfaceScreen} {readOnly} {version} onSaved={saved} />
       {:else if current.kind === "sound"}
@@ -341,6 +382,10 @@
         <ShopsView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "finds"}
         <FindsView {version} {readOnly} onSaved={saved} />
+      {:else if current.kind === "templates"}
+        <TemplatesView {version} {readOnly} onSaved={saved} />
+      {:else if current.kind === "history"}
+        <HistoryView {readOnly} onBack={saved} flush={record} />
       {:else if current.kind === "starters"}
         <StartersView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "gimmicks"}
@@ -351,6 +396,8 @@
         <WorldMap {readOnly} onOpen={openAt} onSaved={saved} />
       {:else if current.kind === "scripts"}
         <ScriptsView {version} {readOnly} {start} onSaved={saved} />
+      {:else if current.kind === "flags"}
+        <FlagsView {version} onOpen={(file) => openAt("scripts", file)} />
       {:else if current.kind === "characters"}
         <CharactersView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "followers"}

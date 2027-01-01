@@ -7,6 +7,7 @@
   import type { NewProject } from "./backend";
   import { gameOf, PAIRS, shortName, type Pair } from "./games";
   import { play } from "./sfx";
+  import { templatesList, type Listed } from "./templates";
 
   let {
     gameCode,
@@ -47,6 +48,12 @@
   // svelte-ignore state_referenced_locally
   let target = $state<Pair | "all">(gameOf(gameCode ?? "").endsWith("2") ? "bw2" : "bw");
   let both = $state(false);
+  // Ready-made entries to begin with; none without a connection.
+  let templates = $state<Listed[]>([]);
+  let template = $state("");
+  templatesList()
+    .then((l) => (templates = l))
+    .catch(() => {});
   let busy = $state(false);
   let error = $state<string | null>(null);
 
@@ -86,6 +93,7 @@
         author: author.trim(),
         version: version.trim(),
         games,
+        template: target === "bw2" ? undefined : template || undefined,
       });
       dialog?.close();
     } catch (e) {
@@ -155,6 +163,24 @@
       {/if}
     </p>
   </div>
+  {#if templates.length && target !== "bw2"}
+    <div class="field">
+      <span>Start with</span>
+      <div class="targets wrap" role="radiogroup" aria-label="Start with">
+        <label class="target" class:on={!template}>
+          <input type="radio" bind:group={template} value="" />
+          <b>The game as it is</b>
+        </label>
+        {#each templates as t (t.id)}
+          <label class="target" class:on={template === t.id}>
+            <input type="radio" bind:group={template} value={t.id} />
+            <b>{t.name}</b>
+          </label>
+        {/each}
+      </div>
+      {#if template}<p class="muted small">You pick which Pokémon, moves and items to add after creating the project.</p>{/if}
+    </div>
+  {/if}
   <div class="field">
     <span>Folder</span>
     <div class="folder">
@@ -217,6 +243,10 @@
     display: grid;
     grid-template-columns: repeat(3, auto);
     gap: 0.5rem;
+  }
+  .wrap {
+    display: flex;
+    flex-wrap: wrap;
   }
   .target {
     display: flex;

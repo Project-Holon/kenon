@@ -17,6 +17,7 @@
   import { play } from "../lib/sfx";
   import PixelEditor from "./PixelEditor.svelte";
   import RigPlayer from "./RigPlayer.svelte";
+  import BattleAnimation from "../lib/BattleAnimation.svelte";
   import VirtualList from "../lib/VirtualList.svelte";
   import Thumb from "../lib/Thumb.svelte";
   import { debounced, forget } from "morphe/cache.svelte";
@@ -70,6 +71,8 @@
   let filter = $state("");
   let error = $state<string | null>(null);
   // Battle sprites: edit the still picture, or the frame the animation shows.
+  /// The trainer graphic whose animation window is open.
+  let animating = $state<number | null>(null);
   let editMode = $state<"picture" | "animation">("picture");
   let rigFrameIndex = $state(0);
   // Badge the animated pictures when only some of the list has one.
@@ -354,6 +357,11 @@
           </RigPlayer>
         {/key}
       {/if}
+      {#if arc === 72 && !readOnly && chr[1] % 8 === 0}
+        <div class="iconpal">
+          <button onclick={() => (animating = chr![1] / 8)}>Animation from GIF or pictures...</button>
+        </div>
+      {/if}
       {#if arc === 7 && !readOnly}
         <div class="iconpal" role="radiogroup" aria-label="Icon palette">
           <span class="muted">Icon palette</span>
@@ -391,6 +399,10 @@
     {/if}
   </section>
 </div>
+
+{#if animating !== null}
+  <BattleAnimation slot={animating} name={selected?.label ?? ""} trainer onDone={onSaved} onClose={() => (animating = null)} />
+{/if}
 
 <style>
   /* Which shared palette a Pokemon icon uses: 0, 1 or 2. */

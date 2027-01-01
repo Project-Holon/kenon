@@ -36,18 +36,11 @@ fn update(bridge: &Bridge, t: usize, f: impl FnOnce(&mut TypeLook)) -> Result<()
 /// After an added item is removed: a plate or drive that was it goes, and
 /// later items move down one. Returns whether anything changed.
 pub fn item_removed(project: &crate::project::Project, id: usize) -> Result<bool, Error> {
-    let shift = |v: usize| -> Option<usize> {
-        match v.cmp(&id) {
-            std::cmp::Ordering::Equal => None,
-            std::cmp::Ordering::Greater => Some(v - 1),
-            std::cmp::Ordering::Less => Some(v),
-        }
-    };
     let mut rows = type_pictures::all(project);
     let mut changed = false;
     for l in rows.values_mut() {
-        let plate = l.plate.and_then(shift);
-        let drive = l.drive.and_then(|(i, f)| shift(i).map(|i| (i, f)));
+        let plate = l.plate.filter(|&i| i != id);
+        let drive = l.drive.filter(|&(i, _)| i != id);
         if (plate, drive) != (l.plate, l.drive) {
             (l.plate, l.drive, changed) = (plate, drive, true);
         }

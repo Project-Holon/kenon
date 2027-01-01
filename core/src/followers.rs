@@ -107,6 +107,11 @@ impl Key {
         s
     }
 
+    /// The name of its picture.
+    pub fn file(&self) -> String {
+        self.png()[SPRITES.len()..].to_string()
+    }
+
     fn png(&self) -> String {
         let mut s = format!("{SPRITES}{}", self.species);
         if self.form != 0 {
@@ -472,7 +477,7 @@ pub struct Followers {
 pub fn list(bridge: &Bridge) -> Result<Followers, Error> {
     let m = read(bridge.project());
     let game = game(bridge)?;
-    let last = crate::species_add::layout(bridge).last;
+    let added = crate::species_add::layout(bridge).species;
     let size = |f: &[u8]| overworld::file_size(f).unwrap_or((0, 0, 0));
     let mut by: BTreeMap<u16, BTreeMap<Key, Sprite>> = BTreeMap::new();
     for (&key, &code) in game.iter() {
@@ -530,7 +535,7 @@ pub fn list(bridge: &Bridge) -> Result<Followers, Error> {
             }
         }
     }
-    let species = (1..=LAST_GAME).chain(crate::species_add::FIRST_NEW..=last);
+    let species = (1..=LAST_GAME).chain(added);
     Ok(Followers {
         on: m.on == Some(true),
         list: species
@@ -575,9 +580,8 @@ pub fn set_on(bridge: &Bridge, on: bool) -> Result<(), Error> {
 /// Gives a Pokemon a walking sprite from a PNG sheet.
 pub fn set_sprite(bridge: &Bridge, key: Key, png: &[u8]) -> Result<(), Error> {
     let project = project_of(bridge)?;
-    let last = crate::species_add::layout(bridge).last;
     let s = key.species as usize;
-    if !(1..=LAST_GAME).contains(&s) && !(crate::species_add::FIRST_NEW..=last).contains(&s) {
+    if !(1..=LAST_GAME).contains(&s) && !crate::species_add::layout(bridge).species.contains(&s) {
         return Err(bad(format!("there is no Pokemon {s}")));
     }
     let (like, sheet) = overworld::fit_sheet(bridge, &TEMPLATES, png)?;
@@ -604,6 +608,54 @@ pub fn set_sprite(bridge: &Bridge, key: Key, png: &[u8]) -> Result<(), Error> {
     replace(project, key, Some((line, words)), &rel)?;
     bridge.invalidate();
     Ok(())
+}
+
+/// Gives Pokemon walking sprites at once, where the mod says nothing of them
+/// yet. Returns how many it added, and what was wrong with the others.
+pub fn add_all(bridge: &Bridge, list: Vec<(Key, Vec<u8>)>) -> Result<(usize, Vec<String>), Error> {
+    let project = project_of(bridge)?;
+    let mut lines: Vec<String> = text(project).lines().map(str::to_string).collect();
+    if lines.is_empty() {
+        lines.push(HEADER.trim().into());
+    }
+    let keys: Vec<Key> = list.iter().map(|(k, _)| *k).collect();
+    let keys = missing(bridge, &keys);
+    let (mut added, mut wrong) = (0, Vec::new());
+    for (key, png) in list.into_iter().filter(|(k, _)| keys.contains(k)) {
+        let (like, sheet) = match overworld::fit_sheet(bridge, &TEMPLATES, &png) {
+            Ok(v) => v,
+            Err(why) => {
+                wrong.push(format!("{}: {why}", key.file()));
+                continue;
+            }
+        };
+        let rel = free_png(project, key);
+        let path = project.data.join(&rel);
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(io)?;
+        }
+        eidos_mod::manifest::write_atomic(&path, &sheet).map_err(io)?;
+        let mut words = format!("{} = {rel}", key.words(key.form != 0));
+        if like != LIKE {
+            words.push_str(&format!(" like 0x{like:04X}"));
+        }
+        lines.push(words);
+        added += 1;
+    }
+    if added > 0 {
+        write(project, &lines)?;
+        bridge.invalidate();
+    }
+    Ok((added, wrong))
+}
+
+/// Of `keys`, the ones the mod has no line for.
+pub fn missing(bridge: &Bridge, keys: &[Key]) -> Vec<Key> {
+    let have = read(bridge.project());
+    keys.iter()
+        .filter(|k| !have.sprites.contains_key(k) && !have.stays.contains(&k.species))
+        .copied()
+        .collect()
 }
 
 /// The sprite's picture path. A species moved down keeps its picture's old
@@ -757,15 +809,7 @@ fn renumber(project: &Project, to: impl Fn(Key) -> Option<Key>) -> Result<(), Er
 
 /// After a species is removed: its lines go, later species move down one.
 pub fn remove_species(project: &Project, id: usize) -> Result<(), Error> {
-    renumber(project, |mut k| {
-        if k.species as usize == id {
-            return None;
-        }
-        if k.species as usize > id {
-            k.species -= 1;
-        }
-        Some(k)
-    })
+    renumber(project, |k| (k.species as usize != id).then_some(k))
 }
 
 /// After a form is removed: its lines go, later forms move down one.

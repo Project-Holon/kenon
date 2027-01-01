@@ -19,7 +19,7 @@
 //! or its screens more than 649, so ours are files of their own, which our
 //! code reads (core/rom/dexlist.c has their numbers).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::bridge::{Bridge, Member};
 use crate::cries::Key;
@@ -120,10 +120,11 @@ fn chain(game: &[usize], layout: &Layout, end: usize) -> Vec<usize> {
     out
 }
 
-/// Every species in National order; `forms`: each with its forms behind it.
-fn national(last: usize, chain: &[usize], forms: bool) -> Vec<Entry> {
+/// Every species in National order, the project's own (`added`) last; numbers
+/// it leaves free are not in it. `forms`: each with its forms behind it.
+fn national(added: &BTreeSet<usize>, chain: &[usize], forms: bool) -> Vec<Entry> {
     let mut out = Vec::new();
-    for s in (1..=LAST_GAME).chain(FIRST_NEW..=last) {
+    for s in (1..=LAST_GAME).chain(added.iter().copied()) {
         out.push((s, 0));
         let (mut at, mut form) = (chain[s], 1);
         while forms && at != 0 {
@@ -167,6 +168,12 @@ pub(crate) fn make(bridge: &Bridge, project: &Project, last: usize) -> Result<De
         })
     };
     let layout = species_add::layout(bridge);
+    let none = BTreeSet::new();
+    let added = if last < FIRST_NEW {
+        &none
+    } else {
+        &layout.species
+    };
     let end = if last < FIRST_NEW {
         FIRST_NEW
     } else {
@@ -189,7 +196,7 @@ pub(crate) fn make(bridge: &Bridge, project: &Project, last: usize) -> Result<De
         shapes[place(r, end)] = shape;
     }
     let search = dex_search::all(project);
-    for (species, form) in national(last, &chain, true) {
+    for (species, form) in national(added, &chain, true) {
         let mut record = species;
         for _ in 0..form {
             record = chain[record];
@@ -215,7 +222,7 @@ pub(crate) fn make(bridge: &Bridge, project: &Project, last: usize) -> Result<De
         return Ok(Dex { members, end });
     }
 
-    let species = national(last, &chain, false);
+    let species = national(added, &chain, false);
     let numbers = regional_dex::numbers(bridge, project);
     let mut unova: Vec<usize> = species.iter().map(|e| e.0).collect();
     members.push((SEARCH, NATIONAL, bytes16(unova.iter().copied())));
@@ -227,12 +234,12 @@ pub(crate) fn make(bridge: &Bridge, project: &Project, last: usize) -> Result<De
         .into_iter()
         .map(|v| (v & 1023, v >> 10))
         .collect();
-    for s in FIRST_NEW..=last {
+    for &s in added {
         let mine = name(s);
         let at = by_name.iter().position(|e| name(e.0) > mine);
         by_name.insert(at.unwrap_or(by_name.len()), (s, 0));
     }
-    let [heavy, light, tall, short] = sizes(&file, national(last, &chain, true))?;
+    let [heavy, light, tall, short] = sizes(&file, national(added, &chain, true))?;
     for (rule, list) in [species, by_name, heavy, light, tall, short]
         .iter()
         .enumerate()
@@ -296,6 +303,7 @@ mod tests {
         let mut game = vec![0; RECORDS];
         (game[492], game[720], game[641]) = (720, 721, 700);
         let layout = Layout {
+            species: [715, 716].into(),
             last: 716,
             forms: [(716, vec![717, 718])].into(),
             game: Default::default(),
@@ -305,9 +313,13 @@ mod tests {
         // 720 and 721 are now 719 + 5 and 719 + 6.
         assert_eq!((c[492], c[724], c[725], c[641]), (724, 725, 0, 700));
         assert_eq!((c[715], c[716], c[717], c[718]), (0, 717, 718, 0));
-        let all = national(716, &c, true);
+        let all = national(&layout.species, &c, true);
         assert_eq!(all.len(), 649 + 3 + 2 + 2);
         assert_eq!(all[all.len() - 3..], [(716, 0), (716, 1), (716, 2)]);
+        // A number the project leaves free is not a species.
+        let gap = national(&[716].into(), &c, false);
+        assert_eq!(gap.len(), 650);
+        assert_eq!(gap[649], (716, 0));
     }
 
     /// Without new species the lists are the game's own, byte for byte.
@@ -331,8 +343,8 @@ mod tests {
             &Layout::default(),
             FIRST_NEW,
         );
-        assert_eq!(national(649, &chain, false), game(4));
-        let list = national(649, &chain, true);
+        assert_eq!(national(&BTreeSet::new(), &chain, false), game(4));
+        let list = national(&BTreeSet::new(), &chain, true);
         let made = sizes(&file, list).unwrap();
         for (mine, theirs) in made.iter().zip([8, 9, 6, 7]) {
             assert!(*mine == game(theirs), "file {theirs}");

@@ -365,6 +365,31 @@ pub fn write(project: &Project, kind: &str, table: &Table) -> Result<(), String>
     eidos_mod::manifest::write_atomic(&path, text.as_bytes()).map_err(|e| e.to_string())
 }
 
+/// Puts a line of eidos's own in a table, in the place of one that says what
+/// happens in the same case.
+pub fn put(project: &Project, kind: &str, line: &str) -> Result<(), String> {
+    let new = parse(kind, line).ok_or_else(|| format!("\"{line}\" is not a line of this table"))?;
+    let mut table = read(project, kind)?;
+    let case = |r: &Row| {
+        let ty = (r.by == By::Type || r.gmax.is_some()).then_some(r.ty);
+        let base = (r.zmove.is_some()).then_some(r.mv);
+        (r.by, r.species, r.form, ty, r.item, base)
+    };
+    table.rows.retain(|r| case(r) != case(&new));
+    table.rows.push(new);
+    write(project, kind, &table)
+}
+
+/// Turns Terastallization on: the table is there, with or without lines.
+pub fn tera_on(project: &Project) -> Result<(), String> {
+    let mut table = read(project, "tera")?;
+    if table.on {
+        return Ok(());
+    }
+    table.on = true;
+    write(project, "tera", &table)
+}
+
 /// Gigantamax on an item: on, off or switched.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -393,7 +418,7 @@ impl ItemEffect {
 const ITEM_TABLE: &str = "gimmick_items";
 const ITEM_HEADER: &str = "<item> = [tera=<type>] [dynamax=<1..10>] [gigantamax=on|off|switch]";
 
-fn parse_item(rest: &str) -> ItemEffect {
+pub(crate) fn parse_item(rest: &str) -> ItemEffect {
     let mut e = ItemEffect::default();
     for word in rest.split('#').next().unwrap_or("").split_whitespace() {
         let Some((k, v)) = word.split_once('=') else {
@@ -492,16 +517,7 @@ pub fn set_item(
 /// After an added species, item or move is removed: lines that named it go,
 /// later ids move down one. Answers whether a file changed.
 pub fn removed(project: &Project, table: &str, id: usize) -> Result<bool, String> {
-    let shift = |v: u16| -> Option<u16> {
-        let v32 = usize::from(v);
-        if v32 == id {
-            None
-        } else if v32 > id {
-            Some(v - 1)
-        } else {
-            Some(v)
-        }
-    };
+    let kept = |v: u16| (usize::from(v) != id).then_some(v);
     let mut changed = false;
     for kind in KINDS {
         let mut t = read(project, kind)?;
@@ -514,16 +530,16 @@ pub fn removed(project: &Project, table: &str, id: usize) -> Result<bool, String
             .into_iter()
             .filter_map(|mut r| {
                 match table {
-                    "species" if r.by == By::Species => r.species = shift(r.species)?,
+                    "species" if r.by == By::Species => r.species = kept(r.species)?,
                     "items" => {
                         if let Some(i) = r.item {
-                            r.item = Some(shift(i)?);
+                            r.item = Some(kept(i)?);
                         }
                     }
                     "moves" => {
                         for m in [&mut r.mv, &mut r.zmove] {
                             if let Some(v) = *m {
-                                *m = Some(shift(v)?);
+                                *m = Some(kept(v)?);
                             }
                         }
                     }
@@ -539,14 +555,11 @@ pub fn removed(project: &Project, table: &str, id: usize) -> Result<bool, String
     }
     if table == "items" {
         let rows = project.table_lines(ITEM_TABLE);
-        if rows.keys().any(|&i| i >= id) {
-            let shifted: BTreeMap<usize, String> = rows
-                .into_iter()
-                .filter(|(i, _)| *i != id)
-                .map(|(i, l)| (if i > id { i - 1 } else { i }, l))
-                .collect();
+        if rows.contains_key(&id) {
+            let left: BTreeMap<usize, String> =
+                rows.into_iter().filter(|(i, _)| *i != id).collect();
             project
-                .write_table_lines(ITEM_TABLE, &shifted, ITEM_HEADER)
+                .write_table_lines(ITEM_TABLE, &left, ITEM_HEADER)
                 .map_err(|e| e.to_string())?;
             changed = true;
         }
@@ -557,7 +570,7 @@ pub fn removed(project: &Project, table: &str, id: usize) -> Result<bool, String
 /// After form `form` of `species` is removed: lines of that form, or that
 /// turn the species into it, go; its later forms move down one.
 pub fn form_removed(project: &Project, species: usize, form: usize) -> Result<bool, String> {
-    let shift = |f: u8| -> Option<u8> {
+    let kept = |f: u8| -> Option<u8> {
         match usize::from(f).cmp(&form) {
             std::cmp::Ordering::Equal => None,
             std::cmp::Ordering::Greater => Some(f - 1),
@@ -578,7 +591,7 @@ pub fn form_removed(project: &Project, species: usize, form: usize) -> Result<bo
                 if r.by == By::Species && usize::from(r.species) == species {
                     for f in [&mut r.form, &mut r.target, &mut r.gmax] {
                         if let Some(v) = *f {
-                            *f = Some(shift(v)?);
+                            *f = Some(kept(v)?);
                         }
                     }
                 }
@@ -740,9 +753,10 @@ mod tests {
         assert!(removed(&project, "items", 701).unwrap());
         let t = read(&project, "mega").unwrap();
         assert_eq!(t.rows.len(), 1);
-        assert_eq!(t.rows[0].item, Some(701));
+        // The ones after it keep their numbers.
+        assert_eq!(t.rows[0].item, Some(702));
         assert_eq!(item_effect(&project, 700), shard);
-        assert_eq!(item_effect(&project, 701), soup);
-        assert!(item_effect(&project, 702).is_empty());
+        assert!(item_effect(&project, 701).is_empty());
+        assert_eq!(item_effect(&project, 702), soup);
     }
 }

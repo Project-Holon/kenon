@@ -166,5 +166,5 @@ fn a_removed_species_takes_its_lines_along() {
     .unwrap();
     followers::remove_form(&p, 716, 2).unwrap();
     followers::remove_species(&p, 715).unwrap();
-    assert_eq!(file(&b), "715 form 2 = 0x1002\n25 = 0x1003\n");
+    assert_eq!(file(&b), "716 form 2 = 0x1002\n25 = 0x1003\n");
 }

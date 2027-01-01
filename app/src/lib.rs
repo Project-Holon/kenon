@@ -2,8 +2,11 @@
 //! project, and exposes the core to the front end as commands. It parses no
 //! game formats itself.
 
+mod live;
 mod protocol;
 mod settings;
+mod templates;
+mod timeline;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
@@ -680,6 +683,22 @@ async fn import_patch(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// The pictures a terrain can hold behind the battle.
+#[tauri::command]
+fn effect_pictures(
+    state: State<AppState>,
+) -> Result<Vec<kenon_core::effect_pictures::Picture>, String> {
+    kenon_core::effect_pictures::list(&*state.need_bridge()?).map_err(|e| e.to_string())
+}
+
+/// Adds one from a PNG file. Returns its number.
+#[tauri::command]
+fn add_effect_picture(state: State<AppState>, path: PathBuf) -> Result<usize, String> {
+    let bridge = state.need_bridge()?;
+    let png = std::fs::read(&path).map_err(|e| e.to_string())?;
+    kenon_core::effect_pictures::add(&bridge, &png).map_err(|e| e.to_string())
 }
 
 /// Closes the project: back to the game as it is.
@@ -1445,6 +1464,80 @@ fn set_item_ball(
     kenon_core::balls::set(&bridge, item, base, keys).map_err(|e| e.to_string())
 }
 
+/// Every flag with its uses, and the free ones.
+#[tauri::command]
+async fn flags(
+    state: State<'_, AppState>,
+) -> Result<(Vec<kenon_core::scriptnames::Flag>, Vec<u32>), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::scriptnames::flags(&bridge).map_err(|e| e.to_string())
+}
+
+/// A line of eidos's evolutions table, after the Pokemon that evolves.
+#[derive(Serialize, serde::Deserialize)]
+struct Way {
+    species: usize,
+    form: Option<usize>,
+    when: String,
+}
+
+#[derive(Serialize)]
+struct Ways {
+    lines: Vec<Way>,
+    /// The words of the mod's own types.
+    types: Vec<String>,
+}
+
+/// The ways of a Pokemon (or one form of it) to evolve that the game's own
+/// rows have no place for.
+#[tauri::command]
+fn evolution_ways(
+    state: State<AppState>,
+    species: usize,
+    form: Option<usize>,
+) -> Result<Ways, String> {
+    let bridge = state.need_bridge()?;
+    let Some(project) = bridge.project() else {
+        return Ok(Ways {
+            lines: Vec::new(),
+            types: Vec::new(),
+        });
+    };
+    Ok(Ways {
+        lines: kenon_core::evolutions::all(project)
+            .into_iter()
+            .filter(|(from, ..)| *from == (species, form))
+            .map(|(_, (species, form), when)| Way {
+                species,
+                form,
+                when,
+            })
+            .collect(),
+        types: kenon_core::type_pictures::key_names(project)
+            .into_iter()
+            .map(|(_, n)| n)
+            .collect(),
+    })
+}
+
+#[tauri::command]
+fn set_evolution_ways(
+    state: State<AppState>,
+    species: usize,
+    form: Option<usize>,
+    lines: Vec<Way>,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    let project = bridge.project().ok_or("no project is open")?;
+    let ways: Vec<_> = lines
+        .into_iter()
+        .map(|w| ((w.species, w.form), w.when))
+        .collect();
+    kenon_core::evolutions::replace(project, (species, form), &ways)?;
+    refresh_min_eidos(project)?;
+    Ok(())
+}
+
 /// A move's kinds (bite, pulse, ball, powder) in this mod.
 #[tauri::command]
 fn move_kinds(state: State<AppState>, id: usize) -> Result<Vec<String>, String> {
@@ -2105,14 +2198,18 @@ fn preview_move(
         .unwrap_or_default();
     let profile = kenon_core::preview::profile_dir(&code).ok_or("no eidos user folder")?;
     let args = kenon_core::preview::move_args(&profile, &project.root, id, species);
-    run_eidos(app, args)
+    run_eidos(app, args, &[])
 }
 
 /// Plays the mod in eidos on its own test save (eidos `--test-saves`):
 /// the profile's save is copied once, then each test continues it; the
 /// player's saves are never written. Refusals come as `preview-ended`.
 #[tauri::command]
-fn test_in_game(app: tauri::AppHandle, state: State<AppState>) -> Result<(), String> {
+fn test_in_game(
+    app: tauri::AppHandle,
+    state: State<AppState>,
+    options: Option<kenon_core::test_options::TestOptions>,
+) -> Result<(), String> {
     let bridge = state.need_bridge()?;
     let project = bridge.project().ok_or("no project is open")?;
     let code = bridge
@@ -2134,7 +2231,9 @@ fn test_in_game(app: tauri::AppHandle, state: State<AppState>) -> Result<(), Str
             _ => None,
         },
     );
-    run_eidos(app, args)
+    let env = options.unwrap_or_default().env();
+    let env: Vec<(&str, &str)> = env.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    run_eidos(app, args, &env)
 }
 
 /// What `run_eidos` answers when there is no eidos to start. The UI then
@@ -2154,11 +2253,26 @@ fn locate_eidos(state: State<AppState>, path: PathBuf) -> Result<(), String> {
     state.save_settings(&settings)
 }
 
+/// The eidos to start, one of `first` or later.
+fn eidos_program(located: Option<&Path>, first: &str) -> Result<PathBuf, String> {
+    use kenon_core::preview::NoProgram;
+    kenon_core::preview::program(located, first).map_err(|e| match e {
+        NoProgram::Missing => EIDOS_MISSING.to_string(),
+        NoProgram::TooOld(id) => {
+            format!("This needs eidos {first} or later. The newest one installed is {id}.")
+        }
+    })
+}
+
 /// Starts eidos with `args`, replacing a running preview or test. When it
 /// exits refusing (exit code not 0), the `preview-ended` event carries its
 /// message.
-fn run_eidos(app: tauri::AppHandle, args: Vec<std::ffi::OsString>) -> Result<(), String> {
-    use kenon_core::preview::{NoProgram, FIRST};
+fn run_eidos(
+    app: tauri::AppHandle,
+    args: Vec<std::ffi::OsString>,
+    env: &[(&str, &str)],
+) -> Result<(), String> {
+    use kenon_core::preview::FIRST;
     use std::io::BufRead;
     let located = app
         .state::<AppState>()
@@ -2167,19 +2281,16 @@ fn run_eidos(app: tauri::AppHandle, args: Vec<std::ffi::OsString>) -> Result<(),
         .unwrap()
         .eidos_path
         .clone();
-    let exe = kenon_core::preview::program(located.as_deref()).map_err(|e| match e {
-        NoProgram::Missing => EIDOS_MISSING.to_string(),
-        NoProgram::TooOld(id) => {
-            format!("This needs eidos {FIRST} or later. The newest one installed is {id}.")
-        }
-    })?;
+    let exe = eidos_program(located.as_deref(), FIRST)?;
     let mut slot = PREVIEW.lock().unwrap();
     if let Some(mut old) = slot.take() {
         let _ = old.kill();
         let _ = old.wait();
     }
     let mut cmd = std::process::Command::new(&exe);
-    cmd.args(&args).stderr(std::process::Stdio::piped());
+    cmd.args(&args)
+        .envs(env.iter().copied())
+        .stderr(std::process::Stdio::piped());
     if let Some(dir) = exe.parent() {
         cmd.current_dir(dir);
     }
@@ -2752,7 +2863,7 @@ fn set_text_lines(
 fn species_added(state: State<AppState>) -> Result<Vec<usize>, String> {
     let bridge = state.need_bridge()?;
     let l = kenon_core::species_add::layout(&bridge);
-    Ok((kenon_core::species_add::FIRST_NEW..=l.last).collect())
+    Ok(l.species.into_iter().collect())
 }
 
 /// The forms at the mod's slots: species to its form slots (form 1
@@ -2923,6 +3034,33 @@ async fn animation_read(
     })
 }
 
+/// A trainer's front sprite as whole frames.
+#[tauri::command]
+async fn trainer_animation_read(
+    state: State<'_, AppState>,
+    graphic: usize,
+) -> Result<AnimSide, String> {
+    let bridge = state.need_bridge()?;
+    let side = kenon_core::flipbook::read_trainer(&bridge, graphic).map_err(|e| e.to_string())?;
+    Ok(AnimSide {
+        frames: anim_frames(&side.frames),
+        lift: side.lift,
+    })
+}
+
+#[tauri::command]
+async fn trainer_animation_apply(
+    state: State<'_, AppState>,
+    graphic: usize,
+    front: AnimSide,
+) -> Result<kenon_core::flipbook::Applied, String> {
+    let bridge = state.need_bridge()?;
+    let done = kenon_core::flipbook::apply_trainer(&bridge, graphic, &anim_side(front)?)
+        .map_err(|e| e.to_string())?;
+    reload_project(&state)?;
+    Ok(done)
+}
+
 /// Writes a slot's battle sprites from whole frames; a side left out stays.
 #[tauri::command]
 async fn animation_apply(
@@ -2972,7 +3110,7 @@ fn species_cry(state: State<AppState>, species: usize, form: usize) -> Result<Cr
     let bridge = state.need_bridge()?;
     let project = bridge.project().ok_or("no project is open")?;
     let key = kenon_core::cries::Key { species, form };
-    let slot = kenon_core::cries::current(project, key);
+    let slot = kenon_core::cries::playing(&bridge, project, key);
     let name = bridge
         .sdat()
         .and_then(|s| {
@@ -3677,8 +3815,15 @@ fn mod_check_settings(
 #[tauri::command]
 fn mod_save_settings(state: State<AppState>, settings: modcode::ModSettings) -> Result<(), String> {
     let root = mod_root(&state)?;
+    let project = state.open.read().unwrap().project.clone();
     modcode::write_settings(&root, &settings).map_err(|e| e.to_string())?;
-    reload_project(&state)
+    reload_project(&state)?;
+    // Its own cries are named by the mod's name.
+    let now = state.open.read().unwrap().project.clone();
+    if let (Some(old), Some(now)) = (project, now) {
+        kenon_core::cries::renamed(&now, &old.manifest.name, &now.manifest.name)?;
+    }
+    Ok(())
 }
 
 /// The declared set: the chosen file, else the one beside the mods folder.
@@ -4253,6 +4398,9 @@ pub fn run() {
                 open: RwLock::new(open),
                 references: Mutex::new(std::collections::HashMap::new()),
             });
+            app.manage(templates::Open::default());
+            app.manage(live::Live::default());
+            app.manage(timeline::Line::default());
             // The window is made here, already at its last size and place and
             // already maximized when it was, so it opens in one step.
             let place = app
@@ -4317,6 +4465,12 @@ pub fn run() {
             mod_min_eidos,
             import_bw,
             import_patch,
+            effect_pictures,
+            add_effect_picture,
+            templates::templates_list,
+            templates::template_open,
+            templates::template_plan,
+            templates::template_apply,
             archives,
             export_asset,
             export_member,
@@ -4436,6 +4590,8 @@ pub fn run() {
             animation_files,
             animation_read,
             animation_apply,
+            trainer_animation_read,
+            trainer_animation_apply,
             species_remove_form,
             species_add_game_form,
             species_game_form_counts,
@@ -4470,6 +4626,18 @@ pub fn run() {
             check_effect_script,
             set_move_anim,
             preview_move,
+            flags,
+            evolution_ways,
+            set_evolution_ways,
+            timeline::history_record,
+            timeline::history_list,
+            timeline::history_changed,
+            timeline::history_back,
+            live::live_start,
+            live::live_send,
+            live::live_play,
+            live::live_picture,
+            live::live_stop,
             locate_eidos,
             test_in_game,
             item_prices,

@@ -950,6 +950,41 @@ fn used(bridge: &Bridge, meaning: &str) -> Result<HashSet<u32>, Error> {
     Ok(keys.map(|(_, n)| *n).collect())
 }
 
+/// A flag with its name and every place that uses it.
+#[derive(Debug, Clone, Serialize)]
+pub struct Flag {
+    #[serde(flatten)]
+    pub named: Named,
+    pub uses: Vec<NameUse>,
+}
+
+/// The flags scripts and people use or that have a name, and the free ones.
+/// A flag a map clears means something else on each map, so it has no name
+/// here.
+pub fn flags(bridge: &Bridge) -> Result<(Vec<Flag>, Vec<u32>), Error> {
+    // No file's own names: any past the last one.
+    let lists = lists(bridge, u16::MAX)?;
+    let uses = all_uses(bridge)?;
+    let mut out: BTreeMap<u32, Flag> = BTreeMap::new();
+    for named in lists.flags {
+        let uses = Vec::new();
+        out.insert(named.number, Flag { named, uses });
+    }
+    for ((_, n), list) in uses.iter().filter(|((m, _), _)| *m == "flag") {
+        out.entry(*n)
+            .or_insert_with(|| Flag {
+                named: Named {
+                    number: *n,
+                    name: String::new(),
+                    help: help("flag", u16::MAX, *n),
+                },
+                uses: Vec::new(),
+            })
+            .uses = list.clone();
+    }
+    Ok((out.into_values().collect(), lists.free_flags))
+}
+
 /// Names a flag or variable (`set_name`), and gives scripts that are open
 /// with the new name: file and text. One that does not read stays as it is.
 pub fn rename(

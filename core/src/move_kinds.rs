@@ -93,18 +93,14 @@ pub fn set(project: &Project, id: usize, kinds: &[String]) -> Result<(), Error> 
 /// After an added move is removed: its line goes, later ones move down.
 pub fn removed(project: &Project, id: usize) -> Result<bool, Error> {
     let rows = project.table_lines(TABLE);
-    if !rows.keys().any(|&i| i >= id) {
+    if !rows.contains_key(&id) {
         return Ok(false);
     }
-    let shifted = rows
-        .into_iter()
-        .filter(|(i, _)| *i != id)
-        .map(|(i, l)| (if i > id { i - 1 } else { i }, l))
-        .collect();
+    let left = rows.into_iter().filter(|(i, _)| *i != id).collect();
     project
         .write_table_lines(
             TABLE,
-            &shifted,
+            &left,
             "<move id> = <bite|pulse|ball|powder ...> or none.",
         )
         .map_err(|e| Error::Missing(e.to_string()))?;

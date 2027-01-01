@@ -77,9 +77,14 @@ fn a_move_is_added_with_its_text_and_removed() {
     assert!(content::remove(&bridge, "moves", 562).is_err());
     content::remove(&bridge, "moves", 560).unwrap();
     let bridge = reopen(bridge, &dir);
-    // Tap moved down to 560.
-    assert_eq!(catalog::text_bank(&bridge, 2, 203).unwrap()[560], "Tap");
-    content::remove(&bridge, "moves", 560).unwrap();
+    // Tap keeps its number, and the next new move goes after it.
+    assert_eq!(catalog::text_bank(&bridge, 2, 203).unwrap()[561], "Tap");
+    assert_eq!(content::added(&bridge, "moves").unwrap().ids, vec![561]);
+    assert!(content::remove(&bridge, "moves", 560).is_err());
+    assert_eq!(content::add(&bridge, "moves", 1, "Tip").unwrap(), 562);
+    let bridge = reopen(bridge, &dir);
+    content::remove(&bridge, "moves", 562).unwrap();
+    content::remove(&bridge, "moves", 561).unwrap();
     let bridge = reopen(bridge, &dir);
     assert_eq!(content::count(&bridge, k).unwrap(), 560);
     assert!(!root.join("a/0/0/2/203.msg").exists());
@@ -238,23 +243,23 @@ fn a_pokemon_is_added_in_every_archive_and_removed_with_renumbering() {
     species_add::remove(&bridge, 715).unwrap();
     let bridge = reopen(bridge, &dir);
     let m = |arc: u16, i: usize| bridge.member(Member { arc, index: i }).unwrap();
-    // Sprouty moved down to 715 everywhere, and the evolution followed.
-    assert_eq!(catalog::text_bank(&bridge, 2, 70).unwrap()[715], "Sprouty");
-    assert_eq!(m(4, 715 * 20 + 3), m(4, 20 + 3));
-    assert_eq!(m(20, 715), 715u16.to_le_bytes().to_vec());
+    // Sprouty keeps its number everywhere, and so does the evolution.
+    assert_eq!(catalog::text_bank(&bridge, 2, 70).unwrap()[716], "Sprouty");
+    assert_eq!(m(4, 716 * 20 + 3), m(4, 20 + 3));
+    assert_eq!(m(20, 716), 716u16.to_le_bytes().to_vec());
     let e = m(19, 1);
-    assert_eq!(u16_at(&e, 4), 715);
-    assert!(!root.join("a/0/1/6/716").exists());
-    assert_eq!(species_add::added(&bridge), vec![715]);
-    // Its Spanish lines moved with it; a game species' stayed.
+    assert_eq!(u16_at(&e, 4), 716);
+    assert!(!root.join("a/0/1/6/715").exists());
+    assert_eq!(species_add::added(&bridge), vec![716]);
+    // Its Spanish lines stay.
     let lines = |bank: usize| project.msg_lines_in(2, bank, Some("es"));
     assert_eq!(
         lines(70).into_iter().collect::<Vec<_>>(),
-        vec![(715, "Brotito".to_string())]
+        vec![(716, "Brotito".to_string())]
     );
     assert_eq!(
         lines(245).into_iter().collect::<Vec<_>>(),
-        vec![(1, "0,8 m".to_string()), (727, "0,7 m".to_string())]
+        vec![(1, "0,8 m".to_string()), (728, "0,7 m".to_string())]
     );
 }
 
@@ -363,7 +368,7 @@ fn u16_at(b: &[u8], at: usize) -> u16 {
 }
 
 #[test]
-fn removing_a_move_renumbers_the_later_ones_and_their_uses() {
+fn removing_a_move_keeps_the_numbers_of_the_others() {
     let Some((bridge, dir)) = bridge() else {
         return;
     };
@@ -380,11 +385,11 @@ fn removing_a_move_renumbers_the_later_ones_and_their_uses() {
     tables::save(&bridge, "learnsets", 1, &edit).unwrap();
 
     let removed = content::remove(&bridge, "moves", 560).unwrap();
-    assert_eq!(removed.renumbered, vec![(561, 560), (562, 561)]);
+    assert!(removed.renumbered.is_empty());
     assert_eq!(removed.cleared, vec!["Level-up learnsets 1".to_string()]);
     let bridge = reopen(bridge, &dir);
 
-    // The row of the removed move went; the others follow their moves.
+    // The row of the removed move went; the others stay.
     let rows = bridge.member(Member { arc: 18, index: 1 }).unwrap();
     assert_eq!(
         (
@@ -393,29 +398,31 @@ fn removing_a_move_renumbers_the_later_ones_and_their_uses() {
             u16_at(&rows, 4),
             u16_at(&rows, 6)
         ),
-        (560, 7, 561, 9)
+        (561, 7, 562, 9)
     );
     assert_eq!(u16_at(&rows, 8), 0xFFFF);
-    // Records, names and the limit moved down; no id is left empty.
+    // Records, names and the limit stay, with a gap at 560.
     let names = catalog::text_bank(&bridge, 2, 203).unwrap();
-    assert_eq!((names[560].as_str(), names[561].as_str()), ("Two", "Three"));
-    assert_eq!(names.len(), 562);
+    assert_eq!((names[561].as_str(), names[562].as_str()), ("Two", "Three"));
+    assert_eq!(names[560], "");
     let rec = |i| bridge.member(Member { arc: 21, index: i }).unwrap();
-    assert_eq!(rec(560), rec(1));
-    assert_eq!(rec(561), rec(33));
+    assert_eq!((rec(561), rec(562)), (rec(1), rec(33)));
+    assert!(!dir.path().join("m/a/0/2/1/560").exists());
     let k = content::kind("moves").unwrap();
-    assert_eq!(content::count(&bridge, k).unwrap(), 562);
+    assert_eq!(content::count(&bridge, k).unwrap(), 563);
+    let entries = tables::entries(&bridge, "moves").unwrap();
+    assert!(!entries.iter().any(|e| e.index == 560));
     let battle = catalog::text_bank(&bridge, 2, 13).unwrap();
-    assert!(battle[560 * 3].contains("Two"), "{}", battle[560 * 3]);
+    assert!(battle[561 * 3].contains("Two"), "{}", battle[561 * 3]);
     assert!(
-        battle[561 * 3 + 2].contains("Three"),
+        battle[562 * 3 + 2].contains("Three"),
         "{}",
-        battle[561 * 3 + 2]
+        battle[562 * 3 + 2]
     );
 }
 
 #[test]
-fn removing_an_item_renumbers_evolutions_held_items_and_item_balls() {
+fn removing_an_item_clears_what_named_it_and_nothing_else() {
     let Some((bridge, dir)) = bridge() else {
         return;
     };
@@ -439,7 +446,7 @@ fn removing_an_item_renumbers_evolutions_held_items_and_item_balls() {
     let bridge = reopen(bridge, &dir);
     let evolution = |b: &Bridge| b.member(Member { arc: 19, index: 1 }).unwrap();
     let e = evolution(&bridge);
-    assert_eq!((u16_at(&e, 0), u16_at(&e, 2), u16_at(&e, 4)), (8, 627, 2));
+    assert_eq!((u16_at(&e, 0), u16_at(&e, 2), u16_at(&e, 4)), (8, 628, 2));
     let species = tables::record(&bridge, "species", 1, 0).unwrap();
     let held_now = match &species.sections[0] {
         tables::Section::Fields { values, .. } => values
@@ -448,15 +455,14 @@ fn removing_an_item_renumbers_evolutions_held_items_and_item_balls() {
             .map(|v| v.value),
         _ => None,
     };
-    assert_eq!(held_now, Some(628));
+    assert_eq!(held_now, Some(629));
     let ball = kenon_core::fielditems::event_item(&bridge, 7000).unwrap();
-    assert_eq!(ball.item, 627);
-    // The icon rows moved with their items.
-    assert_eq!(content::icon_row(&bridge, k, 628).unwrap(), icon_629);
+    assert_eq!(ball.item, 628);
+    assert_eq!(content::icon_row(&bridge, k, 629).unwrap(), icon_629);
 
     // Removing the stone too: the evolution that needs it goes, the ball
     // gives nothing.
-    let removed = content::remove(&bridge, "items", 627).unwrap();
+    let removed = content::remove(&bridge, "items", 628).unwrap();
     assert!(
         removed.cleared.iter().any(|p| p.starts_with("Evolutions")),
         "{removed:?}"
@@ -474,7 +480,7 @@ fn removing_an_item_renumbers_evolutions_held_items_and_item_balls() {
             .item,
         0
     );
-    assert_eq!(content::count(&bridge, k).unwrap(), 628);
+    assert_eq!(content::added(&bridge, "items").unwrap().ids, vec![629]);
 }
 
 #[test]
@@ -560,11 +566,11 @@ fn an_added_ability_works_like_another_and_follows_a_removal() {
     // Back to plain Intimidate for the removal below.
     handlers::set(project, "ability", &params, a, Some(row(&[]))).unwrap();
 
-    // Removing the first moves the second's row down to 165.
+    // Removing the first leaves the second's row where it is.
     content::remove(&bridge, "abilities", a).unwrap();
     let rows = handlers::rows(project, "ability");
     assert_eq!(rows.len(), 1);
-    assert_eq!(rows[&165], row(&[("stages", "-2")]));
+    assert_eq!(rows[&166], row(&[("stages", "-2")]));
 }
 
 #[test]
@@ -687,19 +693,19 @@ fn a_move_animation_follows_its_default_and_a_removal() {
     let text = std::fs::read_to_string(dir.path().join("m/eidos/tables/move_anims.txt")).unwrap();
     assert!(text.contains("53 = 85\n560 = 53\n561 = 236\n"), "{text}");
 
-    // Removing the first moves the second's line down to 560.
+    // Removing the first leaves the second's line.
     content::remove(&bridge, "moves", a).unwrap();
     let all = move_anims::all(project);
     assert_eq!(all.len(), 2);
-    assert_eq!((all[&53], all[&560]), (85, 236));
+    assert_eq!((all[&53], all[&561]), (85, 236));
 
     // A move playing its base's animation keeps it when its effect becomes
     // a named one, which has no animation (else it would play Pound's).
-    move_anims::set(project, 560, None).unwrap();
-    handlers::set(project, "move", &params, 560, like(85)).unwrap();
-    assert!(!move_anims::all(project).contains_key(&560));
-    handlers::set(project, "move", &params, 560, like(handlers::NAMED_FIRST)).unwrap();
-    assert_eq!(move_anims::current(project, 560), 85);
+    move_anims::set(project, 561, None).unwrap();
+    handlers::set(project, "move", &params, 561, like(85)).unwrap();
+    assert!(!move_anims::all(project).contains_key(&561));
+    handlers::set(project, "move", &params, 561, like(handlers::NAMED_FIRST)).unwrap();
+    assert_eq!(move_anims::current(project, 561), 85);
 }
 
 #[test]
@@ -788,28 +794,32 @@ fn a_new_pokemon_gets_forms_that_move_with_the_species() {
         25
     );
 
-    // A second species takes 716; the form moves to 717.
+    // A second species takes the next free number; nothing moves.
     let b = species_add::add(&bridge, 1, "Sprouty", None).unwrap();
     let bridge = reopen(bridge, &dir);
-    assert_eq!(b, 716);
+    assert_eq!(b, 717);
     let l = species_add::layout(&bridge);
-    assert_eq!((l.last, l.forms[&715].clone()), (716, vec![717]));
-    assert_eq!(u16_of(&stats(&bridge, 715), 28), 717);
-    assert_eq!(stats(&bridge, 717)[..28], stats(&bridge, 26)[..28]);
-    assert_eq!(stats(&bridge, 716)[..28], stats(&bridge, 1)[..28]);
+    assert_eq!((l.last, l.forms[&715].clone()), (717, vec![716]));
+    assert_eq!(u16_of(&stats(&bridge, 715), 28), 716);
+    assert_eq!(stats(&bridge, 716)[..28], stats(&bridge, 26)[..28]);
+    assert_eq!(stats(&bridge, 717)[..28], stats(&bridge, 1)[..28]);
     let m = |arc: u16, i: usize| bridge.member(Member { arc, index: i }).unwrap();
-    assert_eq!(m(4, 717 * 20 + 3), m(4, 26 * 20 + 3));
-    assert_eq!(m(7, 7 + 2 * 717), m(7, 7 + 2 * 26));
-    assert_eq!(m(20, 717), 715u16.to_le_bytes().to_vec());
-    assert_eq!(m(20, 716), 716u16.to_le_bytes().to_vec());
-    // The Pokedex lines moved with the slots: Sprouty (716) at 728 with
-    // Bulbasaur's weight, the form (717) at 729 with Raichu's.
+    assert_eq!(m(4, 716 * 20 + 3), m(4, 26 * 20 + 3));
+    assert_eq!(m(7, 7 + 2 * 716), m(7, 7 + 2 * 26));
+    assert_eq!(m(20, 716), 715u16.to_le_bytes().to_vec());
+    assert_eq!(m(20, 717), 717u16.to_le_bytes().to_vec());
+    // The Pokedex lines: the form (716) at 728 with Raichu's weight,
+    // Sprouty (717) at 729 with Bulbasaur's.
     let weight = catalog::text_bank(&bridge, 2, 268).unwrap();
-    assert_eq!((&weight[728], &weight[729]), (&weight[1], &weight[26]));
+    assert_eq!((&weight[728], &weight[729]), (&weight[26], &weight[1]));
 
-    // Form 2 from Sprouty, then form 1 removed: form 2 becomes form 1.
-    assert_eq!(species_add::add_form(&bridge, 715, 716, None).unwrap(), 2);
+    // Form 2 from Sprouty: the run of two has no room at 716, so it goes
+    // after Sprouty. Then form 1 removed: form 2 becomes form 1.
+    assert_eq!(species_add::add_form(&bridge, 715, 717, None).unwrap(), 2);
     let bridge = reopen(bridge, &dir);
+    let l = species_add::layout(&bridge);
+    assert_eq!(l.forms[&715], vec![718, 719]);
+    assert!(bridge.project().unwrap().member(16, 716).is_none());
     let project = bridge.project().unwrap().clone();
     cries::set(
         &project,
@@ -823,8 +833,8 @@ fn a_new_pokemon_gets_forms_that_move_with_the_species() {
     species_add::remove_form(&bridge, 715, 1).unwrap();
     let bridge = reopen(bridge, &dir);
     let l = species_add::layout(&bridge);
-    assert_eq!(l.forms[&715], vec![717]);
-    assert_eq!(stats(&bridge, 717)[..28], stats(&bridge, 1)[..28]);
+    assert_eq!(l.forms[&715], vec![718]);
+    assert_eq!(stats(&bridge, 718)[..28], stats(&bridge, 1)[..28]);
     let project = bridge.project().unwrap().clone();
     assert_eq!(
         cries::current(
@@ -837,25 +847,24 @@ fn a_new_pokemon_gets_forms_that_move_with_the_species() {
         7
     );
 
-    // Removing Voltwing: Sprouty becomes 715, no forms, slots past it go.
+    // Removing Voltwing: its slots go, Sprouty stays at 717.
     species_add::remove(&bridge, 715).unwrap();
     let bridge = reopen(bridge, &dir);
     let l = species_add::layout(&bridge);
-    assert_eq!((l.last, l.forms.len()), (715, 0));
-    assert_eq!(stats(&bridge, 715)[..28], stats(&bridge, 1)[..28]);
+    assert_eq!((l.last, l.forms.len()), (717, 0));
+    assert_eq!(stats(&bridge, 717)[..28], stats(&bridge, 1)[..28]);
     let project = bridge.project().unwrap();
-    assert!(project.member(16, 716).is_none() && project.member(16, 717).is_none());
+    assert!(project.member(16, 715).is_none() && project.member(16, 718).is_none());
     // Only Sprouty's line is left (Bulbasaur's cry, copied when it was
-    // added), moved down to 715.
+    // added).
     let left: Vec<(String, u32)> = cries::all(project)
         .into_iter()
         .map(|(k, v)| (k.to_string(), v))
         .collect();
-    assert_eq!(left, vec![("715".to_string(), 1)]);
-    // One Pokedex line past the game's: Sprouty's at 727.
+    assert_eq!(left, vec![("717".to_string(), 1)]);
     let weight = catalog::text_bank(&bridge, 2, 268).unwrap();
-    assert_eq!(weight.len(), 728);
-    assert_eq!(weight[727], weight[1]);
+    assert_eq!(weight.len(), 730);
+    assert_eq!(weight[729], weight[1]);
 }
 
 #[test]
@@ -934,22 +943,22 @@ fn a_new_pokemon_joins_the_unova_pokedex() {
     dex::set(&bridge, &project, b, Place::Number(200)).unwrap();
     assert_eq!(dex::info(&bridge, &project, b).shared_with, Some(25));
 
-    // Removing Voltwing moves Sprouty's lines to 715.
+    // Removing Voltwing takes its lines only.
     species_add::remove(&bridge, a).unwrap();
     let all = dex::all(&project);
-    assert_eq!(all.get(&715), Some(&Place::Number(200)));
-    assert!(!all.contains_key(&716));
+    assert_eq!(all.get(&716), Some(&Place::Number(200)));
+    assert!(!all.contains_key(&715));
     let s = dex_search::all(&project);
     assert_eq!(
         s.get(&Key {
-            species: 715,
+            species: 716,
             form: 0
         })
         .and_then(|s| s.shape),
         Some(4)
     );
     assert!(!s.contains_key(&Key {
-        species: 716,
+        species: 715,
         form: 0
     }));
 }
@@ -1024,17 +1033,17 @@ fn a_new_move_gets_its_own_animation_script() {
         std::fs::read_to_string(dir.path().join("m/eidos/tables/move_anims.txt")).unwrap();
     assert!(text_file.contains("560 = 561\n"), "{text_file}");
 
-    // Removing Spark Burst moves Moonblast's script to 560.
+    // Removing Spark Burst leaves Moonblast and its script.
     content::remove(&bridge, "moves", a).unwrap();
     let bridge = reopen(bridge, &dir);
     let project = bridge.project().unwrap().clone();
-    assert!(anims::has_own(&project, 560) && !anims::has_own(&project, 561));
-    assert_eq!(anims::script_text(&bridge, 560).unwrap().unwrap(), edited);
+    assert!(anims::has_own(&project, 561) && !anims::has_own(&project, 560));
+    assert_eq!(anims::script_text(&bridge, 561).unwrap().unwrap(), edited);
     assert!(anims::all(&project).is_empty());
 
     // Dropping it: the move falls back to its default.
-    anims::drop_script(&bridge, 560).unwrap();
-    assert!(!anims::has_own(&project, 560));
+    anims::drop_script(&bridge, 561).unwrap();
+    assert!(!anims::has_own(&project, 561));
 }
 
 #[test]
@@ -1441,11 +1450,11 @@ fn a_new_type_gets_a_plate_and_a_drive() {
     );
     assert!(type_items::set_drive(&bridge, fairy, Some((drive, 4))).is_err());
 
-    // Removing the plate: the drive moves down to its number.
+    // Removing the plate: the drive keeps its number.
     content::remove(&bridge, "items", plate).unwrap();
     let bridge = reopen(bridge, &dir);
     let look = &type_pictures::all(bridge.project().unwrap())[&fairy];
-    assert_eq!((look.plate, look.drive), (None, Some((plate, 5))));
+    assert_eq!((look.plate, look.drive), (None, Some((drive, 5))));
 }
 
 #[test]
@@ -1522,14 +1531,14 @@ fn arceus_and_genesect_get_a_form_their_pictures_moved_to_mod_slots() {
         );
     }
 
-    // A new Pokemon takes 715: the moved pictures follow one slot up.
+    // A new Pokemon takes the next free slot: nothing moves.
     let volt = species_add::add(&bridge, 25, "Voltwing", None).unwrap();
     let bridge = reopen(bridge, &dir);
-    assert_eq!(volt, 715);
-    assert_eq!(sprite(&rec(&bridge, 493)).0, 716);
-    assert_eq!(stored(&bridge, 4, 716 * 20 + 18), game_palette);
-    assert_eq!(sprite(&rec(&bridge, 649)).0, 733);
-    assert_eq!(stored(&bridge, 4, 737 * 20), genesect_form1.0);
+    assert_eq!(volt, 737);
+    assert_eq!(sprite(&rec(&bridge, 493)).0, 715);
+    assert_eq!(stored(&bridge, 4, 715 * 20 + 18), game_palette);
+    assert_eq!(sprite(&rec(&bridge, 649)).0, 732);
+    assert_eq!(stored(&bridge, 4, 736 * 20), genesect_form1.0);
 
     // The game's forms stay; removing Arceus's added one puts it back.
     assert!(species_add::remove_game_form(&bridge, 649, 2).is_err());
@@ -1537,8 +1546,8 @@ fn arceus_and_genesect_get_a_form_their_pictures_moved_to_mod_slots() {
     let bridge = reopen(bridge, &dir);
     assert!(bridge.project().unwrap().member(16, 493).is_none());
     assert_eq!(sprite(&rec(&bridge, 493)), (0, 17, 0x87));
-    assert_eq!(sprite(&rec(&bridge, 649)), (716, 6, 0x06));
-    assert_eq!(stored(&bridge, 4, 720 * 20), genesect_form1.0);
+    assert_eq!(sprite(&rec(&bridge, 649)), (732, 6, 0x06));
+    assert_eq!(stored(&bridge, 4, 736 * 20), genesect_form1.0);
 }
 
 #[test]
@@ -1830,12 +1839,12 @@ fn a_copied_poke_ball_becomes_a_ball_of_its_own() {
     .is_err());
     assert_eq!(balls::all(&project)[&great].keys["ratio"], "2.5");
 
-    // Removing the first: the second moves down to its number.
+    // Removing the first: the second stays as it is.
     content::remove(&bridge, "items", great).unwrap();
     let bridge = reopen(bridge, &dir);
     let rows = balls::all(bridge.project().unwrap());
-    assert_eq!(rows.keys().copied().collect::<Vec<_>>(), vec![great]);
-    assert_eq!(rows[&great].ball, Some(27));
+    assert_eq!(rows.keys().copied().collect::<Vec<_>>(), vec![second]);
+    assert_eq!(rows[&second].ball, Some(27));
 }
 
 #[test]

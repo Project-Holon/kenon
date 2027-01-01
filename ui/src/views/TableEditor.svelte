@@ -20,6 +20,7 @@
   import MoveKinds from "../lib/MoveKinds.svelte";
   import BallCard from "../lib/BallCard.svelte";
   import GimmickItem from "../lib/GimmickItem.svelte";
+  import EvolutionWays from "../lib/EvolutionWays.svelte";
   import SpeciesForms from "../lib/SpeciesForms.svelte";
   import SpeciesPictures from "../lib/SpeciesPictures.svelte";
   import GridView from "./GridView.svelte";
@@ -1211,6 +1212,9 @@
             list?.reveal(entries.findIndex((e) => e.index === i));
           }}
         />
+        {#if Object.values(speciesForms).some((v) => v.includes(current!))}
+          <EvolutionWays id={current} forms={speciesForms} {nameOf} {version} {readOnly} {onSaved} />
+        {/if}
       {/if}
       {#if speciesTabs && activeTab === MACHINE_TAB}
         {@const fs = records[0]?.sections.find((x) => x.kind === "fields")}
@@ -1506,6 +1510,7 @@
                 <div class="add">
                   <button disabled={s.rows.length >= s.maxRows} onclick={() => s.rows.push(blank(s))}>Add row</button>
                   <span class="muted">{s.rows.length} of {s.maxRows}</span>
+                  {#if tables[ri] === "learnsets" && s.rows.length > 25}<span class="warn" role="status">More than 25 moves need eidos 0.3.2. An exported .nds ROM keeps the last 25.</span>{/if}
                 </div>
               {/if}
             {/if}
@@ -1513,6 +1518,9 @@
           {/if}
         {/each}
       {/each}
+      {#if speciesTabs && current !== null && allSections[activeTab]?.label === "Evolutions"}
+        <EvolutionWays id={current} forms={speciesForms} {nameOf} {version} {readOnly} {onSaved} />
+      {/if}
       {/if}
       {#if hiddenLists.length}
         <div class="window block empty-methods">
@@ -1566,6 +1574,9 @@
 {/if}
 
 <style>
+  .warn {
+    color: var(--gold);
+  }
   .block.party-kind {
     display: flex;
     flex-direction: row;

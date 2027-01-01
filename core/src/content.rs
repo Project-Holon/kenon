@@ -20,7 +20,7 @@
 //! | 279  | 1            | item names with an article                 |
 //! | 53   | 1            | item descriptions                          |
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
@@ -147,7 +147,7 @@ const ABILITIES: Kind = Kind {
     has_record: false,
     limit: "",
     last: 164,
-    ceiling: 254,
+    ceiling: crate::species_abilities::LAST,
     name_bank: 182,
     enum_name: "ability",
     texts: &[
@@ -195,15 +195,36 @@ pub struct Added {
 /// The ids a mod has added to a table.
 pub fn added(bridge: &Bridge, table: &str) -> Result<Added, Error> {
     let k = kind(table).ok_or_else(|| Error::BadPath(format!("{table} takes no new entries")))?;
-    let count = count(bridge, k)?;
     Ok(Added {
         last: k.last,
-        ids: (k.last + 1..count).collect(),
+        ids: present(bridge, k)?.into_iter().collect(),
         ceiling: k.ceiling,
     })
 }
 
-/// How many entries a table has with the mod's: the game's, then the mod's
+/// The ids the mod adds to a table: those with a record (an ability: with a
+/// name). There may be unused ids between them.
+pub fn present(bridge: &Bridge, k: &Kind) -> Result<BTreeSet<usize>, Error> {
+    let Some(p) = bridge.project() else {
+        return Ok(BTreeSet::new());
+    };
+    let first = k.last + 1;
+    Ok(if k.has_record {
+        let t = tables::table_in(bridge, k.table)?;
+        p.members(t.archive)
+            .into_iter()
+            .filter(|&i| i >= first)
+            .collect()
+    } else {
+        p.msg_lines(TEXT_ARC, k.name_bank)
+            .into_iter()
+            .filter(|(i, l)| *i >= first && !l.is_empty())
+            .map(|(i, _)| i)
+            .collect()
+    })
+}
+
+/// One past a table's highest id: the game's entries, then the mod's
 /// records and the ids its manifest declares.
 pub fn count(bridge: &Bridge, k: &Kind) -> Result<usize, Error> {
     if !k.has_record {
@@ -227,6 +248,22 @@ pub fn count(bridge: &Bridge, k: &Kind) -> Result<usize, Error> {
 /// description, its icon) with the name `name`. Returns the new id. The
 /// manifest is written on disk: the caller reloads the project.
 pub fn add(bridge: &Bridge, table: &str, from: usize, name: &str) -> Result<usize, Error> {
+    let id = add_at(bridge, table, None, from, name)?;
+    if table == ITEMS.table {
+        sync_battle_pockets(bridge)?;
+    }
+    Ok(id)
+}
+
+/// As [`add`], at the id `at` when given (a free one past the game's). After
+/// items the caller calls [`sync_battle_pockets`].
+pub fn add_at(
+    bridge: &Bridge,
+    table: &str,
+    at: Option<usize>,
+    from: usize,
+    name: &str,
+) -> Result<usize, Error> {
     if bridge.pair() == crate::pair::Pair::Second {
         return Err(Error::Refused(crate::pair::NOT_YET.into()));
     }
@@ -236,7 +273,20 @@ pub fn add(bridge: &Bridge, table: &str, from: usize, name: &str) -> Result<usiz
     if name.is_empty() {
         return Err(Error::BadPath("give the new entry a name".into()));
     }
-    let id = count(bridge, k)?;
+    let have = present(bridge, k)?;
+    let id = match at {
+        Some(id) if id <= k.last || have.contains(&id) => {
+            return Err(Error::BadPath(format!("the number {id} is taken")))
+        }
+        Some(id) => id,
+        None => crate::templates::next_free(project, k.table, count(bridge, k)?),
+    };
+    // 255 in a stats record is no ability.
+    let id = if k.table == ABILITIES.table && id == crate::species_abilities::RECORD_LAST + 1 {
+        id + 1
+    } else {
+        id
+    };
     if id > k.ceiling {
         return Err(Error::BadPath(format!(
             "{} cannot have more than {} entries",
@@ -244,7 +294,7 @@ pub fn add(bridge: &Bridge, table: &str, from: usize, name: &str) -> Result<usiz
             k.ceiling + 1
         )));
     }
-    if from >= id {
+    if from > k.last && !have.contains(&from) {
         return Err(Error::BadPath(format!(
             "there is no entry {from} to start from"
         )));
@@ -308,9 +358,6 @@ pub fn add(bridge: &Bridge, table: &str, from: usize, name: &str) -> Result<usiz
     // The limit last: until it is written the port ignores the new id.
     set_limit(project, k, Some(id))?;
     bridge.invalidate();
-    if k.table == ITEMS.table {
-        sync_battle_pockets(bridge)?;
-    }
     Ok(id)
 }
 
@@ -327,33 +374,23 @@ pub struct Removed {
     pub updated: Vec<String>,
 }
 
-/// Removes an entry the mod adds. The added entries after it move down one
-/// id each, so no id is left empty (an empty record would be read as a move
-/// or an item), and every id of the mod's own records follows: the tables,
-/// evolutions, item balls, hidden items and items scripts give. A place that
-/// named the removed entry is set to none.
+/// Removes an entry the mod adds. The other added entries keep their ids.
+/// What named the removed one names nothing (see [`Removed`]).
 pub fn remove(bridge: &Bridge, table: &str, id: usize) -> Result<Removed, Error> {
     let k = kind(table).ok_or_else(|| Error::BadPath(format!("{table} takes no new entries")))?;
     let project = project_of(bridge)?;
-    let count = count(bridge, k)?;
-    if id <= k.last || id >= count {
+    let mut have = present(bridge, k)?;
+    if !have.remove(&id) {
         return Err(Error::BadPath(format!("{id} is not an entry the mod adds")));
     }
-    let last = count - 1;
-    let remap = |v: i64| -> tables::Remap {
-        let v = v as usize;
-        if v == id {
+    let remap = |v: i64| {
+        if v as usize == id {
             tables::Remap::Drop
-        } else if v > id && v <= last {
-            tables::Remap::To((v - 1) as i64)
         } else {
             tables::Remap::Keep
         }
     };
-    let mut report = Removed {
-        renumbered: (id + 1..=last).map(|v| (v, v - 1)).collect(),
-        ..Removed::default()
-    };
+    let mut report = Removed::default();
 
     // The references first: they are read with the old ids.
     remap_references(bridge, project, k, &remap, &mut report)?;
@@ -370,6 +407,13 @@ pub fn remove(bridge: &Bridge, table: &str, id: usize) -> Result<Removed, Error>
     }
     if k.table == "moves" && crate::move_kinds::removed(project, id)? {
         report.updated.push("Move kinds".into());
+    }
+    crate::templates::removed(project, k.table, id)?;
+    if k.table == ABILITIES.table {
+        crate::species_abilities::removed(project, id)?;
+    }
+    if crate::evolutions::removed(project, k.table, id).map_err(Error::Missing)? {
+        report.updated.push("Evolutions".into());
     }
     if crate::text_from::removed(project, k.table, id)? {
         report.updated.push("Sentence line sources".into());
@@ -389,43 +433,24 @@ pub fn remove(bridge: &Bridge, table: &str, id: usize) -> Result<Removed, Error>
         report.updated.push("Move animations".into());
     }
 
-    // The records: each later one moves down, then the last goes.
+    // The record and the text lines. The other entries keep their ids: saves
+    // and other mods hold them.
     if k.has_record {
         let t = tables::table_in(bridge, k.table)?;
-        for v in id + 1..=last {
-            // As stored: a packed record stays packed one index down.
-            let bytes = bridge.member_stored(Member {
-                arc: t.archive,
-                index: v,
-            })?;
-            project
-                .write_member(t.archive, v - 1, &bytes)
-                .map_err(|e| Error::Missing(e.to_string()))?;
-        }
         project
-            .revert_member(t.archive, last)
+            .revert_member(t.archive, id)
             .map_err(|e| Error::Missing(e.to_string()))?;
     }
-
-    // The text lines: the removed id's go, the later ids' move down.
     for text in k.texts {
-        let lines = project.msg_lines(TEXT_ARC, text.bank);
+        let mut lines = project.msg_lines(TEXT_ARC, text.bank);
         let (lo, hi) = (id * text.per_id, (id + 1) * text.per_id);
-        let shifted: BTreeMap<usize, String> = lines
-            .into_iter()
-            .filter(|(i, _)| !(lo..hi).contains(i))
-            .map(|(i, s)| (if i >= hi { i - text.per_id } else { i }, s))
-            .collect();
-        write_lines(project, text.bank, &shifted)?;
+        lines.retain(|i, _| !(lo..hi).contains(i));
+        write_lines(project, text.bank, &lines)?;
     }
     if let Some((eidos_table, _)) = k.icons {
         let old = project.table_rows(eidos_table);
         let gone = old.get(&id).cloned();
-        let rows: BTreeMap<usize, Vec<u32>> = old
-            .into_iter()
-            .filter(|(i, _)| *i != id)
-            .map(|(i, r)| (if i > id { i - 1 } else { i }, r))
-            .collect();
+        let rows: BTreeMap<usize, Vec<u32>> = old.into_iter().filter(|(i, _)| *i != id).collect();
         project
             .write_table_rows(eidos_table, &rows)
             .map_err(|e| Error::Missing(e.to_string()))?;
@@ -441,7 +466,7 @@ pub fn remove(bridge: &Bridge, table: &str, id: usize) -> Result<Removed, Error>
             }
         }
     }
-    set_limit(project, k, (last - 1 > k.last).then_some(last - 1))?;
+    set_limit(project, k, have.last().copied())?;
     bridge.invalidate();
     if k.table == ITEMS.table {
         sync_battle_pockets(bridge)?;
@@ -590,7 +615,7 @@ const ICON_CELLS: usize = 1;
 pub fn set_item_icon(bridge: &Bridge, item: usize, png: &[u8]) -> Result<Vec<u32>, Error> {
     let k = &ITEMS;
     let project = project_of(bridge)?;
-    if item <= k.last || item >= count(bridge, k)? {
+    if !present(bridge, k)?.contains(&item) {
         return Err(Error::BadPath(format!(
             "{item} is not an item the mod adds; change a game item's icon in Item icons"
         )));
@@ -741,10 +766,13 @@ pub fn sync_battle_pockets(bridge: &Bridge) -> Result<(), Error> {
     let n = count(bridge, &ITEMS)?;
     let mut out = Vec::with_capacity(n);
     for index in 0..n {
-        let r = bridge.member(Member {
-            arc: t.archive,
-            index,
-        })?;
+        // (a number the mod does not use has no record)
+        let r = bridge
+            .member(Member {
+                arc: t.archive,
+                index,
+            })
+            .unwrap_or_default();
         out.push(
             r.get(8..10)
                 .map_or(0, |h| (u16::from_le_bytes([h[0], h[1]]) >> 11) as u8),

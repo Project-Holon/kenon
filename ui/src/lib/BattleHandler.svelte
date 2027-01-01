@@ -8,6 +8,7 @@
   import { POINTS, ruleFor } from "./battlePoints";
   import { untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
+  import EffectPicture from "./EffectPicture.svelte";
   import { enumValues } from "./tables";
   import { play } from "./sfx";
   import { toast } from "morphe/menu.svelte";
@@ -335,7 +336,9 @@
     const r = KEY_ORDER.indexOf(name);
     return (r < 0 ? KEY_ORDER.length : r) * 10 + Number(n ?? 1);
   };
-  const orderedKeys = (e: Entry) => Object.keys(e.keys).sort((a, b) => keyRank(a) - keyRank(b));
+  // The terrain's picture has a field of its own.
+  const PICTURE = ["background", "scroll", "scroll.2"];
+  const orderedKeys = (e: Entry) => Object.keys(e.keys).filter((k) => !PICTURE.includes(k)).sort((a, b) => keyRank(a) - keyRank(b));
   /// eidos takes up to four bases on one line.
   const MAX_BASES = 4;
   const nameOf = (b: number) => b === CODE ? "My own rule" : (b === id && !added ? `Its own (${names[id] ?? id})` : (names[b] ?? (keyOf(b) !== String(b) ? nameOfKey(keyOf(b)) : String(b))));
@@ -437,6 +440,15 @@
               </label>
             {/each}
           </div>
+          {#if "background" in e.keys}
+            <EffectPicture
+              value={p.values.background ?? ""}
+              left={p.values.scroll ?? ""}
+              up={p.values["scroll.2"] ?? ""}
+              {readOnly}
+              onChange={(k, v) => setValue(i, k, v)}
+            />
+          {/if}
         {:else if p.base !== CODE}
           <p class="muted note">No values to change.</p>
         {/if}

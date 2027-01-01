@@ -61,6 +61,8 @@ export interface NewProject {
   version: string;
   /// The games it is for.
   games: GameKind[];
+  /// The template whose entries are picked next, if any.
+  template?: string;
 }
 
 export interface ArchiveInfo {

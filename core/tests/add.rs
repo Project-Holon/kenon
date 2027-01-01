@@ -164,11 +164,11 @@ fn an_added_pokemon_reverts_to_its_source() {
     let first = add(&bridge, 26, "Raichu-A", None).unwrap();
     let form = first + 1;
     add_form(&bridge, first, 25, None).unwrap();
-    // A second one moves the form's slot; one made from the mod's own goes
-    // back to the game's.
+    // A second one comes after the form, which keeps its slot; one made from
+    // the mod's own goes back to the game's.
     let second = add(&bridge, first, "Raichu-B", None).unwrap();
-    assert_eq!(second, form);
-    for (slot, from) in [(first, 26), (second, 26), (second + 1, 25)] {
+    assert_eq!(second, form + 1);
+    for (slot, from) in [(first, 26), (second, 26), (form, 25)] {
         for (arc, index, game) in [
             (7, 7 + 2 * slot, 7 + 2 * from),
             (4, 20 * slot, 20 * from),

@@ -298,15 +298,11 @@ pub fn get(bridge: &Bridge, item: usize) -> Option<Ball> {
 /// After an added item is removed: its line goes, later items move down.
 pub fn item_removed(project: &Project, id: usize) -> Result<bool, Error> {
     let rows = all(project);
-    if !rows.keys().any(|&i| i >= id) {
+    if !rows.contains_key(&id) {
         return Ok(false);
     }
-    let shifted = rows
-        .into_iter()
-        .filter(|(i, _)| *i != id)
-        .map(|(i, b)| (if i > id { i - 1 } else { i }, b))
-        .collect();
-    write(project, &shifted)?;
+    let left = rows.into_iter().filter(|(i, _)| *i != id).collect();
+    write(project, &left)?;
     Ok(true)
 }
 
