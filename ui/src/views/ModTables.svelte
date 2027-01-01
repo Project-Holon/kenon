@@ -3,6 +3,9 @@
   import { SvelteMap } from "svelte/reactivity";
   import CodeEditor from "../lib/CodeEditor.svelte";
   import ModDocs from "../lib/ModDocs.svelte";
+  import EasyTable from "../lib/easy/EasyTable.svelte";
+  import ViewSwitch from "../lib/easy/ViewSwitch.svelte";
+  import { keepView, lastView, type View } from "../lib/easy/lists.svelte";
   import { debounced } from "morphe/cache.svelte";
   import { TABLE_LANGUAGE, setTables, type Marker } from "../lib/monaco";
   import {
@@ -21,6 +24,11 @@
   let { readOnly, onSaved }: { readOnly: boolean; onSaved: () => void } = $props();
 
   let entries = $state<TableEntry[]>([]);
+  let view = $state<View>(lastView("tables"));
+  function show(next: View) {
+    view = next;
+    keepView("tables", next);
+  }
   let name = $state<string | null>(null);
   let text = $state("");
   let original = $state("");
@@ -225,6 +233,7 @@
           <code class="where">table.{name}[key]</code>
           <span class="muted file">{current?.path ?? ""}</span>
           <div class="spacer"></div>
+          <ViewSwitch {view} onpick={show} />
           <button class="quiet" onclick={() => (renaming = name)}>Rename</button>
           <button class="quiet" class:bad={confirmDelete} onclick={remove} onblur={() => (confirmDelete = false)}>
             {confirmDelete ? "Delete for good?" : "Delete"}
@@ -233,7 +242,11 @@
         {/if}
       </div>
       <div class="editor">
-        <CodeEditor bind:value={text} language={TABLE_LANGUAGE} {markers} onSave={save} label="Table" />
+        {#if view === "pick"}
+          {#key name}<EasyTable bind:text {readOnly} />{/key}
+        {:else}
+          <CodeEditor bind:value={text} language={TABLE_LANGUAGE} {markers} onSave={save} label="Table" />
+        {/if}
       </div>
       <div class="problems">
         {#if error}<p class="bad">{error}</p>{/if}

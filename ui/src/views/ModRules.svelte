@@ -3,6 +3,10 @@
   import { SvelteMap } from "svelte/reactivity";
   import CodeEditor from "../lib/CodeEditor.svelte";
   import ModDocs from "../lib/ModDocs.svelte";
+  import EasyRule from "../lib/easy/EasyRule.svelte";
+  import ViewSwitch from "../lib/easy/ViewSwitch.svelte";
+  import { keepView, lastView, type View } from "../lib/easy/lists.svelte";
+  import { EVENTS, eventTitle } from "../lib/easy/names";
   import SearchSelect from "morphe/SearchSelect.svelte";
   import { debounced } from "morphe/cache.svelte";
   import { RULE_LANGUAGE, setRuleNames, setTables, type Marker } from "../lib/monaco";
@@ -18,6 +22,7 @@
     modSaveRule,
     type Diagnostic,
     type RuleEntry,
+    type RuleNames,
   } from "../lib/modApi";
   import { play } from "../lib/sfx";
 
@@ -25,6 +30,18 @@
 
   let entries = $state<RuleEntry[]>([]);
   let events = $state<string[]>([]);
+  let ruleNames = $state.raw<RuleNames | null>(null);
+  let view = $state<View>(lastView("rules"));
+  function show(next: View) {
+    view = next;
+    keepView("rules", next);
+  }
+  // Events by name, in the order of the picking view.
+  const eventOptions = $derived.by((): [number, string][] => {
+    const order = Object.keys(EVENTS);
+    const at = (n: string) => (order.includes(n) ? order.indexOf(n) : order.length);
+    return events.map((n, i): [number, string] => [i, n]).sort((a, b) => at(a[1]) - at(b[1])).map(([i, n]) => [i, `${EVENTS[n]?.[0] ?? "Other"}: ${eventTitle(n)}`]);
+  });
   let path = $state<string | null>(null);
   let text = $state("");
   let original = $state("");
@@ -54,7 +71,9 @@
     try {
       const names = await modRuleNames();
       setRuleNames(names);
+      ruleNames = names;
       events = names.events.map((e) => e.name);
+      newEvent = Math.max(0, events.indexOf("encounter.wild"));
       await refresh();
       setTables((await modListTables()).map((t) => t.name));
       if (entries.length) await pick(entries[0].path, false);
@@ -195,7 +214,7 @@
         }}
       >
         <input placeholder="Name" aria-label="Rule name" bind:value={newName} />
-        <SearchSelect bind:value={newEvent} options={events} label="Event" />
+        <SearchSelect bind:value={newEvent} options={eventOptions} label="Event" />
         <button class="primary" disabled={!newName.trim()}>Create</button>
       </form>
     {/if}
@@ -209,7 +228,7 @@
             <span class="tag" title="The manifest names this file, but it is not there">missing</span>
           {/if}
         </button>
-        <span class="event muted">{e.fileEvent ?? e.bound ?? "no event"}{e.bound ? "" : " (not bound)"}</span>
+        <span class="event muted">{e.fileEvent ?? e.bound ? eventTitle((e.fileEvent ?? e.bound)!) : "No event"}{e.bound ? "" : " (not bound)"}</span>
       {:else}
         <p class="muted pad">{readOnly ? "Open a project to edit its rules." : "No rules yet."}</p>
       {/each}
@@ -230,6 +249,7 @@
         {:else}
           <code class="where">{path}</code>
           <div class="spacer"></div>
+          <ViewSwitch {view} onpick={show} />
           <button class="quiet" onclick={() => (renaming = shortName(path!))}>Rename</button>
           <button class="quiet" class:bad={confirmDelete} onclick={remove} onblur={() => (confirmDelete = false)}>
             {confirmDelete ? "Delete for good?" : "Delete"}
@@ -238,7 +258,11 @@
         {/if}
       </div>
       <div class="editor">
-        <CodeEditor bind:value={text} language={RULE_LANGUAGE} {markers} onSave={save} label="Rule" />
+        {#if view === "pick" && ruleNames}
+          {#key path}<EasyRule bind:text names={ruleNames} {readOnly} onText={() => show("text")} />{/key}
+        {:else}
+          <CodeEditor bind:value={text} language={RULE_LANGUAGE} {markers} onSave={save} label="Rule" />
+        {/if}
       </div>
       <div class="problems">
         {#if error}<p class="bad">{error}</p>{/if}

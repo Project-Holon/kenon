@@ -17,6 +17,7 @@
 - **Moves Without an Effect**: Added `None (no battle effect)` under `In battle`.
 
 ### Mods
+- **Rules and Tables by Name**: Added a picking view: events, conditions, actions, Pokémon, moves, items, areas and settings are chosen from lists. `Pick` and `Text` switch between both views of the same file at any time.
 - **Choice Settings**: Each value shows the number a rule reads, from 0.
 
 ## 0.4.1
