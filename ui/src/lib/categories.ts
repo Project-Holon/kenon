@@ -1,6 +1,8 @@
 // The asset categories of the sidebar. Archive numbers and member roles come
 // from docs/ui-assets-inventory.md and docs/game-data-map.md.
 
+import type { Pair } from "./games";
+
 export type Category =
   | { id: string; label: string; kind: "graphics"; archive: number | null; hint?: string }
   | { id: string; label: string; kind: "interface" }
@@ -51,6 +53,25 @@ export interface Group {
   label: string;
   items: Category[];
 }
+
+/// The pages kenon does not have for Black 2 and White 2 yet: what they edit
+/// is in the game's code or laid out another way there.
+const FIRST_ONLY = new Set([
+  "shops",
+  "starters",
+  "scripts",
+  "world-map",
+  "models",
+  "types",
+  "gimmicks",
+  "cries",
+  "battle-party",
+]);
+const FIRST_ONLY_SCREENS = new Set(["ui-cgear"]);
+
+export const groupsOf = (pair: Pair): Group[] =>
+  pair === "bw" ? GROUPS : GROUPS.map((g) => ({ ...g, items: g.items.filter((c) => !FIRST_ONLY.has(c.id)) }));
+export const screensOf = (pair: Pair) => (pair === "bw" ? INTERFACE_SCREENS : INTERFACE_SCREENS.filter((s) => !FIRST_ONLY_SCREENS.has(s.id)));
 
 export const GROUPS: Group[] = [
   {

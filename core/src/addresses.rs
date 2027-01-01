@@ -39,8 +39,13 @@ fn image(name: &str) -> Image {
 /// The image and address of a table in a cartridge, by its game code.
 pub fn lookup(game_code: &str, name: &str) -> Option<(Image, u32)> {
     let text = table().get(game_code)?.get(name)?;
+    // "167:0x021D7500": an overlay with another number than `image` says.
+    let (image, text) = match text.split_once(':') {
+        Some((overlay, rest)) => (Image::Overlay(overlay.parse().ok()?), rest),
+        None => (image(name), text.as_str()),
+    };
     let addr = u32::from_str_radix(text.trim_start_matches("0x"), 16).ok()?;
-    Some((image(name), addr))
+    Some((image, addr))
 }
 
 /// True when kenon knows the cartridge's code tables.

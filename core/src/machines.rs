@@ -61,7 +61,7 @@ pub(crate) fn index_of(label: &str) -> Option<usize> {
 fn read_lines(bridge: &Bridge, file: &str) -> BTreeMap<usize, usize> {
     let Some(text) = bridge
         .project()
-        .and_then(|p| fs::read_to_string(p.root.join(file)).ok())
+        .and_then(|p| fs::read_to_string(p.data.join(file)).ok())
     else {
         return BTreeMap::new();
     };
@@ -80,7 +80,7 @@ fn write_lines(
     rows: &BTreeMap<usize, usize>,
     header: &str,
 ) -> Result<(), Error> {
-    let path = project.root.join(file);
+    let path = project.data.join(file);
     if rows.is_empty() {
         if path.is_file() {
             fs::remove_file(&path).map_err(|e| Error::Missing(e.to_string()))?;
@@ -239,6 +239,20 @@ pub fn set(bridge: &Bridge, i: usize, mv: u16) -> Result<(), Error> {
     Ok(())
 }
 
+/// Writes the lines of machines that teach other moves than the game's, as a
+/// ROM hack has them (its own texts say so already).
+pub(crate) fn write_moves(
+    project: &crate::project::Project,
+    rows: &BTreeMap<usize, usize>,
+) -> Result<(), Error> {
+    write_lines(
+        project,
+        FILE,
+        rows,
+        "<TM or HM> = <move id> (eidos docs/game-tables.md).",
+    )
+}
+
 /// Adds the next new TM (TM96, TM97...) teaching `mv`: its item, a copy of
 /// TM95's named after it, with the move's description. Returns its machine
 /// index. Its Pokemon get it through their TM bit (index = bit).
@@ -279,7 +293,7 @@ pub fn remove_last(bridge: &Bridge) -> Result<String, Error> {
     let it = new_items(bridge)[&i];
     // The bit, in every species record the mod writes.
     let word = format!("tmFlags{}", i / 32 + 1);
-    let t = crate::tables::table("species")?;
+    let t = crate::tables::table_in(bridge, "species")?;
     for index in project.members(t.archive) {
         let rec = crate::tables::record(bridge, "species", index, 0)?;
         let v = rec.sections.iter().find_map(|s| match s {
@@ -323,7 +337,7 @@ pub fn remove_last(bridge: &Bridge) -> Result<String, Error> {
 /// After an added item is removed: new TMs whose items came after it
 /// follow (their item numbers move down one); a TM whose item it was goes.
 pub fn item_removed(project: &crate::project::Project, id: usize) -> Result<bool, Error> {
-    let path = project.root.join(ITEMS);
+    let path = project.data.join(ITEMS);
     let Ok(text) = fs::read_to_string(&path) else {
         return Ok(false);
     };

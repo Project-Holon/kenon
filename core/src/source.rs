@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use crate::code::CodeImages;
 use crate::data_root::{self, DataRoot, DataRootCheck};
+use crate::pair::Pair;
 use crate::rom::{self, Game, Identity, Rom};
 
 /// An opened game.
@@ -23,6 +24,17 @@ impl Source {
         match self {
             Source::Rom(rom) => rom.file(path).map_err(std::io::Error::other),
             Source::Folder(root) => std::fs::read(root.file(path)),
+        }
+    }
+
+    /// Which games it is one of. A folder says so by the sound archive.
+    pub fn pair(&self) -> Pair {
+        match self {
+            Source::Rom(rom) => Pair::of_game(rom.identity.game).unwrap_or_default(),
+            Source::Folder(root) if root.file(Pair::Second.sound_archive()).is_file() => {
+                Pair::Second
+            }
+            Source::Folder(_) => Pair::First,
         }
     }
 
@@ -78,7 +90,7 @@ pub fn open(path: &Path) -> (GameCheck, Option<Source>) {
                 Game::Other => (
                     GameCheck::Problem {
                         message: format!(
-                            "This is a DS game, but not Pokemon Black or White: its title is \
+                            "This is a DS game, but not Pokemon Black, White, Black 2 or White 2: its title is \
                              \"{}\" and its game code {}.",
                             rom.identity.title, rom.identity.game_code
                         ),
@@ -88,7 +100,8 @@ pub fn open(path: &Path) -> (GameCheck, Option<Source>) {
                 _ => (
                     GameCheck::Rom {
                         identity: rom.identity.clone(),
-                        supported: crate::addresses::known(&rom.identity.game_code),
+                        supported: Pair::of_game(rom.identity.game) == Some(Pair::Second)
+                            || crate::addresses::known(&rom.identity.game_code),
                     },
                     Some(rom.into()),
                 ),
@@ -96,7 +109,7 @@ pub fn open(path: &Path) -> (GameCheck, Option<Source>) {
             Err(rom::Error::NotDs | rom::Error::TooSmall) => (
                 GameCheck::Problem {
                     message: "This file is not a Nintendo DS game. Choose the .nds file of your \
-                              Pokemon Black or White dump."
+                              Pokemon Black, White, Black 2 or White 2 dump."
                         .to_string(),
                 },
                 None,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { setGame } from "./lib/game.svelte";
   import { onMount } from "svelte";
   import Start from "./screens/Start.svelte";
   import Workspace from "./screens/Workspace.svelte";
@@ -15,10 +16,11 @@
 
   function update(next: Status) {
     // A new game or project: nothing cached still holds.
-    if (status && (status.rom !== next.rom || status.project?.root !== next.project?.root)) {
+    if (status && (status.pair !== next.pair || status.rom !== next.rom || status.project?.root !== next.project?.root)) {
       forgetAll();
       clearEnums();
     }
+    setGame(next);
     status = next;
     enableSfx(isReady(next));
   }

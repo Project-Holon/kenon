@@ -273,11 +273,11 @@ fn parse_body(body: &str) -> Result<Line, String> {
 }
 
 fn text(project: &Project) -> String {
-    std::fs::read_to_string(project.root.join(FILE)).unwrap_or_default()
+    std::fs::read_to_string(project.data.join(FILE)).unwrap_or_default()
 }
 
 fn write(project: &Project, lines: &[String]) -> Result<(), Error> {
-    let path = project.root.join(FILE);
+    let path = project.data.join(FILE);
     if lines.iter().all(|l| {
         let l = l.trim();
         l.is_empty() || l == HEADER.trim()
@@ -405,7 +405,7 @@ fn make(bridge: &Bridge, value: &Value) -> Result<Arc<Vec<u8>>, String> {
     match value {
         Value::Picture { png, like, .. } => {
             let project = bridge.project().ok_or("no project is open")?;
-            let bytes = std::fs::read(project.root.join(png)).map_err(|e| format!("{png}: {e}"))?;
+            let bytes = std::fs::read(project.data.join(png)).map_err(|e| format!("{png}: {e}"))?;
             overworld::made_like(bridge, *like, &bytes)
                 .map(Arc::new)
                 .map_err(|why| format!("{png}: {why}"))
@@ -582,7 +582,7 @@ pub fn set_sprite(bridge: &Bridge, key: Key, png: &[u8]) -> Result<(), Error> {
     }
     let (like, sheet) = overworld::fit_sheet(bridge, &TEMPLATES, png)?;
     let rel = free_png(project, key);
-    let path: PathBuf = project.root.join(&rel);
+    let path: PathBuf = project.data.join(&rel);
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(io)?;
     }
@@ -658,7 +658,7 @@ fn pictures(project: &Project, of: impl Fn(&Line) -> bool) -> Vec<String> {
 fn drop_pictures(project: &Project, old: impl Iterator<Item = String>) -> Result<(), Error> {
     let used = pictures(project, |_| true);
     for png in old.filter(|p| p.starts_with(SPRITES) && !used.contains(p)) {
-        let path = project.root.join(png);
+        let path = project.data.join(png);
         if path.is_file() {
             std::fs::remove_file(path).map_err(io)?;
         }

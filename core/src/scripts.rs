@@ -1307,7 +1307,10 @@ fn event_fields<const N: usize>(
     names: [&str; N],
 ) -> Result<Vec<[u16; N]>, Error> {
     let file = event_file(bridge, zone)?;
-    let arrays = tables::table("eventData")?.arrays.as_deref().unwrap_or(&[]);
+    let arrays = tables::table_in(bridge, "eventData")?
+        .arrays
+        .as_deref()
+        .unwrap_or(&[]);
     let mut at = 8;
     for (i, a) in arrays.iter().enumerate() {
         let count = file.get(4 + i).copied().unwrap_or(0) as usize;

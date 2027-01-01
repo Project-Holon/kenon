@@ -2,7 +2,10 @@
   // The game's menus and screens: one entry for their pictures, a row of
   // screens to pick from, then the pictures of the one picked.
   import GraphicsBrowser from "./GraphicsBrowser.svelte";
-  import { INTERFACE_SCREENS } from "../lib/categories";
+  import { screensOf } from "../lib/categories";
+  import { game } from "../lib/game.svelte";
+
+  const INTERFACE_SCREENS = screensOf(game.pair);
 
   let {
     screen: wanted,

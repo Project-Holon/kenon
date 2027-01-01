@@ -155,7 +155,7 @@ fn format(e: &Extras) -> String {
 
 /// Every line of the mod's table: (trainer, slot) to its numbers.
 pub fn all(project: &Project) -> BTreeMap<(usize, usize), Extras> {
-    let Ok(text) = fs::read_to_string(project.root.join(FILE)) else {
+    let Ok(text) = fs::read_to_string(project.data.join(FILE)) else {
         return BTreeMap::new();
     };
     text.lines()
@@ -200,7 +200,7 @@ pub fn set(project: &Project, trainer: usize, members: &[Extras]) -> io::Result<
             rows.insert((trainer, slot), e);
         }
     }
-    let path = project.root.join(FILE);
+    let path = project.data.join(FILE);
     if rows.is_empty() {
         if path.is_file() {
             fs::remove_file(path)?;
@@ -272,7 +272,7 @@ mod tests {
             ],
         )
         .unwrap();
-        let text = fs::read_to_string(project.root.join(FILE)).unwrap();
+        let text = fs::read_to_string(project.data.join(FILE)).unwrap();
         assert!(
             text.contains("164.0 = ivs=31,31,31,31,31,31 nature=jolly\n"),
             "{text}"
@@ -287,6 +287,6 @@ mod tests {
         assert!(set(&project, 164, &[heavy]).is_err());
         // Clearing every member removes the file.
         set(&project, 164, &[]).unwrap();
-        assert!(!project.root.join(FILE).exists());
+        assert!(!project.data.join(FILE).exists());
     }
 }

@@ -19,13 +19,13 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::narc;
-
 // The manifest and the notes file are morphe's (eidos-mod).
 pub use eidos_mod::manifest::{
     game_versions, KenonFile, Manifest, KENON_FILE, MANIFEST, ORDER_LIMIT,
 };
 use eidos_mod::manifest::{write_atomic, Folder};
+
+use crate::pair::{Pair, SECOND_FOLDER};
 
 /// One changed asset in a project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -37,7 +37,12 @@ pub struct Change {
 }
 
 pub struct Project {
+    /// The mod's folder: its manifest, settings, rules and code.
     pub root: PathBuf,
+    /// Where its game data is for `pair`: the archives, tables and sprites
+    /// (crate::pair).
+    pub data: PathBuf,
+    pub pair: Pair,
     pub manifest: Manifest,
     pub kenon: KenonFile,
 }
@@ -55,10 +60,45 @@ impl Project {
     }
 
     fn from_folder(f: Folder) -> Self {
+        // A mod for one pair alone has its data at the root.
+        let pair = match Self::pairs_of(&f.manifest)[..] {
+            [Pair::Second] => Pair::Second,
+            _ => Pair::First,
+        };
         Project {
+            data: f.root.clone(),
+            pair,
             root: f.root,
             manifest: f.manifest,
             kenon: f.kenon,
+        }
+    }
+
+    fn pairs_of(manifest: &Manifest) -> Vec<Pair> {
+        let games = manifest.games();
+        let has = |p: &Pair| p.games().iter().any(|g| games.contains(g));
+        Pair::ALL.into_iter().filter(has).collect()
+    }
+
+    /// The pairs of games the mod is for.
+    pub fn pairs(&self) -> Vec<Pair> {
+        Self::pairs_of(&self.manifest)
+    }
+
+    /// The project with its data for `pair`, when the mod is for it.
+    pub fn for_pair(mut self, pair: Pair) -> Self {
+        if self.pairs().contains(&pair) {
+            self.pair = pair;
+            self.data = self.data_for(pair);
+        }
+        self
+    }
+
+    /// Where the mod's data for `pair` is.
+    pub fn data_for(&self, pair: Pair) -> PathBuf {
+        match pair {
+            Pair::Second if self.pairs().len() > 1 => self.root.join(SECOND_FOLDER),
+            _ => self.root.clone(),
         }
     }
 
@@ -72,7 +112,7 @@ impl Project {
     }
 
     fn member_dir(&self, arc: u16) -> Option<PathBuf> {
-        narc::archive_path(arc).map(|rel| self.root.join(rel))
+        self.pair.archive_path(arc).map(|rel| self.data.join(rel))
     }
 
     /// The mod's version of a NARC member, if it has one. The port also
@@ -284,7 +324,7 @@ impl Project {
     }
 
     pub(crate) fn table_path(&self, name: &str) -> PathBuf {
-        self.root.join("eidos/tables").join(format!("{name}.txt"))
+        self.data.join("eidos/tables").join(format!("{name}.txt"))
     }
 
     pub fn write_member(&self, arc: u16, index: usize, bytes: &[u8]) -> io::Result<()> {
@@ -366,7 +406,7 @@ impl Project {
 
     /// Drops a whole-file override.
     pub fn revert_file(&self, path: &str) -> io::Result<()> {
-        let p = self.root.join(path.trim_start_matches('/'));
+        let p = self.place_of(path);
         if p.is_file() {
             fs::remove_file(p)?;
         }
@@ -376,14 +416,35 @@ impl Project {
     /// A whole-file override, if the mod has one. An archive path that is a
     /// folder of member overrides is not a whole-file override.
     pub fn file(&self, path: &str) -> Option<Vec<u8>> {
-        let p = self.root.join(path.trim_start_matches('/'));
+        let p = self.place_of(path);
         p.is_file().then(|| fs::read(p).ok()).flatten()
     }
 
     /// Every asset the mod changes.
+    /// A file of the mod by its path in the changes list: the pair's own,
+    /// else the shared one.
+    fn place_of(&self, path: &str) -> PathBuf {
+        let rel = path.trim_start_matches('/');
+        let own = self.data.join(rel);
+        if own.exists() || is_game_data(rel) {
+            return own;
+        }
+        self.root.join(rel)
+    }
+
     pub fn changes(&self) -> Vec<Change> {
         let mut out = Vec::new();
         walk(&self.root, &self.root, &mut out);
+        if self.pairs().len() > 1 {
+            // The other pair's data is not this view's.
+            out.retain(|c| {
+                !c.path.starts_with("games/")
+                    && (self.pair == Pair::First || !is_game_data(&c.path))
+            });
+            if self.pair == Pair::Second {
+                walk(&self.data, &self.data, &mut out);
+            }
+        }
         out.retain(|c| {
             c.path != MANIFEST
                 && c.path != KENON_FILE
@@ -394,6 +455,12 @@ impl Project {
         out.sort_by(|a, b| a.path.cmp(&b.path));
         out
     }
+}
+
+/// Whether a file of a mod is data of one pair of games: the archives, the
+/// tables and sprites, a whole file of the game.
+fn is_game_data(path: &str) -> bool {
+    path.starts_with("a/") || path.starts_with("eidos/") || path.contains(".sdat")
 }
 
 fn walk(root: &Path, dir: &Path, out: &mut Vec<Change>) {

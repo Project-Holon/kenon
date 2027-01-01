@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { save } from "@tauri-apps/plugin-dialog";
+  import { open as openFile, save } from "@tauri-apps/plugin-dialog";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { lastRun, startEidos } from "../lib/eidosRun";
-  import { edited, appStatus, closeProject, exportBw, isReady, type Status } from "../lib/backend";
-  import { ALL, GROUPS, INTERFACE_SCREENS, type Category } from "../lib/categories";
+  import { edited, appStatus, closeProject, exportBw, isReady, setPair, setRom, type Status } from "../lib/backend";
+  import { PAIRS, type Pair } from "../lib/games";
+  import { ALL, groupsOf, INTERFACE_SCREENS, type Category } from "../lib/categories";
   import { play, setSfx, sfxOn } from "../lib/sfx";
   import { forget } from "morphe/cache.svelte";
   import { forgetThumbs } from "../lib/thumbs";
@@ -94,12 +95,18 @@
   // link names one.
   let interfaceScreen = $state<string | undefined>(undefined);
 
+  // A page the other pair of games does not have yet: back to the first one.
+  $effect(() => {
+    const pages = groupsOf(status.pair).flatMap((g) => g.items);
+    if (!pages.some((c) => c.id === current.id)) current = pages[0];
+  });
+
   function openAt(id: string, index?: number) {
     if (INTERFACE_SCREENS.some((s) => s.id === id)) {
       interfaceScreen = id;
       id = "interface";
     }
-    const c = ALL.find((x) => x.id === id);
+    const c = groupsOf(status.pair).flatMap((g) => g.items).find((x) => x.id === id);
     if (!c) return;
     play("select");
     start = index;
@@ -141,6 +148,19 @@
     version++;
     onStatus(await appStatus());
   }
+
+  // The mod's part for the other pair of games, with that pair's ROM.
+  async function changePair(pair: Pair) {
+    if (pair === status.pair) return;
+    play("select");
+    onStatus(await setPair(pair));
+    version += 1;
+  }
+  async function chooseRom() {
+    const path = await openFile({ multiple: false, title: `Choose your ${pairName} ROM`, filters: [{ name: "Nintendo DS ROM", extensions: ["nds"] }] });
+    if (typeof path === "string") onStatus(await setRom(path));
+  }
+  const pairName = $derived(PAIRS.find((p) => p.pair === status.pair)?.name ?? "");
 
   async function close() {
     play("cancel");
@@ -210,6 +230,13 @@
       {:else if status.project}
         <strong title={status.project.name}>{status.project.name}</strong>
         <button class="tag changes" class:changed={changes > 0} onclick={() => ((showChanges = true), play("decide"))} title="See and undo what this project changes">{changeText}</button>
+        {#if status.pairs.length > 1}
+          <div class="pairs" role="group" aria-label="The mod's part for">
+            {#each PAIRS as p (p.pair)}
+              <button class:primary={status.pair === p.pair} aria-pressed={status.pair === p.pair} title={p.name} onclick={() => changePair(p.pair)}>{p.pair === "bw" ? "B/W" : "B2/W2"}</button>
+            {/each}
+          </div>
+        {/if}
       {/if}
     </div>
     <div class="right">
@@ -233,16 +260,20 @@
       {#if !readOnly && status.project}
         {#if exportNote}<span class="tag" role="status">{exportNote}</span>{/if}
         {#if testNote}<span class="tag" role="status">{testNote}</span>{/if}
-        <button onclick={testInGame} title="Launches eidos with the saved mod on a separate test save without modifying your saves.">Test in game</button>
+        {#if status.pair === "bw"}
+          <button onclick={testInGame} title="Launches eidos with the saved mod on a separate test save without modifying your saves.">Test in game</button>
+        {/if}
         <button onclick={exportPackage} title="Pack this project into one .bw file">Export .bw</button>
-        <button onclick={() => ((romExport = true), play("decide"))} title="Save your ROM with this project's changes as a new .nds file">Export .nds</button>
+        {#if status.pair === "bw"}
+          <button onclick={() => ((romExport = true), play("decide"))} title="Save your ROM with this project's changes as a new .nds file">Export .nds</button>
+        {/if}
         <button onclick={close} title="Your changes are already saved">Close project</button>
       {/if}
     </div>
   </header>
 
   <nav class="sidebar" aria-label="Categories">
-    {#each GROUPS as group}
+    {#each groupsOf(status.pair) as group}
       {@const holds = group.items.some((c) => c.id === current.id)}
       {@const shut = isFolded(group.label) && !holds}
       <h3>
@@ -279,7 +310,14 @@
   {/if}
 
   <main class="content">
-    {#key `${current.id}/${start}/${reverts}`}
+    {#if !isReady(status)}
+      <div class="needrom">
+        <h2>{pairName}</h2>
+        <p class="muted">{status.check?.state === "problem" ? status.check.message : "This part of the mod is edited with its own ROM."}</p>
+        <button class="primary" onclick={chooseRom}>Choose your ROM</button>
+      </div>
+    {:else}
+    {#key `${status.pair}/${current.id}/${start}/${reverts}`}
       {#if current.kind === "graphics"}
         <GraphicsBrowser archive={current.archive} {start} {readOnly} {version} onSaved={saved} />
       {:else if current.kind === "particles"}
@@ -338,6 +376,7 @@
         <TableEditor tables={current.tables} {readOnly} {version} {start} onSaved={saved} />
       {/if}
     {/key}
+    {/if}
   </main>
 </div>
 
@@ -466,5 +505,24 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
+  }
+  .pairs {
+    display: flex;
+    gap: 0.3rem;
+  }
+  .pairs button {
+    padding: 0.2rem 0.6rem;
+    font-size: 0.8rem;
+  }
+  .needrom {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1.5rem;
+  }
+  .needrom h2,
+  .needrom p {
+    margin: 0;
   }
 </style>

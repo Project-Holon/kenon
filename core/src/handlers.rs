@@ -22,6 +22,9 @@ const BUNDLED: &str = include_str!("handler_params.json");
 
 /// eidos takes up to four bases on one line.
 pub const MAX_BASES: usize = 4;
+/// A move without battle code of its own (Pound): a move that works like it
+/// only does its damage.
+pub const NO_MOVE_EFFECT: usize = 1;
 /// Abilities with no battle code of their own (Illuminate, Early Bird,
 /// Gluttony, No Guard, Honey Gather, Multitype): not a base to copy.
 pub const NO_ABILITY_CODE: [usize; 6] = [35, 48, 82, 99, 118, 121];
@@ -268,6 +271,15 @@ pub fn own_lines(project: &Project, kind: &str) -> BTreeMap<usize, String> {
     let mut lines = project.table_lines(&table_name(kind));
     lines.retain(|_, line| parse_row(line).is_none());
     lines
+}
+
+/// Writes a line as it is, such as one with battle code.
+pub(crate) fn set_line(project: &Project, kind: &str, id: usize, line: &str) -> Result<(), String> {
+    let mut all = rows(project, kind);
+    all.remove(&id);
+    let mut lines = own_lines(project, kind);
+    lines.insert(id, line.to_string());
+    write_all(project, kind, &all, lines)
 }
 
 fn write(project: &Project, kind: &str, rows: &BTreeMap<usize, Row>) -> Result<(), String> {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { firstIcon } from "../lib/game.svelte";
   import { archiveLabel } from "../lib/archiveLabels";
   import { onMount } from "svelte";
   import {
@@ -188,7 +189,7 @@
   // Pokemon icons (a/0/0/7): which of the shared icon palettes an icon uses
   // (eidos icon_palette.txt; the game uses 0 to 2). Members 7 + 2n are
   // icon n, 8 + 2n its female icon.
-  const iconOf = (chr: number) => ({ n: Math.floor((chr - 7) / 2), female: (chr - 7) % 2 === 1 });
+  const iconOf = (chr: number) => ({ n: Math.floor((chr - firstIcon()) / 2), female: (chr - firstIcon()) % 2 === 1 });
   async function setIconPalette(p: number) {
     if (!selected || arc !== 7) return;
     const { n, female } = iconOf(selected.chr);

@@ -31,6 +31,8 @@ struct Run {
 }
 
 struct Table {
+    /// The data tables with a name, per region, by address.
+    data: HashMap<String, Vec<(u32, String)>>,
     /// Per region, by address.
     functions: HashMap<String, Vec<Function>>,
     /// Per game code, per region, by target address.
@@ -40,13 +42,32 @@ struct Table {
 /// The cartridge the table's addresses are from.
 pub const ENGLISH_BLACK: &str = "IRBO";
 
-fn table() -> &'static Table {
-    static T: OnceLock<Table> = OnceLock::new();
-    T.get_or_init(|| {
+/// The English cartridge of the second pair, whose addresses its own table
+/// is in.
+pub const ENGLISH_BLACK_2: &str = "IREO";
+
+/// Whether a cartridge is Black 2 or White 2.
+fn second(game_code: &str) -> bool {
+    game_code.starts_with("IRE") || game_code.starts_with("IRD")
+}
+
+fn is_base(game_code: &str) -> bool {
+    game_code == ENGLISH_BLACK || game_code == ENGLISH_BLACK_2
+}
+
+fn table(game_code: &str) -> &'static Table {
+    static FIRST: OnceLock<Table> = OnceLock::new();
+    static SECOND: OnceLock<Table> = OnceLock::new();
+    let (cell, packed): (_, &[u8]) = if second(game_code) {
+        (&SECOND, include_bytes!("code_names2.tsv.gz"))
+    } else {
+        (&FIRST, include_bytes!("code_names.tsv.gz"))
+    };
+    cell.get_or_init(|| {
         let mut text = String::new();
-        let packed: &[u8] = include_bytes!("code_names.tsv.gz");
         let _ = flate2::read::GzDecoder::new(packed).read_to_string(&mut text);
         let mut t = Table {
+            data: HashMap::new(),
             functions: HashMap::new(),
             runs: HashMap::new(),
         };
@@ -66,6 +87,11 @@ fn table() -> &'static Table {
                         name: name.to_string(),
                         file: file.to_string(),
                     }),
+                ["D", region, addr, name] => t
+                    .data
+                    .entry(region.to_string())
+                    .or_default()
+                    .push((hex(addr), name.to_string())),
                 ["M", game, region, start, end, target] => t
                     .runs
                     .entry(game.to_string())
@@ -79,6 +105,9 @@ fn table() -> &'static Table {
                     }),
                 _ => {}
             }
+        }
+        for list in t.data.values_mut() {
+            list.sort();
         }
         for list in t.functions.values_mut() {
             list.sort_by_key(|f| f.address);
@@ -94,15 +123,15 @@ fn table() -> &'static Table {
 
 /// Whether the table names anything in this cartridge.
 pub fn knows(game_code: &str) -> bool {
-    game_code == ENGLISH_BLACK || table().runs.contains_key(game_code)
+    is_base(game_code) || table(game_code).runs.contains_key(game_code)
 }
 
 /// The English address of a cartridge's address in a region.
 fn to_english(game_code: &str, region: &str, addr: u32) -> Option<u32> {
-    if game_code == ENGLISH_BLACK {
+    if is_base(game_code) {
         return Some(addr);
     }
-    let runs = table().runs.get(game_code)?.get(region)?;
+    let runs = table(game_code).runs.get(game_code)?.get(region)?;
     let i = runs.partition_point(|r| r.target <= addr).checked_sub(1)?;
     let r = runs[i];
     let off = addr - r.target;
@@ -111,10 +140,10 @@ fn to_english(game_code: &str, region: &str, addr: u32) -> Option<u32> {
 
 /// The cartridge's address of an English address in a region.
 fn from_english(game_code: &str, region: &str, addr: u32) -> Option<u32> {
-    if game_code == ENGLISH_BLACK {
+    if is_base(game_code) {
         return Some(addr);
     }
-    let runs = table().runs.get(game_code)?.get(region)?;
+    let runs = table(game_code).runs.get(game_code)?.get(region)?;
     runs.iter()
         .find(|r| r.start <= addr && addr < r.end)
         .map(|r| r.target + (addr - r.start))
@@ -124,7 +153,7 @@ fn from_english(game_code: &str, region: &str, addr: u32) -> Option<u32> {
 /// cartridge, and where it starts there.
 pub fn function_at(game_code: &str, region: &str, addr: u32) -> Option<(&'static Function, u32)> {
     let english = to_english(game_code, region, addr)?;
-    let list = table().functions.get(region)?;
+    let list = table(game_code).functions.get(region)?;
     let i = list
         .partition_point(|f| f.address <= english)
         .checked_sub(1)?;
@@ -134,6 +163,23 @@ pub fn function_at(game_code: &str, region: &str, addr: u32) -> Option<(&'static
     }
     let start = from_english(game_code, region, f.address).unwrap_or(addr - (english - f.address));
     Some((f, start))
+}
+
+/// The data table an address outside every function belongs to: the last one
+/// that starts at or before it, unless a function lies between.
+pub fn data_at(game_code: &str, region: &str, addr: u32) -> Option<&'static str> {
+    if function_at(game_code, region, addr).is_some() {
+        return None;
+    }
+    let english = to_english(game_code, region, addr)?;
+    let t = table(game_code);
+    let list = t.data.get(region)?;
+    let (start, name) = &list[list.partition_point(|d| d.0 <= english).checked_sub(1)?];
+    let between = t.functions.get(region).is_some_and(|f| {
+        let i = f.partition_point(|f| f.address <= *start);
+        f.get(i).is_some_and(|f| f.address <= english)
+    });
+    (!between).then_some(name.as_str())
 }
 
 /// The functions of a region that overlap `[start, end)` in the cartridge,
@@ -178,6 +224,19 @@ pub fn overlay_region(n: u16) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_in_black_2_and_white_2() {
+        for (game, at) in [("IREO", 0x0201_CDD8), ("IRDO", 0x0201_CE04)] {
+            assert_eq!(
+                label(game, "arm9", at).as_deref(),
+                Some("POKE_TOOL_IsShinyOtIdPersonality"),
+                "{game}"
+            );
+        }
+        let table = data_at("IRDO", "ov166", 0x0219_D6A8);
+        assert_eq!(table, Some("sPickupRareItems"));
+    }
 
     #[test]
     fn names_in_black_and_white() {

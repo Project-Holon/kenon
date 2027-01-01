@@ -521,7 +521,7 @@ fn machine_slot(bridge: &Bridge, mv: u16) -> Option<usize> {
 
 /// Trainers whose party names `id` of enum `kind` ("move" or "item").
 fn trainers_with(bridge: &Bridge, kind: &str, id: u16) -> Result<Vec<usize>, Error> {
-    let t = tables::table("trainerParties")?;
+    let t = tables::table_in(bridge, "trainerParties")?;
     let mut out = Vec::new();
     for index in 1..members(bridge, t.archive) {
         let found = tables::remap_member(bridge, "trainerParties", index, kind, &|v| {
@@ -570,7 +570,7 @@ pub fn item_users(bridge: &Bridge, item: u16) -> Result<ItemUsers, Error> {
             }
         }
     }
-    let trainers = tables::table("trainers")?;
+    let trainers = tables::table_in(bridge, "trainers")?;
     for t in 1..members(bridge, trainers.archive) {
         let Ok(b) = bridge.member(Member {
             arc: trainers.archive,
@@ -586,7 +586,7 @@ pub fn item_users(bridge: &Bridge, item: u16) -> Result<ItemUsers, Error> {
         }
     }
     out.trainer_held = trainers_with(bridge, "item", item)?;
-    let trades = tables::table("trades")?;
+    let trades = tables::table_in(bridge, "trades")?;
     for t in 0..members(bridge, trades.archive) {
         if let Ok(b) = bridge.member(Member {
             arc: trades.archive,

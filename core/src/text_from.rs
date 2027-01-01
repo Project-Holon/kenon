@@ -22,7 +22,7 @@ const FILE: &str = "eidos/tables/text_from.txt";
 
 /// The mod's lines: (kind, id) to source.
 pub fn all(project: &Project) -> BTreeMap<(String, usize), usize> {
-    let text = fs::read_to_string(project.root.join(FILE)).unwrap_or_default();
+    let text = fs::read_to_string(project.data.join(FILE)).unwrap_or_default();
     text.lines()
         .filter_map(|l| {
             let body = l.split('#').next()?;
@@ -34,7 +34,7 @@ pub fn all(project: &Project) -> BTreeMap<(String, usize), usize> {
 }
 
 fn write(project: &Project, rows: &BTreeMap<(String, usize), usize>) -> Result<(), Error> {
-    let path = project.root.join(FILE);
+    let path = project.data.join(FILE);
     if rows.is_empty() {
         if path.is_file() {
             fs::remove_file(&path).map_err(|e| Error::Missing(e.to_string()))?;

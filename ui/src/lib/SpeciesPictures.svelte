@@ -3,6 +3,7 @@
   // sprites (a/0/0/4, 20 members per slot), party icons (a/0/0/7, 7 + 2n
   // and the female one after it) and the Pokedex icon (a/1/6/7, n + 5).
   // Each opens in its picture screen, where it is edited or replaced.
+  import { firstIcon } from "./game.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { toast } from "morphe/menu.svelte";
   import { asset, namedSheets, type NamedSheet } from "./backend";
@@ -68,7 +69,7 @@
   }
   const ARCHIVES: [number, string, (chr: number, n: number) => boolean][] = [
     [4, "battle-sprites", (chr, n) => chr >= 20 * n && chr < 20 * n + 20],
-    [7, "pokemon-icons", (chr, n) => chr === 7 + 2 * n || chr === 8 + 2 * n],
+    [7, "pokemon-icons", (chr, n) => chr === firstIcon() + 2 * n || chr === firstIcon() + 1 + 2 * n],
     [167, "dex-icons", (chr, n) => chr === n + 5],
   ];
 

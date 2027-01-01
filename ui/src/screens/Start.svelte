@@ -9,6 +9,7 @@
     importBw,
     importPatch,
     isReady,
+    setPair,
     newProject,
     openProject,
     recentProjects,
@@ -18,7 +19,7 @@
     type RecentProject,
     type Status,
   } from "../lib/backend";
-  import { gameBadge, gameName, gameOf, languageOf, legendaryOf, since } from "../lib/games";
+  import { gameBadge, gameName, gameOf, languageOf, legendaryOf, PAIRS, shortName, since, type Pair } from "../lib/games";
   import { enableSfx, play, setSfx, sfxOn } from "../lib/sfx";
   import { openMenu } from "morphe/menu.svelte";
   import ThemePicker from "../lib/ThemePicker.svelte";
@@ -67,6 +68,17 @@
   const lang = $derived(languageOf(code ?? ""));
   const legendary = $derived(legendaryOf(kind));
   const last = $derived(recent.find((r) => !r.missing) ?? null);
+
+  async function changePair(pair: Pair) {
+    if (pair === status.pair) return;
+    try {
+      onStatus(await setPair(pair));
+      spriteOk = true;
+      play("select");
+    } catch (e) {
+      error = String(e);
+    }
+  }
 
   async function loadRecent() {
     try {
@@ -123,7 +135,7 @@
     run(async () => {
       const picked = await open({
         multiple: false,
-        title: "Choose your Pokemon Black or White ROM",
+        title: `Choose your Pokemon ${status.pair === "bw2" ? "Black 2 or White 2" : "Black or White"} ROM`,
         filters: [{ name: "Nintendo DS ROM", extensions: ["nds"] }],
       });
       if (typeof picked !== "string") return;
@@ -145,19 +157,19 @@
     run(async () => {
       const picked = await open({
         multiple: false,
-        title: "Open a project: choose a .bw file or a patch, or cancel to pick a folder",
+        title: "Open a project: choose a .bw file or a ROM hack, or cancel to pick a folder",
         filters: [
-          { name: "eidos mod or ROM hack patch", extensions: ["bw", "xdelta"] },
+          { name: "eidos mod or ROM hack", extensions: ["bw", "xdelta", "nds"] },
           { name: "eidos mod", extensions: ["bw"] },
-          { name: "ROM hack patch (xdelta)", extensions: ["xdelta"] },
+          { name: "ROM hack (.xdelta, .nds)", extensions: ["xdelta", "nds"] },
         ],
       });
       if (typeof picked === "string") {
         const parent = await open({ directory: true, multiple: false, title: "Where should the project folder go?" });
         if (typeof parent !== "string") return;
         const file = picked.split(/[\\/]/).pop()!;
-        if (/\.xdelta$/i.test(file)) {
-          const base = file.replace(/\.xdelta$/i, "");
+        if (/\.(xdelta|nds)$/i.test(file)) {
+          const base = file.replace(/\.(xdelta|nds)$/i, "");
           imported = await importPatch(picked, await join(parent, base), base);
           play("decide");
           return;
@@ -213,7 +225,7 @@
       {:else}
         <h1>kenon</h1>
       {/if}
-      <span class="muted">Modding suite for Pokémon Black and White</span>
+      <span class="muted">Modding suite for Pokémon Black, White, Black 2 and White 2</span>
     </div>
     <div class="tools">
       <ThemePicker gameOpen={ready} />
@@ -231,8 +243,13 @@
       class:problem={status.check?.state === "problem"}
     >
       <div class="eyebrow">Your game</div>
+      <div class="pairs" role="group" aria-label="Games">
+        {#each PAIRS as p (p.pair)}
+          <button class:primary={status.pair === p.pair} aria-pressed={status.pair === p.pair} disabled={busy} onclick={() => changePair(p.pair)}>{p.name}</button>
+        {/each}
+      </div>
       {#if identity && ready}
-        <h2 class="game">Pokémon <span>{kind === "black" ? "Black" : "White"}</span></h2>
+        <h2 class="game">Pokémon <span>{shortName(kind)}</span></h2>
         <div class="badges">
           {#if lang}<span class="badge">{lang.name}</span>{/if}
           <span class="badge">{identity.gameCode}</span>
@@ -263,7 +280,7 @@
           <img
             class="px sprite"
             src={asset(`preview/4:${20 * legendary}/4:${20 * legendary + 18}?cells=4`)}
-            alt={kind === "black" ? "Zekrom" : "Reshiram"}
+            alt=""
             onerror={() => (spriteOk = false)}
           />
         {/if}
@@ -281,7 +298,7 @@
       {:else}
         <h2 class="game">Choose your ROM</h2>
         <p class="muted note">
-          Your own dump of Pokémon Black or White, in any language. kenon reads the game from it and ships no game data.
+          Your own dump of Pokémon {status.pair === "bw2" ? "Black 2 or White 2" : "Black or White"}, in any language. kenon reads the game from it and ships no game data.
         </p>
         <div class="actions"><button class="primary big" disabled={busy} onclick={chooseRom}>Choose your ROM</button></div>
       {/if}
@@ -325,7 +342,7 @@
     </button>
     <button class="window tile" disabled={!ready || busy} onclick={openSomething}>
       <span class="ic">⤓</span>
-      <span><b>Open a project</b><span class="muted">A mod folder, a .bw file or an xdelta patch.</span></span>
+      <span><b>Open a project</b><span class="muted">A mod folder, a .bw file or a ROM hack (.xdelta, .nds).</span></span>
     </button>
     <button class="window tile" disabled={!ready} onclick={() => (play("decide"), onView())}>
       <span class="ic">▦</span>
@@ -704,5 +721,14 @@
     font-size: 0.78rem;
     color: var(--faint);
     margin-top: auto;
+  }
+  .pairs {
+    display: flex;
+    gap: 0.35rem;
+    margin-bottom: 0.5rem;
+  }
+  .pairs button {
+    padding: 0.2rem 0.6rem;
+    font-size: 0.8rem;
   }
 </style>

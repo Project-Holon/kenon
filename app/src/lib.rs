@@ -14,6 +14,7 @@ use kenon_core::catalog::{self, ArchiveInfo, Layout, MemberInfo, SheetData, Soun
 use kenon_core::codemod;
 use kenon_core::data_root;
 use kenon_core::modcode;
+use kenon_core::pair::Pair;
 use kenon_core::project::{Change, Project};
 use kenon_core::rommods::Compiler;
 use kenon_core::source::{self, GameCheck, Source};
@@ -28,9 +29,10 @@ const RECENT: usize = 8;
 
 #[derive(Default)]
 struct Open {
-    /// The game, when the chosen ROM can be used.
-    source: Option<Source>,
-    check: Option<GameCheck>,
+    /// The pair of games at hand: the open mod's, or the one looked at.
+    pair: Pair,
+    /// The chosen ROM of each pair, when it can be used.
+    games: [Game; 2],
     project: Option<Arc<Project>>,
     /// The bridge over the game and the project.
     bridge: Option<Arc<Bridge>>,
@@ -39,12 +41,24 @@ struct Open {
 }
 
 impl Open {
+    fn game(&self) -> &Game {
+        &self.games[self.pair as usize]
+    }
+
     fn rebuild_bridge(&mut self) {
         self.bridge = self
+            .game()
             .source
             .clone()
             .map(|s| Arc::new(Bridge::new(s).with_project(self.project.clone())));
     }
+}
+
+/// A chosen ROM (or folder) and what opening it said.
+#[derive(Default)]
+struct Game {
+    source: Option<Source>,
+    check: Option<GameCheck>,
 }
 
 struct AppState {
@@ -87,6 +101,12 @@ struct Status {
     /// The ROM (or unpacked folder) saved in the settings.
     rom: Option<PathBuf>,
     check: Option<GameCheck>,
+    /// The pair of games at hand, whose ROM the two above are.
+    pair: Pair,
+    /// The text banks with another number than in Black and White.
+    texts: std::collections::BTreeMap<usize, usize>,
+    /// The pairs the open mod is for.
+    pairs: Vec<Pair>,
     /// The eidos extraction folder, offered when it exists.
     suggestion: Option<PathBuf>,
     project: Option<ProjectInfo>,
@@ -121,8 +141,11 @@ fn status(state: &AppState) -> Status {
     let settings = state.settings.lock().unwrap();
     let open = state.open.read().unwrap();
     Status {
-        rom: settings.game.clone(),
-        check: open.check.clone(),
+        rom: settings.game_of(open.pair).cloned(),
+        check: open.game().check.clone(),
+        pair: open.pair,
+        texts: open.pair.text_banks(),
+        pairs: open.project.as_ref().map_or(Vec::new(), |p| p.pairs()),
         suggestion: data_root::eidos_default().filter(|dir| dir.is_dir()),
         project: open.project.as_ref().map(|p| ProjectInfo {
             name: p.manifest.name.clone(),
@@ -130,11 +153,12 @@ fn status(state: &AppState) -> Status {
             changes: kenon_core::trainer_music::split_changes(p, p.changes()),
         }),
         recent: settings.recent.clone(),
-        rom_verified: settings.rom_verified,
+        rom_verified: settings.rom_verified.filter(|_| open.pair == Pair::First),
     }
 }
 
-fn open_game(open: &mut Open, path: Option<&Path>) {
+/// Opens the chosen ROM of `pair`.
+fn open_game(open: &mut Open, pair: Pair, path: Option<&Path>) {
     let (check, source) = match path {
         Some(p) => {
             let (check, source) = source::open(p);
@@ -142,8 +166,7 @@ fn open_game(open: &mut Open, path: Option<&Path>) {
         }
         None => (None, None),
     };
-    open.check = check;
-    open.source = source;
+    open.games[pair as usize] = Game { source, check };
     open.archives = None;
     open.rebuild_bridge();
 }
@@ -157,20 +180,39 @@ fn app_status(state: State<AppState>) -> Status {
 /// fails the check is still saved, so the user sees why.
 #[tauri::command]
 fn set_rom(state: State<AppState>, path: Option<PathBuf>) -> Result<Status, String> {
+    let here = state.open.read().unwrap().pair;
+    let pair = path
+        .as_deref()
+        .and_then(|p| source::open(p).1)
+        .map_or(here, |s| s.pair());
     {
         let mut settings = state.settings.lock().unwrap();
-        settings.game = path.clone();
+        // The ROM says which pair it is for. One that cannot be read shows
+        // its problem where the user is.
+        settings.set_game(pair, path.clone());
         state.save_settings(&settings)?;
     }
-    open_game(&mut state.open.write().unwrap(), path.as_deref());
+    {
+        let mut open = state.open.write().unwrap();
+        let fits = open
+            .project
+            .as_ref()
+            .is_none_or(|p| p.pairs().contains(&pair));
+        if fits {
+            open.pair = pair;
+        }
+        open_game(&mut open, pair, path.as_deref());
+    }
     // Hashing the whole ROM takes a moment, so it is done once, here.
-    let verified = match &state.open.read().unwrap().source {
+    let verified = match &state.open.read().unwrap().games[pair as usize].source {
         Some(Source::Rom(rom)) => rom.is_known_dump().ok(),
         _ => None,
     };
     {
         let mut settings = state.settings.lock().unwrap();
-        settings.rom_verified = verified;
+        if pair == Pair::First {
+            settings.rom_verified = verified;
+        }
         state.save_settings(&settings)?;
     }
     Ok(status(&state))
@@ -234,8 +276,36 @@ fn remember(state: &AppState, root: &Path) -> Result<(), String> {
 
 fn set_project(state: &AppState, project: Option<Project>) {
     let mut open = state.open.write().unwrap();
-    open.project = project.map(Arc::new);
+    if let Some(project) = &project {
+        let pairs = project.pairs();
+        if !pairs.contains(&open.pair) {
+            open.pair = pairs.first().copied().unwrap_or_default();
+            open.archives = None;
+        }
+    }
+    let pair = open.pair;
+    open.project = project.map(|p| Arc::new(p.for_pair(pair)));
     open.rebuild_bridge();
+}
+
+/// Goes to the other pair of games: the open mod's part for it, or its ROM
+/// alone.
+#[tauri::command]
+fn set_pair(state: State<AppState>, pair: Pair) -> Result<Status, String> {
+    let root = {
+        let mut open = state.open.write().unwrap();
+        if let Some(p) = &open.project {
+            if !p.pairs().contains(&pair) {
+                return Err("This mod is not for those games.".into());
+            }
+        }
+        open.pair = pair;
+        open.archives = None;
+        open.project.as_ref().map(|p| p.root.clone())
+    };
+    let project = root.map(|r| Project::open(&r)).transpose();
+    set_project(&state, project.map_err(|e| e.to_string())?);
+    Ok(status(&state))
 }
 
 /// Creates a project (a mod folder) and opens it.
@@ -247,17 +317,19 @@ fn new_project(
     description: Option<String>,
     author: Option<String>,
     version: Option<String>,
-    game: Option<String>,
+    games: Vec<String>,
 ) -> Result<Status, String> {
-    // `black` or `white` limits the mod to that game; none is both.
-    let game = game.unwrap_or_default();
-    kenon_core::project::game_versions(&game)?;
-    let rom = state.settings.lock().unwrap().game.clone();
+    let rom = {
+        let pair = state.open.read().unwrap().pair;
+        state.settings.lock().unwrap().game_of(pair).cloned()
+    };
     let mut project = Project::create(&root, &name, rom.as_deref()).map_err(|e| e.to_string())?;
     project.manifest.description = description.unwrap_or_default();
     project.manifest.author = author.unwrap_or_default();
     project.manifest.version = version.unwrap_or_default();
-    project.manifest.game = game;
+    project
+        .manifest
+        .set_games(&games.iter().map(String::as_str).collect::<Vec<_>>());
     project.save_meta().map_err(|e| e.to_string())?;
     remember(&state, &root)?;
     set_project(&state, Some(project));
@@ -289,7 +361,7 @@ struct Languages {
 
 #[tauri::command]
 fn languages(state: State<AppState>) -> Result<Languages, String> {
-    let base = match &state.open.read().unwrap().source {
+    let base = match &state.open.read().unwrap().game().source {
         Some(kenon_core::source::Source::Rom(rom)) => kenon_core::reference::language_of(rom),
         _ => None,
     };
@@ -555,7 +627,7 @@ async fn export_rom(
 
 /// The mod's `lang` line: the language of the ROM its text was made on.
 fn set_mod_language(state: &AppState, project: &Project) -> Result<(), String> {
-    let lang = match &state.open.read().unwrap().source {
+    let lang = match &state.open.read().unwrap().game().source {
         Some(kenon_core::source::Source::Rom(rom)) => kenon_core::reference::language_of(rom),
         _ => None,
     };
@@ -597,7 +669,8 @@ async fn import_patch(
     into_dir: PathBuf,
     name: String,
 ) -> Result<kenon_core::romhack::PatchImport, String> {
-    let rom = state.settings.lock().unwrap().game.clone();
+    let pair = state.open.read().unwrap().pair;
+    let rom = state.settings.lock().unwrap().game_of(pair).cloned();
     let rom = rom.filter(|p| p.is_file()).ok_or_else(|| {
         "a patch needs the ROM it was made for: choose a ROM file first".to_string()
     })?;
@@ -641,7 +714,7 @@ fn changed_members(state: State<AppState>, arc: u16) -> Vec<usize> {
     let Some(project) = open.project.as_ref() else {
         return Vec::new();
     };
-    let Some(prefix) = kenon_core::narc::archive_path(arc) else {
+    let Some(prefix) = project.pair.archive_path(arc) else {
         return Vec::new();
     };
     project
@@ -2047,10 +2120,20 @@ fn test_in_game(app: tauri::AppHandle, state: State<AppState>) -> Result<(), Str
         .map(|c| c.game_code().to_string())
         .unwrap_or_default();
     let profile = kenon_core::preview::profile_dir(&code).ok_or("no eidos user folder")?;
-    let folder = kenon_core::preview::test_folder(&project.root).ok_or("no eidos user folder")?;
+    let folder = kenon_core::preview::test_folder(&project.root, bridge.pair())
+        .ok_or("no eidos user folder")?;
     set_mod_language(&state, project)?;
     refresh_min_eidos(project)?;
-    let args = kenon_core::preview::test_args(&profile, &project.root, &folder);
+    let args = kenon_core::preview::test_args(
+        &profile,
+        &project.root,
+        &folder,
+        match code.get(..3) {
+            Some("IRE") => Some("black2"),
+            Some("IRD") => Some("white2"),
+            _ => None,
+        },
+    );
     run_eidos(app, args)
 }
 
@@ -3181,7 +3264,7 @@ async fn revert_change(state: State<'_, AppState>, path: String) -> Result<(), S
     let bridge = state.need_bridge()?;
     kenon_core::changes::revert(&bridge, &path).map_err(|e| e.to_string())?;
     // A rule or table file goes with its manifest line.
-    if kenon_core::changes::member_of(&path).is_none() {
+    if kenon_core::changes::member_of(bridge.pair(), &path).is_none() {
         reload_project(&state)?;
     }
     Ok(())
@@ -4142,7 +4225,9 @@ pub fn run() {
             let settings_path = app.path().app_config_dir()?.join("settings.json");
             let settings = Settings::load(&settings_path);
             let mut open = Open::default();
-            open_game(&mut open, settings.game.as_deref());
+            for pair in Pair::ALL {
+                open_game(&mut open, pair, settings.game_of(pair).map(|p| p.as_path()));
+            }
             app.manage(AppState {
                 settings: Mutex::new(settings),
                 settings_path,
@@ -4190,6 +4275,7 @@ pub fn run() {
             open_latest_release,
             set_rom,
             new_project,
+            set_pair,
             open_project,
             recent_projects,
             forget_recent,

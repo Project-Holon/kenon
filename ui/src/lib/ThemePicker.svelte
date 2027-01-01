@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { firstIcon } from "./game.svelte";
   import { THEMES, savedTheme, setTheme, type Theme } from "morphe/theme";
   import { play } from "./sfx";
   import { asset } from "./backend";
@@ -41,7 +42,7 @@
   }
 
   const icon = (species: number, frame: number) =>
-    asset(`anim/7:${7 + 2 * species}/7:0/7:2/7:1/1/${frame}?paloffset=${(palettes?.[species] ?? 0) & 0xf}`);
+    asset(`anim/7:${firstIcon() + 2 * species}/7:0/7:${firstIcon() - 5}/7:${firstIcon() - 6}/1/${frame}?paloffset=${(palettes?.[species] ?? 0) & 0xf}`);
 </script>
 
 {#if gameOpen}

@@ -23,8 +23,8 @@ pub const GAME_TYPES: usize = crate::battle::TYPE_COUNT;
 /// The type ids the game's records hold (5 bits in item records, with 31
 /// for none).
 pub const CEILING: usize = 30;
-const NAMES: usize = 199;
-const VALUES: [u8; 4] = [0, 2, 4, 8];
+pub(crate) const NAMES: usize = 199;
+pub(crate) const VALUES: [u8; 4] = [0, 2, 4, 8];
 
 fn project_of(bridge: &Bridge) -> Result<&std::sync::Arc<Project>, Error> {
     bridge
@@ -45,7 +45,7 @@ fn limit_of(project: &Project) -> Option<usize> {
     })
 }
 
-fn set_limit(project: &Project, value: Option<usize>) -> Result<(), Error> {
+pub(crate) fn set_limit(project: &Project, value: Option<usize>) -> Result<(), Error> {
     let mut fresh = Project::open(&project.root).map_err(|e| Error::Missing(e.to_string()))?;
     fresh.manifest.other.retain(|line| {
         let body = line.split('#').next().unwrap_or("");
@@ -147,6 +147,9 @@ pub fn set_chart(bridge: &Bridge, chart: &[Vec<u8>]) -> Result<(), Error> {
 /// Adds a type named `name`, matching up like `from` (its chart row and
 /// column copied). Returns its id.
 pub fn add(bridge: &Bridge, name: &str, from: usize) -> Result<usize, Error> {
+    if bridge.pair() == crate::pair::Pair::Second {
+        return Err(Error::Refused(crate::pair::NOT_YET.into()));
+    }
     let project = project_of(bridge)?;
     let name = name.trim();
     if name.is_empty() {

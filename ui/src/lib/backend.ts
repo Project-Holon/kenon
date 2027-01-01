@@ -1,6 +1,7 @@
 // Typed wrappers for the commands in app/src/lib.rs.
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { once } from "morphe/cache.svelte";
+import type { GameKind, Pair } from "./games";
 
 export interface Identity {
   title: string;
@@ -33,6 +34,12 @@ export interface Status {
   project: ProjectInfo | null;
   recent: string[];
   romVerified: boolean | null;
+  /// The pair of games at hand, whose ROM `rom` and `check` are.
+  pair: Pair;
+  /// The text banks with another number than in Black and White.
+  texts: Record<number, number>;
+  /// The pairs the open mod is for.
+  pairs: Pair[];
 }
 
 export interface RecentProject {
@@ -52,8 +59,8 @@ export interface NewProject {
   description: string;
   author: string;
   version: string;
-  /// The game it works on; null for both.
-  game: "black" | "white" | null;
+  /// The games it is for.
+  games: GameKind[];
 }
 
 export interface ArchiveInfo {
@@ -112,10 +119,12 @@ export const newProject = (root: string, p: NewProject) =>
     description: p.description,
     author: p.author,
     version: p.version,
-    game: p.game,
+    games: p.games,
   });
 export const recentProjects = () => invoke<RecentProject[]>("recent_projects");
 export const forgetRecent = (root: string) => invoke<void>("forget_recent", { root });
+/// Goes to the other pair of games.
+export const setPair = (pair: Pair) => invoke<Status>("set_pair", { pair });
 export const openProject = (root: string) => invoke<Status>("open_project", { root });
 export const closeProject = () => invoke<Status>("close_project");
 export const exportBw = (path: string) => invoke<void>("export_bw", { path });
@@ -159,6 +168,8 @@ export interface PatchImport {
   gameCode: string;
   members: number;
   archives: number;
+  /// Lists in the game's code written as the mod's tables.
+  tables: string[];
   files: string[];
   code: CodeChange[];
   leftOut: string[];
@@ -166,6 +177,13 @@ export interface PatchImport {
 }
 /// The code a patch changes in one part (ARM9, an overlay, ARM7).
 export interface CodeChange {
+  part: string;
+  /// It likely changes nothing a player misses.
+  minor: boolean;
+  /// Code the hack's author wrote: where it is and what calls it.
+  added: string[];
+  /// What the changed functions and tables are about, and their names in the decompilation.
+  areas: [string, string[]][];
   summary: string;
   views: CodeView[];
 }

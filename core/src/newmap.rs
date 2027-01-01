@@ -46,7 +46,7 @@ fn project(bridge: &Bridge) -> Result<&Arc<Project>, Error> {
 pub fn names(bridge: &Bridge) -> BTreeMap<usize, String> {
     let text = bridge
         .project()
-        .and_then(|p| std::fs::read_to_string(p.root.join(NAMES)).ok())
+        .and_then(|p| std::fs::read_to_string(p.data.join(NAMES)).ok())
         .unwrap_or_default();
     text.lines()
         .filter_map(|l| l.split_once(" = "))
@@ -55,7 +55,7 @@ pub fn names(bridge: &Bridge) -> BTreeMap<usize, String> {
 }
 
 fn write_names(bridge: &Bridge, names: &BTreeMap<usize, String>) -> Result<(), Error> {
-    let path = project(bridge)?.root.join(NAMES);
+    let path = project(bridge)?.data.join(NAMES);
     if names.is_empty() {
         if path.exists() {
             std::fs::remove_file(path).map_err(io)?;

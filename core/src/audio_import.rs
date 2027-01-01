@@ -22,7 +22,6 @@ use std::fs;
 use serde::Serialize;
 
 use crate::bridge::{Bridge, Error};
-use crate::catalog::SOUND_ARCHIVE;
 use crate::sdat::sseq;
 use crate::sdat::{Kind, Sbnk, Sdat, Source, Sseq, Swar};
 
@@ -519,12 +518,14 @@ fn store(bridge: &Bridge, bytes: Vec<u8>) -> Result<(), Error> {
         .ok_or_else(|| Error::Missing("the sound archive".into()))?;
     let io = |e: std::io::Error| Error::Missing(e.to_string());
     if game.bytes() == &bytes[..] {
-        project.revert_file(SOUND_ARCHIVE).map_err(io)?;
+        project
+            .revert_file(project.pair.sound_archive())
+            .map_err(io)?;
     } else {
         // The temporary name starts with '~', which the port and the
         // change list both skip.
-        let path = project.root.join(SOUND_ARCHIVE);
-        let tmp = path.with_file_name(format!("~{SOUND_ARCHIVE}.kenon"));
+        let path = project.data.join(project.pair.sound_archive());
+        let tmp = path.with_file_name(format!("~{}.kenon", project.pair.sound_archive()));
         fs::write(&tmp, &bytes).map_err(io)?;
         fs::rename(&tmp, &path).map_err(io)?;
     }
@@ -647,7 +648,7 @@ pub fn changes(bridge: &Bridge) -> Result<AudioChanges, Error> {
     let Some(project) = bridge.project() else {
         return Ok(out);
     };
-    if project.file(SOUND_ARCHIVE).is_none() {
+    if project.file(project.pair.sound_archive()).is_none() {
         return Ok(out);
     }
     let sdat = need_sdat(bridge)?;

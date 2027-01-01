@@ -87,7 +87,7 @@ fn format(s: Search) -> String {
 
 /// The mod's lines.
 pub fn all(project: &Project) -> BTreeMap<Key, Search> {
-    let Ok(text) = std::fs::read_to_string(project.root.join(FILE)) else {
+    let Ok(text) = std::fs::read_to_string(project.data.join(FILE)) else {
         return BTreeMap::new();
     };
     text.lines()
@@ -99,7 +99,7 @@ pub fn all(project: &Project) -> BTreeMap<Key, Search> {
 }
 
 fn write(project: &Project, rows: &BTreeMap<Key, Search>) -> Result<(), String> {
-    let path = project.root.join(FILE);
+    let path = project.data.join(FILE);
     let rows: Vec<_> = rows
         .iter()
         .filter(|(_, s)| **s != Search::default())

@@ -124,7 +124,7 @@ fn lines(bridge: &Bridge) -> Lines {
     let mut prizes = BTreeMap::new();
     if let Some(text) = bridge
         .project()
-        .and_then(|p| fs::read_to_string(p.root.join(FILE)).ok())
+        .and_then(|p| fs::read_to_string(p.data.join(FILE)).ok())
     {
         for l in text.lines() {
             match parse(l) {
@@ -178,7 +178,7 @@ pub fn set(bridge: &Bridge, shops: &Shops) -> Result<(), Error> {
             text.push_str(&format!("bp.{n} = {}\n", items.join(" ")));
         }
     }
-    let path = project.root.join(FILE);
+    let path = project.data.join(FILE);
     if text.is_empty() {
         if path.is_file() {
             fs::remove_file(&path).map_err(|e| Error::Missing(e.to_string()))?;

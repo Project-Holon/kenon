@@ -29,6 +29,9 @@ export interface ModSettings {
   /// The game it works on: `black`, `white`, an older cartridge code, or
   /// null for both.
   game: string | null;
+  /// The games it is for, as the game reads the manifest. Written in place
+  /// of `game` when not empty.
+  games: string[];
   /// Needed with code; without code it keeps older games from loading it.
   api: number | null;
   port: string | null;

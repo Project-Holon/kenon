@@ -25,7 +25,6 @@ use serde::Serialize;
 
 use crate::audio_import::{encode_adpcm, read_wav, resample};
 use crate::bridge::{Bridge, Error};
-use crate::catalog::SOUND_ARCHIVE;
 use crate::sdat::{Kind, Sdat};
 
 /// The clock the channel timer divides (half the ARM7 bus clock).
@@ -435,8 +434,8 @@ fn store(bridge: &Bridge, bytes: Vec<u8>) -> Result<(), Error> {
     let io = |e: std::io::Error| Error::Missing(e.to_string());
     // The temporary name starts with '~', which the port and the change
     // list both skip.
-    let path = project.root.join(SOUND_ARCHIVE);
-    let tmp = path.with_file_name(format!("~{SOUND_ARCHIVE}.kenon"));
+    let path = project.data.join(project.pair.sound_archive());
+    let tmp = path.with_file_name(format!("~{}.kenon", project.pair.sound_archive()));
     fs::write(&tmp, &bytes).map_err(io)?;
     fs::rename(&tmp, &path).map_err(io)?;
     bridge.invalidate();

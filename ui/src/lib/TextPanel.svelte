@@ -4,6 +4,7 @@
   // also rewrites the lines that repeat the name: capitals, "X used ...!",
   // "a ...". Banks checked in the ROM (Pokedex entries: Black's overlay 206
   // table loads 236, White's 235).
+  import { game, textBankOf } from "./game.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { textBank } from "./backend";
   import { play } from "./sfx";
@@ -44,43 +45,43 @@
   // Lines that follow the name: [bank, lines per id, how].
   type Follow = [number, number, "caps" | "replace"];
   const FIELDS: Record<Kind, Field[]> = {
-    trainers: [{ label: "Name", bank: 190, max: 12 }],
-    types: [{ label: "Name", bank: 199, max: 8 }],
+    trainers: [{ label: "Name", bank: textBankOf(190), max: 12 }],
+    types: [{ label: "Name", bank: textBankOf(199), max: 8 }],
     moves: [
-      { label: "Name", bank: 203, max: 16 },
-      { label: "Description", bank: 202, multi: true },
+      { label: "Name", bank: textBankOf(203), max: 16 },
+      { label: "Description", bank: textBankOf(202), multi: true },
     ],
     items: [
-      { label: "Name", bank: 54, max: 16 },
-      { label: "Plural", bank: 280, max: 16 },
-      { label: "Description", bank: 53, multi: true },
+      { label: "Name", bank: textBankOf(54), max: 16 },
+      { label: "Plural", bank: textBankOf(280), max: 16 },
+      { label: "Description", bank: textBankOf(53), multi: true },
     ],
     abilities: [
-      { label: "Name", bank: 182, max: 16 },
-      { label: "Description", bank: 183, multi: true },
+      { label: "Name", bank: textBankOf(182), max: 16 },
+      { label: "Description", bank: textBankOf(183), multi: true },
     ],
     species: [
-      { label: "Name", bank: 70, max: 10 },
-      { label: "Category", bank: 260, max: 16 },
-      { label: "Form name", bank: 244, max: 12, dex: true, for: "form" },
-      { label: "Pokedex height", bank: 245, max: 10, dex: true, for: "both" },
-      { label: "Pokedex weight", bank: 268, max: 12, dex: true, for: "both" },
-      { label: "Pokedex entry (Black)", bank: 236, multi: true },
-      { label: "Pokedex entry (White)", bank: 235, multi: true },
+      { label: "Name", bank: textBankOf(70), max: 10 },
+      { label: "Category", bank: textBankOf(260), max: 16 },
+      { label: "Form name", bank: textBankOf(244), max: 12, dex: true, for: "form" },
+      { label: "Pokedex height", bank: textBankOf(245), max: 10, dex: true, for: "both" },
+      { label: "Pokedex weight", bank: textBankOf(268), max: 12, dex: true, for: "both" },
+      { label: game.pair === "bw2" ? "Pokedex entry" : "Pokedex entry (Black)", bank: textBankOf(236), multi: true },
+      ...(game.pair === "bw2" ? [] : [{ label: "Pokedex entry (White)", bank: 235, multi: true }]),
     ],
   };
   const FOLLOW: Record<Kind, Follow[]> = {
     trainers: [],
     types: [],
     moves: [
-      [286, 1, "caps"],
-      [13, 3, "replace"],
+      [textBankOf(286), 1, "caps"],
+      [textBankOf(13), 3, "replace"],
     ],
-    items: [[279, 1, "replace"]],
-    abilities: [[285, 1, "caps"]],
+    items: [[textBankOf(279), 1, "replace"]],
+    abilities: [[textBankOf(285), 1, "caps"]],
     species: [
-      [284, 1, "caps"],
-      [281, 1, "replace"],
+      [textBankOf(284), 1, "caps"],
+      [textBankOf(281), 1, "replace"],
     ],
   };
 

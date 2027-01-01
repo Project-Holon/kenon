@@ -64,7 +64,16 @@ impl CodeImages {
                 h.get(0x0C..0x10)
                     .map(|c| String::from_utf8_lossy(c).into_owned())
             })
-            .unwrap_or_else(|| crate::addresses::DEFAULT_GAME_CODE.to_string());
+            .unwrap_or_else(|| {
+                let second = extraction_dir
+                    .join("data")
+                    .join(crate::pair::Pair::Second.sound_archive());
+                let code = match second.is_file() {
+                    true => "IREO",
+                    false => crate::addresses::DEFAULT_GAME_CODE,
+                };
+                code.to_string()
+            });
         Ok(Self::with(
             Backing::Dir(extraction_dir.to_path_buf()),
             table,

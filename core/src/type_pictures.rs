@@ -27,7 +27,9 @@ use crate::bridge::{Bridge, Error, Member};
 use crate::project::Project;
 
 const TABLE: &str = "types";
-const ICONS: u16 = 83;
+pub(crate) const ICONS: u16 = 83;
+/// Where the game keeps type 0's icon in it; type t's is t members on.
+pub(crate) const GAME_ICON: usize = 0x22;
 const LABELS: u16 = 159;
 const W: usize = 32;
 const H: usize = 16;
@@ -96,7 +98,7 @@ pub(crate) const HOF: [(u16, u16); 17] = [
 ];
 
 /// A colour as RRGGBB.
-fn hex(c: u16) -> String {
+pub(crate) fn hex(c: u16) -> String {
     let f = |v: u16| ((v & 31) as u32 * 255 / 31) as u8;
     format!("{:02X}{:02X}{:02X}", f(c), f(c >> 5), f(c >> 10))
 }
@@ -318,17 +320,19 @@ fn icon_to_tiles(icon: &Icon) -> Vec<u8> {
 /// A game type's icon (a/0/8/3 0x22 + t), or an added type's.
 pub fn icon_of(bridge: &Bridge, t: usize) -> Result<Icon, Error> {
     let member = if t < 17 {
-        0x22 + t
+        GAME_ICON + t
     } else {
         bridge
             .project()
             .and_then(|p| all(p).get(&t).map(|l| l.icon))
             .ok_or_else(|| Error::Missing(format!("type {t} has no icon")))?
     };
-    let b = bridge.member(Member {
-        arc: ICONS,
-        index: member,
-    })?;
+    icon_in(bridge, member)
+}
+
+/// The icon a member of the archive holds.
+pub(crate) fn icon_in(bridge: &Bridge, index: usize) -> Result<Icon, Error> {
+    let b = bridge.member(Member { arc: ICONS, index })?;
     let g = crate::ncgr::Ncgr::parse(&b).map_err(|e| Error::Format(e.to_string()))?;
     Ok(tiles_to_icon(&g.data))
 }
@@ -476,6 +480,47 @@ fn letters(bridge: &Bridge) -> Result<HashMap<char, Glyph>, Error> {
         .collect())
 }
 
+/// The word an icon shows, read by the game icons' own letters: each run of
+/// white columns has to be exactly one of them. `None` for other lettering.
+pub(crate) fn read_word(bridge: &Bridge, icon: &Icon) -> Result<Option<String>, Error> {
+    let lib = letters(bridge)?;
+    let rows = TEXT_TOP..TEXT_TOP + TEXT_ROWS;
+    let white = |x: usize| rows.clone().any(|y| icon[y * W + x] == WHITE);
+    let mut word = String::new();
+    let mut x = 0;
+    while x < W {
+        if !white(x) {
+            x += 1;
+            continue;
+        }
+        let start = x;
+        while x < W && white(x) {
+            x += 1;
+        }
+        let mut shape: Vec<(usize, usize)> = (start..x)
+            .flat_map(|x| rows.clone().map(move |y| (x, y)))
+            .filter(|&(x, y)| icon[y * W + x] == WHITE)
+            .map(|(x, y)| (x - start, y - TEXT_TOP))
+            .collect();
+        shape.sort_unstable();
+        let letter = lib.iter().find(|(_, g)| {
+            let mut own: Vec<(usize, usize)> = g
+                .pixels
+                .iter()
+                .filter(|p| p.2 == WHITE)
+                .map(|p| (p.0, p.1))
+                .collect();
+            own.sort_unstable();
+            own == shape
+        });
+        match letter {
+            Some((c, _)) => word.push(*c),
+            None => return Ok(None),
+        }
+    }
+    Ok((!word.is_empty()).then_some(word))
+}
+
 /// The letters a name needs that no game icon has.
 pub fn missing_letters(bridge: &Bridge, name: &str) -> Result<Vec<char>, Error> {
     let lib = letters(bridge)?;
@@ -565,7 +610,7 @@ pub fn make_icon(bridge: &Bridge, from: usize, name: &str) -> Result<Icon, Error
 }
 
 /// Six button shades from a colour, light to dark, as the game's ramps go.
-fn button_ramp(fill: u16) -> Vec<String> {
+pub(crate) fn button_ramp(fill: u16) -> Vec<String> {
     [1.0, 0.88, 0.76, 0.64, 0.52, 0.40]
         .iter()
         .map(|&k| hex(scale(fill, k)))

@@ -210,7 +210,7 @@ pub fn count(bridge: &Bridge, k: &Kind) -> Result<usize, Error> {
         // The names bank with the mod's lines.
         return Ok(catalog::text_bank(bridge, TEXT_ARC, k.name_bank)?.len());
     }
-    let t = tables::table(k.table)?;
+    let t = tables::table_in(bridge, k.table)?;
     let base = bridge.base_archive(t.archive)?.len();
     let Some(p) = bridge.project() else {
         return Ok(base);
@@ -227,6 +227,9 @@ pub fn count(bridge: &Bridge, k: &Kind) -> Result<usize, Error> {
 /// description, its icon) with the name `name`. Returns the new id. The
 /// manifest is written on disk: the caller reloads the project.
 pub fn add(bridge: &Bridge, table: &str, from: usize, name: &str) -> Result<usize, Error> {
+    if bridge.pair() == crate::pair::Pair::Second {
+        return Err(Error::Refused(crate::pair::NOT_YET.into()));
+    }
     let k = kind(table).ok_or_else(|| Error::BadPath(format!("{table} takes no new entries")))?;
     let project = project_of(bridge)?;
     let name = name.trim();
@@ -247,7 +250,7 @@ pub fn add(bridge: &Bridge, table: &str, from: usize, name: &str) -> Result<usiz
         )));
     }
     if k.has_record {
-        let t = tables::table(k.table)?;
+        let t = tables::table_in(bridge, k.table)?;
         let record = bridge.member(Member {
             arc: t.archive,
             index: from,
@@ -388,7 +391,7 @@ pub fn remove(bridge: &Bridge, table: &str, id: usize) -> Result<Removed, Error>
 
     // The records: each later one moves down, then the last goes.
     if k.has_record {
-        let t = tables::table(k.table)?;
+        let t = tables::table_in(bridge, k.table)?;
         for v in id + 1..=last {
             // As stored: a packed record stays packed one index down.
             let bytes = bridge.member_stored(Member {
@@ -734,7 +737,7 @@ pub fn sync_battle_pockets(bridge: &Bridge) -> Result<(), Error> {
     let Some(project) = bridge.project() else {
         return Ok(());
     };
-    let t = tables::table(ITEMS.table)?;
+    let t = tables::table_in(bridge, ITEMS.table)?;
     let n = count(bridge, &ITEMS)?;
     let mut out = Vec::with_capacity(n);
     for index in 0..n {

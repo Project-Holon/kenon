@@ -32,9 +32,13 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::bridge::{Bridge, Error, Member};
+use crate::code::{CodeImages, Image};
+use crate::hackcode::Covered;
 use crate::modcode;
+use crate::pair::Pair;
 use crate::project::{Change, Project};
 use crate::tables::{self, BankRef};
+use crate::thumb;
 
 pub const EVENT: &str = "encounter.trainer";
 /// The writable field of the event that holds the song.
@@ -48,12 +52,10 @@ pub const RULE_FILE: &str = "rules/trainer_music.rule";
 const HEADER: &str = "# Written by kenon (Trainers, Battle music).";
 
 const TRAINERS: u16 = 92;
-/// Rows of the class table (gTpokeDataTrainerKindTable).
-const KIND_ROWS: usize = 28;
-/// The kinds that have a song of their own.
-const SONG_KINDS: usize = 11;
 /// SEQ_BGM_VS_TRAINER, the song of every other class.
 const COMMON_SONG: u16 = 0x46A;
+/// SEQ_BGM_VS_NORAPOKE, what a battle starts with (`BTL_SETUP_Init`).
+const WILD_SONG: u16 = 0x468;
 
 /// The game's battle songs, in the order they are offered: the sequence,
 /// its name in the sound archive, and what it is called here. Where each
@@ -470,37 +472,85 @@ fn io(e: std::io::Error) -> Error {
 }
 
 /// The song each trainer class plays in the game. Empty for a cartridge
-/// whose tables kenon does not know.
+/// whose code kenon does not know.
 pub fn class_songs(bridge: &Bridge) -> Vec<u16> {
-    let table = |name, len| {
-        let bytes = bridge.code()?.table(name, len)?;
-        Some(
-            bytes
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|b| u16::from_le_bytes(*b))
-                .collect::<Vec<u16>>(),
-        )
+    bridge
+        .code()
+        .and_then(|code| songs_by_code(code, bridge.pair()))
+        .map_or_else(Vec::new, |(songs, _)| songs)
+}
+
+/// The song of each class as the cartridge's own function picks it
+/// (`ENCEFF_SelectEffectAndBgmForTrainer`), and the code and data that
+/// decide it.
+pub(crate) fn songs_by_code(code: &CodeImages, pair: Pair) -> Option<(Vec<u16>, Covered)> {
+    let (image, function) = code.table_at("fn_trainer_song")?;
+    let at = |name| code.table_at(name).map(|t| t.1);
+    let (field, kind) = (at("fn_trainer_field")?, at("fn_trainer_kind")?);
+    let class_type = at("fn_trainer_type")?;
+    let classes = match pair {
+        Pair::First => 128,
+        Pair::Second => 236,
     };
-    let (Some(kinds), Some(songs)) = (
-        table("trainer_kinds", KIND_ROWS * 2),
-        table("trainer_music", SONG_KINDS * 2),
-    ) else {
-        return Vec::new();
-    };
-    // A row: class in 7 bits, kind in 4, a group in 5. The first row of a
-    // class counts.
-    (0..128u16)
-        .map(|class| {
-            kinds
-                .iter()
-                .find(|&&row| row & 0x7F == class)
-                .and_then(|row| songs.get(usize::from(row >> 7 & 15)))
-                .copied()
-                .unwrap_or(COMMON_SONG)
-        })
-        .collect()
+    let images = [image, Image::Arm9];
+    let (effect, song) = (thumb::SCRATCH, thumb::SCRATCH + 4);
+    let mut out = Vec::new();
+    let mut from: Covered = Vec::new();
+    for class in 0..classes {
+        let mut run = thumb::Run::new(code, &images);
+        // what BTL_SETUP_Init puts there first
+        run.set_u16(song, WILD_SONG)?;
+        run.call(function, [0, 0, effect, song], &|to| {
+            if to == field {
+                // the trainer's record: its class is asked for
+                thumb::Call::Answer(class)
+            } else if to == kind || to == class_type {
+                thumb::Call::Run
+            } else {
+                // the rest picks the effect, by where the player stands
+                thumb::Call::Answer(0)
+            }
+        })?;
+        out.push(run.u16_at(song)?);
+        from.extend(run.reads.iter().map(|&(i, a, n)| (i, a..a + n)));
+    }
+    Some((out, from))
+}
+
+/// Gives trainers the songs a ROM hack gives their classes. Returns how many
+/// trainers that is.
+pub(crate) fn set_by_class(bridge: &Bridge, songs: &[u16]) -> Result<usize, Error> {
+    let game = class_songs(bridge);
+    let project = bridge
+        .project()
+        .ok_or_else(|| Error::Refused("No project is open.".into()))?;
+    let mut own = own(project)?;
+    refuse_blocked(&own)?;
+    let mut done = 0;
+    // (a hack's new trainers come after the game's)
+    let game_trainers = bridge.base_archive(TRAINERS)?.len();
+    let trainers = game_trainers.max(project.last_member(TRAINERS).map_or(0, |l| l + 1));
+    for trainer in 1..trainers {
+        let Some(class) = class_of(bridge, trainer) else {
+            continue;
+        };
+        let (Some(was), Some(is)) = (game.get(class), songs.get(class)) else {
+            continue;
+        };
+        if was == is {
+            continue;
+        }
+        if let Some(song) = keep(bridge, *is) {
+            own.songs.insert(trainer, song);
+            done += 1;
+        }
+    }
+    if done > 0 {
+        write_table(project, &own.songs)?;
+        modcode::write_rule(&project.root, RULE_FILE, &rule_text()).map_err(io)?;
+        bridge.invalidate();
+    }
+    Ok(done)
 }
 
 /// A song to choose.

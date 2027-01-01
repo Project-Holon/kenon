@@ -5,6 +5,7 @@ use serde::Serialize;
 
 use crate::bridge::{Bridge, Error, Member};
 use crate::lz;
+use crate::pair::Pair;
 use crate::tables::{self, Section};
 
 /// One value that differs: what it is, the game's value and the mod's.
@@ -74,7 +75,7 @@ fn archive_label(arc: u16) -> Option<(String, String)> {
 const LINE_LIMIT: usize = 40;
 
 /// A change path's member: `a/0/1/2/<index>` or `a/0/1/2/<index>.<ext>`.
-pub fn member_of(path: &str) -> Option<(u16, usize)> {
+pub fn member_of(pair: Pair, path: &str) -> Option<(u16, usize)> {
     let parts: Vec<&str> = path.split('/').collect();
     if parts.len() != 5 || parts[0] != "a" {
         return None;
@@ -82,7 +83,7 @@ pub fn member_of(path: &str) -> Option<(u16, usize)> {
     let digit = |s: &str| s.parse::<u16>().ok().filter(|&d| d < 10);
     let arc = digit(parts[1])? * 100 + digit(parts[2])? * 10 + digit(parts[3])?;
     let index = parts[4].split('.').next()?.parse().ok()?;
-    Some((arc, index))
+    Some((pair.arc_of(arc), index))
 }
 
 /// Describes every change of the open project. Overrides that hold the
@@ -105,7 +106,7 @@ pub fn prune(bridge: &Bridge) -> usize {
     };
     let mut dropped = 0;
     for c in project.changes() {
-        let Some((arc, index)) = member_of(&c.path) else {
+        let Some((arc, index)) = member_of(project.pair, &c.path) else {
             continue;
         };
         let same = bridge.base_archive(arc).ok().is_some_and(|a| {
@@ -126,7 +127,7 @@ pub fn prune(bridge: &Bridge) -> usize {
 pub fn describe(bridge: &Bridge, path: &str) -> ChangeInfo {
     let mut info = ChangeInfo {
         path: path.to_string(),
-        member: member_of(path),
+        member: member_of(bridge.pair(), path),
         category: "Files".into(),
         title: path.to_string(),
         lines: Vec::new(),
@@ -181,7 +182,7 @@ pub fn describe(bridge: &Bridge, path: &str) -> ChangeInfo {
 
 /// Drops one change: a member override or a whole file.
 pub fn revert(bridge: &Bridge, path: &str) -> Result<(), Error> {
-    if let Some((arc, index)) = member_of(path) {
+    if let Some((arc, index)) = member_of(bridge.pair(), path) {
         return crate::catalog::revert(bridge, Member { arc, index });
     }
     let project = bridge
@@ -633,9 +634,9 @@ mod tests {
 
     #[test]
     fn member_paths() {
-        assert_eq!(member_of("a/0/1/2/0"), Some((12, 0)));
-        assert_eq!(member_of("a/1/2/5/31.bin"), Some((125, 31)));
-        assert_eq!(member_of("a/0/1/3"), None);
-        assert_eq!(member_of("wb_sound_data.sdat"), None);
+        assert_eq!(member_of(Pair::First, "a/0/1/2/0"), Some((12, 0)));
+        assert_eq!(member_of(Pair::First, "a/1/2/5/31.bin"), Some((125, 31)));
+        assert_eq!(member_of(Pair::First, "a/0/1/3"), None);
+        assert_eq!(member_of(Pair::First, "wb_sound_data.sdat"), None);
     }
 }

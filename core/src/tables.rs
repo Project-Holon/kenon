@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::bridge::{Bridge, Error, Member};
 use crate::msg;
+use crate::pair::Pair;
 
 const SCHEMAS: &str = include_str!("schemas.json");
 
@@ -160,8 +161,34 @@ pub struct Table {
 }
 
 pub fn schemas() -> &'static Schemas {
-    static S: OnceLock<Schemas> = OnceLock::new();
-    S.get_or_init(|| serde_json::from_str(SCHEMAS).expect("schemas.json is valid"))
+    schemas_of(Pair::First)
+}
+
+/// The tables of a pair of games. The second pair's records are the first
+/// one's but for a Pokemon's stats, which end with the moves of the four
+/// tutors who ask for shards.
+pub fn schemas_of(pair: Pair) -> &'static Schemas {
+    static S: OnceLock<[Schemas; 2]> = OnceLock::new();
+    let both = S.get_or_init(|| {
+        let read = || -> Schemas { serde_json::from_str(SCHEMAS).expect("schemas.json is valid") };
+        let mut second = read();
+        for t in &mut second.tables {
+            if t.id == "species" {
+                t.record_size = Some(76);
+            }
+        }
+        [read(), second]
+    });
+    &both[pair as usize]
+}
+
+/// A table as the open game has it.
+pub fn table_in(bridge: &Bridge, id: &str) -> Result<&'static Table, Error> {
+    schemas_of(bridge.pair())
+        .tables
+        .iter()
+        .find(|t| t.id == id)
+        .ok_or_else(|| Error::BadPath(format!("no table {id}")))
 }
 
 pub fn table(id: &str) -> Result<&'static Table, Error> {
@@ -397,7 +424,7 @@ fn member(t: &Table, index: usize) -> Member {
 
 /// The value of a field of another table's record (trainer party counts).
 fn other_field(bridge: &Bridge, link: &TableField, index: usize) -> Result<i64, Error> {
-    let t = table(&link.table)?;
+    let t = table_in(bridge, &link.table)?;
     let f = t
         .fields
         .iter()
@@ -410,7 +437,7 @@ fn other_field(bridge: &Bridge, link: &TableField, index: usize) -> Result<i64, 
 
 /// A record as sections of values and lists.
 pub fn record(bridge: &Bridge, id: &str, index: usize, season: usize) -> Result<Record, Error> {
-    let t = table(id)?;
+    let t = table_in(bridge, id)?;
     let bytes = bridge.member(member(t, index))?;
     let mut r = record_of(bridge, id, index, &bytes, season)?;
     if id == "encounters" {
@@ -429,7 +456,7 @@ pub fn record_of(
     bytes: &[u8],
     season: usize,
 ) -> Result<Record, Error> {
-    let t = table(id)?;
+    let t = table_in(bridge, id)?;
     let bytes = bytes.to_vec();
     let changed = bridge
         .project()
@@ -536,7 +563,7 @@ pub fn record_of(
 
 /// Applies an edit and writes the member into the project.
 pub fn save(bridge: &Bridge, id: &str, index: usize, edit: &Edit) -> Result<(), Error> {
-    let t = table(id)?;
+    let t = table_in(bridge, id)?;
     // A flat file or a many-records member needs a whole-file or in-place
     // write, which this per-member path does not do.
     if !editable(t) {
@@ -609,7 +636,7 @@ pub fn save(bridge: &Bridge, id: &str, index: usize, edit: &Edit) -> Result<(), 
             }
             // The trainer record holds the party size.
             let count = t.count_from.as_ref().expect("count source");
-            let owner = table(&count.table)?;
+            let owner = table_in(bridge, &count.table)?;
             if let Some(f) = owner.fields.iter().find(|f| f.name == count.field) {
                 let mut rec = bridge.member(member(owner, index))?;
                 if read_field(&rec, 0, f) != Some(rows.len() as i64) {
@@ -672,7 +699,7 @@ pub fn save(bridge: &Bridge, id: &str, index: usize, edit: &Edit) -> Result<(), 
 /// learns by level up to its level (what the game gives a member without
 /// custom moves, POKE_TOOL_SetDefaultMoves), a held item it gains is none.
 fn convert_party(bridge: &Bridge, index: usize, old_kind: i64, new_kind: i64) -> Result<(), Error> {
-    let t = table("trainerParties")?;
+    let t = table_in(bridge, "trainerParties")?;
     let variants = t.variants.as_ref().expect("party variants");
     let (Some(from), Some(to)) = (
         variants.get(&old_kind.to_string()),
@@ -780,7 +807,7 @@ pub fn remap_member(
     kind: &str,
     map: &dyn Fn(i64) -> Remap,
 ) -> Result<Option<Vec<u8>>, Error> {
-    let t = table(id)?;
+    let t = table_in(bridge, id)?;
     let old = bridge.member(member(t, index))?;
     let is = |f: &Field| f.enum_name.as_deref() == Some(kind);
     let mut out = old.clone();
@@ -907,7 +934,7 @@ pub fn remap_forms(
     species: i64,
     map: &dyn Fn(i64) -> Remap,
 ) -> Result<Option<Vec<u8>>, Error> {
-    let t = table(id)?;
+    let t = table_in(bridge, id)?;
     let old = bridge.member(member(t, index))?;
     let mut out = old.clone();
     match t.layout.as_deref() {
@@ -1048,10 +1075,15 @@ fn remap_evolutions(bytes: &mut [u8], rows: &Group, kind: &str, map: &dyn Fn(i64
 /// The strings of a text bank, from the ROM (and the open project).
 pub fn bank_strings(bridge: &Bridge, bank: &BankRef) -> Vec<String> {
     let table = bridge.packed_table();
+    // (the schemas name the first pair's banks)
+    let index = match bank.archive {
+        2 => bridge.pair().text_bank(bank.bank),
+        _ => bank.bank,
+    };
     bridge
         .member(Member {
             arc: bank.archive,
-            index: bank.bank,
+            index,
         })
         .ok()
         .and_then(|b| msg::Bank::parse(&b).ok())
@@ -1105,7 +1137,7 @@ fn make_enum_values(bridge: &Bridge, name: &str) -> Result<Vec<String>, Error> {
 /// Incense / Wave Incense"), read from the ROM's item records (byte `offset`: +2 hold,
 /// +4 pluck, +5 fling).
 fn item_kind_names(bridge: &Bridge, offset: usize) -> Vec<String> {
-    let Ok(t) = table("items") else {
+    let Ok(t) = table_in(bridge, "items") else {
         return Vec::new();
     };
     let names = t
@@ -1199,8 +1231,8 @@ fn encounter_detail(
 /// "Name · Ace Lv N": the last member of the trainer's party (the ace in
 /// the game's own parties), read with the layout its party kind picks.
 fn trainer_names(bridge: &Bridge, names: Vec<String>, count: usize) -> Result<Vec<String>, Error> {
-    let trainers = table("trainers")?;
-    let parties = table("trainerParties")?;
+    let trainers = table_in(bridge, "trainers")?;
+    let parties = table_in(bridge, "trainerParties")?;
     let field = |n: &str| trainers.fields.iter().find(|f| f.name == n);
     let (Some(kind_f), Some(count_f)) = (field("partyType"), field("partyCount")) else {
         return Ok(names);
@@ -1267,11 +1299,20 @@ pub fn entries(bridge: &Bridge, id: &str) -> Result<std::sync::Arc<Vec<Entry>>, 
 }
 
 fn make_entries(bridge: &Bridge, id: &str) -> Result<Vec<Entry>, Error> {
-    let t = table(id)?;
+    let t = table_in(bridge, id)?;
     // The mod's entries after the game's count too (crate::content).
     let count = match crate::content::kind(id) {
         Some(k) => crate::content::count(bridge, k)?,
-        None => bridge.base_archive(t.archive)?.len(),
+        None => {
+            let game = bridge.base_archive(t.archive)?.len();
+            // A ROM hack's own trainers, encounters and so on. (New Pokemon
+            // have their own places: crate::species_add.)
+            let own = bridge
+                .project()
+                .filter(|_| !matches!(id, "species" | "learnsets" | "evolutions" | "eggMoves"))
+                .and_then(|p| p.last_member(t.archive));
+            game.max(own.map_or(0, |l| l + 1))
+        }
     };
     let names = match (&t.name_bank, &t.name_enum) {
         // Wild encounter tables: named by the places (zones) that use them.

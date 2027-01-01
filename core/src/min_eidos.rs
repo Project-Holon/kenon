@@ -17,11 +17,12 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::pair::Pair;
 use crate::project::Project;
 
 /// The manifest key.
@@ -123,38 +124,61 @@ pub fn uses(project: &Project) -> Vec<String> {
     if let Some(api) = project.manifest.api {
         out.push(format!("manifest api {api}"));
     }
-    let tables = project.root.join("eidos/tables");
-    if let Ok(dir) = std::fs::read_dir(&tables) {
-        for e in dir.flatten() {
-            let name = e.file_name().to_string_lossy().to_string();
-            if !name.ends_with(".txt") {
-                continue;
-            }
-            let file = format!("tables/{name}");
-            out.push(file.clone());
-            let text = std::fs::read_to_string(e.path()).unwrap_or_default();
-            for line in text.lines() {
-                let body = line.split('#').next().unwrap_or("");
-                let Some((_, value)) = body.split_once('=') else {
+    // The mod's data for each pair of games it is for.
+    let parts: Vec<(Pair, PathBuf)> = project
+        .pairs()
+        .into_iter()
+        .map(|pair| (pair, project.data_for(pair)))
+        .collect();
+    if parts.iter().any(|(pair, _)| *pair == Pair::Second) {
+        out.push("manifest games".into());
+        // Before 0.3.2 these games refuse a mod whose rule reads a table.
+        let reads = crate::modcode::list_rules(&project.root).is_ok_and(|rules| {
+            rules.iter().any(|r| {
+                crate::modcode::read_rule(&project.root, &r.path).is_ok_and(|text| {
+                    text.lines()
+                        .any(|l| l.split('#').next().is_some_and(|l| l.contains("table.")))
+                })
+            })
+        });
+        if reads {
+            out.push("rules bw2 table".into());
+        }
+    }
+    for (_, data) in &parts {
+        let tables = data.join("eidos/tables");
+        if let Ok(dir) = std::fs::read_dir(&tables) {
+            for e in dir.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if !name.ends_with(".txt") {
                     continue;
-                };
-                // One base twice on a handler line.
-                if name.ends_with("_handlers.txt") {
-                    let mut bases: Vec<&str> = value
-                        .split('+')
-                        .filter_map(|p| p.split_whitespace().next())
-                        .collect();
-                    let all = bases.len();
-                    bases.sort_unstable();
-                    bases.dedup();
-                    if bases.len() < all {
-                        out.push(format!("{file} repeat"));
-                    }
                 }
-                for word in value.split(|c: char| c.is_whitespace() || c == '+') {
-                    let w = word.split('=').next().unwrap_or("");
-                    if !w.is_empty() {
-                        out.push(format!("{file} {w}"));
+                let file = format!("tables/{name}");
+                out.push(file.clone());
+                let text = std::fs::read_to_string(e.path()).unwrap_or_default();
+                for line in text.lines() {
+                    let body = line.split('#').next().unwrap_or("");
+                    let Some((_, value)) = body.split_once('=') else {
+                        continue;
+                    };
+                    // One base twice on a handler line.
+                    if name.ends_with("_handlers.txt") {
+                        let mut bases: Vec<&str> = value
+                            .split('+')
+                            .filter_map(|p| p.split_whitespace().next())
+                            .collect();
+                        let all = bases.len();
+                        bases.sort_unstable();
+                        bases.dedup();
+                        if bases.len() < all {
+                            out.push(format!("{file} repeat"));
+                        }
+                    }
+                    for word in value.split(|c: char| c.is_whitespace() || c == '+') {
+                        let w = word.split('=').next().unwrap_or("");
+                        if !w.is_empty() {
+                            out.push(format!("{file} {w}"));
+                        }
                     }
                 }
             }
@@ -164,7 +188,8 @@ pub fn uses(project: &Project) -> Vec<String> {
     // the move scripts (a/0/6/6) counts when it is an added move's, one of
     // the ball sprites (a/0/9/5) or the item icons (a/0/8/3) when it is
     // past the game's members (a new ball's files).
-    let a = project.root.join("a");
+    // (The second pair has more members of its own: nothing is said of them.)
+    let a = project.data_for(Pair::First).join("a");
     for x in 0..10 {
         for y in 0..10 {
             for z in 0..10 {

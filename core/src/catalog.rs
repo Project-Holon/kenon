@@ -12,7 +12,7 @@ use crate::ncgr::Ncgr;
 use crate::nclr::Palette;
 use crate::project::SCRIPT_TEXT;
 use crate::sdat::{Kind, Sdat};
-use crate::{lz, msg, narc, nitro};
+use crate::{lz, msg, nitro};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -62,7 +62,7 @@ pub fn archives(bridge: &Bridge) -> Vec<ArchiveInfo> {
             }
             Some(ArchiveInfo {
                 id,
-                path: narc::archive_path(id)?,
+                path: bridge.pair().archive_path(id)?,
                 members: archive.len(),
                 kinds,
             })
@@ -796,38 +796,41 @@ fn make_named_sheets(bridge: &Bridge, arc: u16) -> Result<Option<Vec<NamedSheet>
         },
     };
     let sheets = match arc {
-        // Pokemon icons: species n at 7 + 2n, the female icon after it
+        // Pokemon icons: species n at 7 + 2n (8 + 2n in the second pair), the female icon after it
         // when that member is not empty; the palette bank comes from the
         // nibble table in the ARM9 image (low nibble male, high female).
         7 => {
             let mut out = Vec::new();
+            let first = bridge.pair().first_icon();
+            // (the cells and animations come before the first icon)
+            let (cells, anims) = (Some(first - 5), Some(first - 6));
             let mut n = 0;
-            while 7 + 2 * n < count {
+            while first + 2 * n < count {
                 // Past the game's icons, only the mod's new Pokemon.
-                if 7 + 2 * n >= archive.len() && !added.contains(&n) {
+                if first + 2 * n >= archive.len() && !added.contains(&n) {
                     n += 1;
                     continue;
                 }
                 let nibble = crate::species_add::icon_palette(bridge, n);
                 out.push(NamedSheet {
                     label: name(n),
-                    chr: 7 + 2 * n,
+                    chr: first + 2 * n,
                     pal: 0,
                     palettes: Vec::new(),
                     palette_offset: (nibble & 0xF) as usize,
-                    cells: Some(2),
-                    anims: Some(1),
+                    cells,
+                    anims,
                     rig: None,
                 });
-                if size(8 + 2 * n) > 0 {
+                if size(first + 1 + 2 * n) > 0 {
                     out.push(NamedSheet {
                         label: format!("{} (female)", name(n)),
-                        chr: 8 + 2 * n,
+                        chr: first + 1 + 2 * n,
                         pal: 0,
                         palettes: Vec::new(),
                         palette_offset: (nibble >> 4) as usize,
-                        cells: Some(2),
-                        anims: Some(1),
+                        cells,
+                        anims,
                         rig: None,
                     });
                 }

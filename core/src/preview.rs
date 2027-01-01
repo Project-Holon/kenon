@@ -15,6 +15,8 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::pair::Pair;
+
 use crate::data_root::eidos_user_folder;
 
 const EXES: [&str; 5] = [
@@ -137,6 +139,8 @@ pub fn profile_dir(game_code: &str) -> Option<PathBuf> {
     let name = match game_code.get(..3) {
         Some("IRA") => "White",
         Some("IRB") => "Black",
+        Some("IRE") => "Black 2",
+        Some("IRD") => "White 2",
         _ if game_code.is_empty() => "Black",
         _ => return None,
     };
@@ -171,16 +175,26 @@ pub fn move_args(
 /// Where "Test in game" keeps a mod's test save:
 /// `<eidos user folder>/kenon-tests/<mod folder name>`, so each mod keeps
 /// one playthrough across edits.
-pub fn test_folder(project: &Path) -> Option<PathBuf> {
-    let name = project.file_name()?;
+pub fn test_folder(project: &Path, pair: Pair) -> Option<PathBuf> {
+    let mut name = project.file_name()?.to_os_string();
+    if pair == Pair::Second {
+        name.push(" (Black 2 and White 2)");
+    }
     Some(eidos_user_folder()?.join("kenon-tests").join(name))
 }
 
 /// The arguments for playing the mod on its test save (eidos
 /// `--test-saves`: the profile's save is copied there the first time and
 /// never written).
-pub fn test_args(profile: &Path, project: &Path, folder: &Path) -> Vec<OsString> {
-    vec![
+/// `game` names the one to start, for a game eidos does not start by itself
+/// (Black 2 and White 2).
+pub fn test_args(
+    profile: &Path,
+    project: &Path,
+    folder: &Path,
+    game: Option<&str>,
+) -> Vec<OsString> {
+    let mut args: Vec<OsString> = vec![
         "--profile-dir".into(),
         profile.into(),
         "--window".into(),
@@ -188,7 +202,11 @@ pub fn test_args(profile: &Path, project: &Path, folder: &Path) -> Vec<OsString>
         project.into(),
         "--test-saves".into(),
         folder.into(),
-    ]
+    ];
+    if let Some(game) = game {
+        args.extend(["--game".into(), game.into()]);
+    }
+    args
 }
 
 #[cfg(test)]
@@ -201,7 +219,8 @@ mod tests {
         assert_eq!(compare("1.0.0", "1.0.0-rc1"), Ordering::Greater);
         assert_eq!(profile_dir("IRAO").unwrap().file_name().unwrap(), "White");
         assert_eq!(profile_dir("IRBJ").unwrap().file_name().unwrap(), "Black");
-        assert_eq!(profile_dir("IREO"), None);
+        assert_eq!(profile_dir("IREO").unwrap().file_name().unwrap(), "Black 2");
+        assert_eq!(profile_dir("ADAE"), None);
         assert_eq!(profile_dir("").unwrap().file_name().unwrap(), "Black");
     }
 

@@ -1793,7 +1793,7 @@ pub fn set_tilesets(bridge: &Bridge, zone: usize, sets: &[usize]) -> Result<(), 
     if file == game_areas(bridge)? {
         project.revert_file(AREAS).map_err(io)?;
     } else {
-        let path = project.root.join(AREAS);
+        let path = project.data.join(AREAS);
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(io)?;
         }

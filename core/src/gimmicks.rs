@@ -313,7 +313,7 @@ fn header(kind: &str) -> &'static str {
 
 /// One table of the mod.
 pub fn read(project: &Project, kind: &str) -> Result<Table, String> {
-    let path = project.root.join(file_of(kind)?);
+    let path = project.data.join(file_of(kind)?);
     let Ok(text) = fs::read_to_string(&path) else {
         return Ok(Table::default());
     };
@@ -337,7 +337,7 @@ pub fn read(project: &Project, kind: &str) -> Result<Table, String> {
 /// Writes one table. `on` keeps an empty tera.txt (Tera with no lines);
 /// any other table with no lines is removed.
 pub fn write(project: &Project, kind: &str, table: &Table) -> Result<(), String> {
-    let path = project.root.join(file_of(kind)?);
+    let path = project.data.join(file_of(kind)?);
     for (i, r) in table.rows.iter().enumerate() {
         check(kind, r).map_err(|e| format!("line {}: {e}", i + 1))?;
     }
@@ -662,9 +662,9 @@ mod tests {
         write(&project, "tera", &on).unwrap();
         assert!(read(&project, "tera").unwrap().on);
         write(&project, "tera", &Table::default()).unwrap();
-        assert!(!project.root.join("eidos/tables/tera.txt").exists());
+        assert!(!project.data.join("eidos/tables/tera.txt").exists());
 
-        let path = project.root.join("eidos/tables/mega.txt");
+        let path = project.data.join("eidos/tables/mega.txt");
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, "6 = form=2 item=660\n# a note\n6 = form=3 wing=1\n").unwrap();
         let mut t = read(&project, "mega").unwrap();

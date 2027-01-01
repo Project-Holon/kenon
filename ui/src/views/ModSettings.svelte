@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gameOf, PAIRS, shortName } from "../lib/games";
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { debounced } from "morphe/cache.svelte";
@@ -18,6 +19,7 @@
     icon: null,
     links: [],
     game: null,
+    games: [],
     api: null,
     port: null,
     code: null,
@@ -49,6 +51,7 @@
       icon: text(s.icon),
       links: s.links.map((l) => l.trim()).filter((l) => l),
       game: text(s.game),
+      games: s.games,
       api: Number.isFinite(s.api) ? s.api : null,
       port: text(s.port),
       code,
@@ -83,15 +86,10 @@
 
   const dirty = $derived(JSON.stringify(clean(form)) !== JSON.stringify(clean(original)));
   const hasCode = $derived(!!form.code?.trim());
-  // An older manifest names a cartridge code: IRB* is Black, IRA* White.
-  const gameChoice = $derived.by(() => {
-    const g = form.game?.trim() ?? "";
-    if (!g) return "both";
-    if (g === "black" || g === "white") return g;
-    if (g.length === 4 && g.startsWith("IRB")) return "black";
-    if (g.length === 4 && g.startsWith("IRA")) return "white";
-    return "other";
-  });
+  // The games of the pair the mod is for. Its data is laid out for that pair
+  // (or both), so the pair itself is chosen when the mod is made.
+  const pairs = $derived(PAIRS.filter((p) => p.games.some((g) => form.games.includes(g))));
+  const gameChoice = $derived(form.games.join(" "));
   const watched = debounced(() => JSON.stringify(clean(form)), 250);
   let seq = 0;
   $effect(() => {
@@ -224,16 +222,24 @@
           <select
             id="mod-game"
             value={gameChoice}
-            onchange={(e) => (form.game = e.currentTarget.value === "both" ? null : e.currentTarget.value)}
+            disabled={pairs.length !== 1}
+            onchange={(e) => (form.games = e.currentTarget.value.split(" "))}
           >
-            <option value="both">Black and White</option>
-            <option value="black">Black only</option>
-            <option value="white">White only</option>
-            {#if gameChoice === "other"}<option value="other" disabled>{form.game}</option>{/if}
+            {#if pairs.length === 1}
+              {@const p = pairs[0]}
+              <option value={p.games.join(" ")}>{p.name}</option>
+              {#each p.games as g (g)}<option value={g}>{shortName(g)} only</option>{/each}
+            {:else}
+              <option value={gameChoice}>{form.games.length === 4 ? "All four games" : form.games.map((g) => shortName(gameOf(g))).join(", ")}</option>
+            {/if}
           </select>
           <p class="hint muted">
-            Players without this game see the mod as unavailable. Choose both only if the mod changes nothing that
-            differs between Black and White.
+            {#if pairs.length === 1}
+              Players without this game see the mod as unavailable. Choose both only if the mod changes nothing that
+              differs between them.
+            {:else}
+              The mod has a part for each pair of games.
+            {/if}
           </p>
           {#each about("game") as p}<p class="bad">{p.message}</p>{/each}
         </div>

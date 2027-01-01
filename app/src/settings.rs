@@ -4,6 +4,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use kenon_core::pair::Pair;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -13,6 +14,8 @@ pub struct Settings {
     /// constant in code. Older settings called it `dataFolder`.
     #[serde(alias = "dataFolder")]
     pub game: Option<PathBuf>,
+    /// The user's Black 2 or White 2, for mods of those games.
+    pub game2: Option<PathBuf>,
     /// Recently opened projects, newest first.
     pub recent: Vec<PathBuf>,
     /// When each recent project was last opened (seconds since 1970).
@@ -50,6 +53,21 @@ pub struct WindowPlace {
 impl Eq for WindowPlace {}
 
 impl Settings {
+    /// The chosen ROM of a pair of games.
+    pub fn game_of(&self, pair: Pair) -> Option<&PathBuf> {
+        match pair {
+            Pair::First => self.game.as_ref(),
+            Pair::Second => self.game2.as_ref(),
+        }
+    }
+
+    pub fn set_game(&mut self, pair: Pair, path: Option<PathBuf>) {
+        match pair {
+            Pair::First => self.game = path,
+            Pair::Second => self.game2 = path,
+        }
+    }
+
     /// Reads the settings. A missing or unreadable file gives the defaults.
     pub fn load(path: &Path) -> Self {
         fs::read(path)

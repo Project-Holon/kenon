@@ -97,7 +97,7 @@ fn write(project: &Project, rows: &BTreeMap<usize, u16>) -> Result<(), String> {
 /// script goes back to it: kenon's `# from <id> = <move>` comment lines.
 fn sources(project: &Project) -> BTreeMap<usize, u16> {
     let path = project
-        .root
+        .data
         .join("eidos/tables")
         .join(format!("{TABLE}.txt"));
     std::fs::read_to_string(path)
@@ -127,7 +127,7 @@ fn write_with(
         return Ok(());
     }
     let path = project
-        .root
+        .data
         .join("eidos/tables")
         .join(format!("{TABLE}.txt"));
     let mut text = std::fs::read_to_string(&path).unwrap_or_else(|_| {

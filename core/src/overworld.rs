@@ -26,6 +26,7 @@ use serde::Serialize;
 use crate::bridge::{Bridge, Error, Member};
 use crate::characters::{FIRST_NEW_CODE, LAST_NEW_CODE, MOST_ROWS};
 use crate::image::Rgba;
+use crate::pair::Pair;
 use crate::project::Project;
 
 pub const FILE: &str = "eidos/tables/overworld.txt";
@@ -34,7 +35,12 @@ const OBJECT_CODES: u16 = 48;
 const OBJECT_TEXTURES: u16 = 49;
 const ROW: usize = 28;
 /// The game's own rows; a mod's added rows come after them.
-const GAME_ROWS: usize = 799;
+fn game_rows(pair: Pair) -> usize {
+    match pair {
+        Pair::First => 799,
+        Pair::Second => 1008,
+    }
+}
 /// The most frames eidos takes from a template.
 const MAX_FRAMES: usize = 64;
 
@@ -129,7 +135,7 @@ fn parse_line(text: &str) -> Option<Result<Line, String>> {
 /// The mod's lines in file order, a later line for a code taking the
 /// earlier one's place (as eidos's later mod does).
 pub fn lines(project: &Project) -> Vec<Line> {
-    let Ok(text) = std::fs::read_to_string(project.root.join(FILE)) else {
+    let Ok(text) = std::fs::read_to_string(project.data.join(FILE)) else {
         return Vec::new();
     };
     let mut out: Vec<Line> = Vec::new();
@@ -144,7 +150,7 @@ pub fn lines(project: &Project) -> Vec<Line> {
 
 /// The lines eidos leaves out for their wording: (line number, reason).
 pub fn bad_lines(project: &Project) -> Vec<(usize, String)> {
-    let Ok(text) = std::fs::read_to_string(project.root.join(FILE)) else {
+    let Ok(text) = std::fs::read_to_string(project.data.join(FILE)) else {
         return Vec::new();
     };
     text.lines()
@@ -157,7 +163,7 @@ pub fn bad_lines(project: &Project) -> Vec<(usize, String)> {
 }
 
 fn write(project: &Project, lines: &[Line]) -> Result<(), Error> {
-    let path = project.root.join(FILE);
+    let path = project.data.join(FILE);
     if lines.is_empty() {
         if path.is_file() {
             std::fs::remove_file(&path).map_err(io)?;
@@ -456,6 +462,7 @@ fn png_frames(pic: &Picture, b: &Btx) -> Result<(Vec<u8>, [u16; 16]), String> {
 
 /// a/0/4/8's rows as eidos counts them (by the member's size).
 struct Table {
+    pair: Pair,
     bytes: Vec<u8>,
     rows: usize,
 }
@@ -467,7 +474,11 @@ impl Table {
             index: 0,
         })?;
         let rows = bytes.len().saturating_sub(4) / ROW;
-        Ok(Table { bytes, rows })
+        Ok(Table {
+            pair: bridge.pair(),
+            bytes,
+            rows,
+        })
     }
 
     fn row(&self, r: usize) -> &[u8] {
@@ -479,7 +490,15 @@ impl Table {
     }
 
     /// FLDMMDL_ObjCodeToTableIndex's three ranges.
-    fn game_row(code: u16) -> Option<usize> {
+    fn game_row(pair: Pair, code: u16) -> Option<usize> {
+        if pair == Pair::Second {
+            return match code {
+                0..0x179 => Some(code as usize),
+                0x1000..0x126C => Some(code as usize - 0x1000 + 0x179),
+                0x2000..0x200B => Some(code as usize - 0x2000 + 0x179 + 0x26C),
+                _ => None,
+            };
+        }
         match code {
             0..0xDF => Some(code as usize),
             0x1000..0x1236 => Some(code as usize - 0xF21),
@@ -491,13 +510,15 @@ impl Table {
     /// A code's row: a game code's by its range, a mod's by the code its
     /// row holds (the last such row past the game's).
     fn row_of(&self, code: u16) -> Option<usize> {
-        if let Some(r) = Self::game_row(code) {
+        if let Some(r) = Self::game_row(self.pair, code) {
             return (r < self.rows && self.code(r) == code).then_some(r);
         }
         if !(FIRST_NEW_CODE..=LAST_NEW_CODE).contains(&code) {
             return None;
         }
-        (GAME_ROWS..self.rows).rev().find(|&r| self.code(r) == code)
+        (game_rows(self.pair)..self.rows)
+            .rev()
+            .find(|&r| self.code(r) == code)
     }
 
     fn draws_sprite(&self, r: usize) -> bool {
@@ -516,7 +537,11 @@ impl Table {
             .map_err(|_| bad("the game has no character table"))?;
         let bytes = crate::lz::decompress_if_compressed(raw).to_vec();
         let rows = bytes.len().saturating_sub(4) / ROW;
-        Ok(Table { bytes, rows })
+        Ok(Table {
+            pair: bridge.pair(),
+            bytes,
+            rows,
+        })
     }
 
     fn set_member(&mut self, r: usize, member: u16) {
@@ -589,7 +614,7 @@ fn applied(bridge: &Bridge) -> Result<Arc<HashMap<u16, Made>>, Error> {
                 if own.is_none() && table.rows + added >= MOST_ROWS {
                     return Err(format!("the field holds {MOST_ROWS} codes at most"));
                 }
-                let bytes = std::fs::read(project.root.join(&l.png))
+                let bytes = std::fs::read(project.data.join(&l.png))
                     .map_err(|e| format!("{}: {e}", l.png))?;
                 let pic = read_png(&bytes).map_err(|e| format!("{}: {e}", l.png))?;
                 let tmpl = bridge
@@ -812,7 +837,7 @@ pub fn list(bridge: &Bridge) -> Result<Vec<Character>, Error> {
             .filter(|m| m.result.is_ok())
             .and_then(|m| table.row_of(m.from))
             .unwrap_or(r);
-        let game = r < GAME_ROWS;
+        let game = r < game_rows(bridge.pair());
         let own = table.draws_sprite(r)
             && (own_file(table.member(r))
                 || (game && r < base.rows && base.member(r) != table.member(r)));
@@ -1067,7 +1092,7 @@ pub fn restore(bridge: &Bridge, code: u16) -> Result<(), Error> {
     let base = Table::base(bridge)?;
     let r = table
         .row_of(code)
-        .filter(|&r| r < GAME_ROWS && r < base.rows)
+        .filter(|&r| r < game_rows(bridge.pair()) && r < base.rows)
         .ok_or_else(|| bad("a new character is removed, not restored"))?;
     let (now, was) = (table.member(r), base.member(r));
     if now != was {
@@ -1091,7 +1116,7 @@ pub fn remove(bridge: &Bridge, code: u16) -> Result<(), Error> {
     let project = project_of(bridge)?;
     let mut table = Table::read(bridge)?;
     let r = table.row_of(code);
-    if r.is_some_and(|r| r < GAME_ROWS) {
+    if r.is_some_and(|r| r < game_rows(bridge.pair())) {
         return Err(bad("a game character is restored, not removed"));
     }
     let places = crate::zonemap::zones_placing(bridge, code)?;
@@ -1122,7 +1147,7 @@ fn drop_line(bridge: &Bridge, project: &Project, code: u16) -> Result<(), Error>
 /// Removes a picture in the mod's sprite folder when no line uses it any more.
 fn drop_picture(project: &Project, lines: &[Line], png: &str) -> Result<(), Error> {
     if png.starts_with(&format!("{SPRITES}/")) && !lines.iter().any(|l| l.png == png) {
-        let path = project.root.join(png);
+        let path = project.data.join(png);
         if path.is_file() {
             std::fs::remove_file(path).map_err(io)?;
         }
@@ -1169,11 +1194,13 @@ mod tests {
 
     #[test]
     fn game_codes_find_their_rows() {
-        assert_eq!(Table::game_row(0xDE), Some(0xDE));
-        assert_eq!(Table::game_row(0xDF), None);
-        assert_eq!(Table::game_row(0x1000), Some(0xDF));
-        assert_eq!(Table::game_row(0x1235), Some(0x314));
-        assert_eq!(Table::game_row(0x2009), Some(798));
-        assert_eq!(Table::game_row(0x3000), None);
+        assert_eq!(Table::game_row(Pair::First, 0xDE), Some(0xDE));
+        assert_eq!(Table::game_row(Pair::First, 0xDF), None);
+        assert_eq!(Table::game_row(Pair::First, 0x1000), Some(0xDF));
+        assert_eq!(Table::game_row(Pair::First, 0x1235), Some(0x314));
+        assert_eq!(Table::game_row(Pair::First, 0x2009), Some(798));
+        assert_eq!(Table::game_row(Pair::First, 0x3000), None);
+        assert_eq!(Table::game_row(Pair::Second, 0x1000), Some(0x179));
+        assert_eq!(Table::game_row(Pair::Second, 0x200A), Some(1007));
     }
 }

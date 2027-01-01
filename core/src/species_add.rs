@@ -70,7 +70,7 @@ const ARCHIVES: [(u16, usize, usize); 9] = [
 pub(crate) const SOURCES: &str = "kenon_pokemon.txt";
 
 fn sources(project: &Project) -> BTreeMap<usize, usize> {
-    std::fs::read_to_string(project.root.join(SOURCES))
+    std::fs::read_to_string(project.data.join(SOURCES))
         .unwrap_or_default()
         .lines()
         .filter_map(|l| {
@@ -81,7 +81,7 @@ fn sources(project: &Project) -> BTreeMap<usize, usize> {
 }
 
 fn write_sources(project: &Project, all: &BTreeMap<usize, usize>) -> std::io::Result<()> {
-    let path = project.root.join(SOURCES);
+    let path = project.data.join(SOURCES);
     if all.is_empty() {
         return if path.is_file() {
             std::fs::remove_file(path)
@@ -818,6 +818,9 @@ pub fn add(
     name: &str,
     sprite: Option<(u16, u16)>,
 ) -> Result<usize, Error> {
+    if bridge.pair() == crate::pair::Pair::Second {
+        return Err(Error::Refused(crate::pair::NOT_YET.into()));
+    }
     let project = project_of(bridge)?;
     let name = name.trim();
     if name.is_empty() {
@@ -1161,6 +1164,9 @@ fn game_form_record(bridge: &Bridge, g: usize, f: usize) -> Option<usize> {
 /// pictures. The first time, its form pictures move to the mod's slots
 /// after the mod's own forms. Returns the new form's number.
 pub fn add_game_form(bridge: &Bridge, g: usize, from: usize) -> Result<usize, Error> {
+    if bridge.pair() == crate::pair::Pair::Second {
+        return Err(Error::Refused(crate::pair::NOT_YET.into()));
+    }
     let project = project_of(bridge)?;
     if g == 0 || g > LAST_GAME {
         return Err(Error::BadPath(format!("{g} is not a Pokemon of the game")));
@@ -1252,7 +1258,7 @@ pub fn fill_learnsets(bridge: &Bridge) -> Result<usize, Error> {
     let project = project_of(bridge)?;
     let mut given = 0;
     for g in 1..=LAST_GAME {
-        let own = project.root.join(format!("a/0/1/6/{g}"));
+        let own = project.data.join(format!("a/0/1/6/{g}"));
         if !own.is_file() {
             continue;
         }
@@ -1366,7 +1372,7 @@ fn remap_form_refs(
         report.updated.push("Wild forms".into());
     }
     for id in FORM_TABLES {
-        let t = tables::table(id)?;
+        let t = tables::table_in(bridge, id)?;
         for index in project.members(t.archive) {
             if let Some(bytes) = tables::remap_forms(bridge, id, index, species as i64, &map)? {
                 catalog::write_member(
@@ -1416,7 +1422,7 @@ const ICON_PALETTE: &str = "icon_palette";
 
 /// An icon_palette row (eidos docs/game-tables.md): "<palette> <female
 /// palette>", from the game's packed byte (male low nibble, female high).
-fn palette_row(byte: u8) -> Vec<u32> {
+pub(crate) fn palette_row(byte: u8) -> Vec<u32> {
     vec![u32::from(byte & 0xF), u32::from(byte >> 4)]
 }
 

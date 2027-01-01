@@ -52,7 +52,7 @@ fn parse_key(k: &str) -> Option<Key> {
 
 /// The mod's lines as they are written: a slot, or a wave archive's name.
 fn rows(project: &Project) -> BTreeMap<Key, String> {
-    let text = std::fs::read_to_string(project.root.join(FILE)).unwrap_or_default();
+    let text = std::fs::read_to_string(project.data.join(FILE)).unwrap_or_default();
     let lines = text.lines().filter_map(|l| {
         let (k, v) = l.split('#').next()?.split_once('=')?;
         Some((parse_key(k)?, v.trim().to_owned()))
@@ -88,7 +88,7 @@ pub(crate) fn found(bridge: &Bridge, project: &Project) -> (BTreeMap<Key, u32>, 
 }
 
 fn write(project: &Project, rows: &BTreeMap<Key, String>) -> Result<(), String> {
-    let path = project.root.join(FILE);
+    let path = project.data.join(FILE);
     if rows.is_empty() {
         if path.is_file() {
             std::fs::remove_file(&path).map_err(|e| e.to_string())?;

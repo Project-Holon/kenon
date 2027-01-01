@@ -3,6 +3,7 @@
  "about": "The first eidos version that reads each thing a mod may use. A key is a file relative to the mod's eidos/ folder or the mod root (tables/types.txt, a/0/6/6), optionally followed by one word: a key or value word of that file's lines (tables/types.txt name, tables/move_handlers.txt geomancy), or a manifest key (manifest limit.types). An archive folder means members past the base game's count. Anything not listed is read by every eidos from 0.2.7. A mod's eidos_mod.txt line `eidos = X.Y.Z` names the highest version it needs.",
  "features": {
   "manifest eidos": "0.2.8",
+  "rules bw2 table": "0.3.2",
   "manifest limit.types": "0.2.8",
   "tables/ability_handlers.txt": "0.2.8",
   "tables/move_handlers.txt": "0.2.8",
@@ -185,6 +186,7 @@
   "a/0/4/8 codes": "0.3.0",
   "tables/followers.txt": "0.3.1",
   "manifest api 8": "0.3.1",
+  "manifest games": "0.3.1",
   "tables/ability_handlers.txt while": "0.3.1",
   "tables/ability_handlers.txt stat_ratio": "0.3.1",
   "tables/ability_handlers.txt start_terrain": "0.3.1",

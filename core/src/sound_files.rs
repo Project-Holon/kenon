@@ -8,7 +8,6 @@ use std::path::Path;
 
 use crate::audio_import::swar_replace;
 use crate::bridge::Error;
-use crate::catalog::SOUND_ARCHIVE;
 use crate::project::Project;
 use crate::sdat::{Kind, Sdat};
 use crate::sound_add::{append, put32, rd32, Entry};
@@ -33,14 +32,18 @@ pub(crate) struct Merged {
 
 /// Whether the project has sounds in their own files.
 pub(crate) fn has(project: &Project) -> bool {
-    project.root.join(SOUND_ARCHIVE).join(LIST).is_file()
+    project
+        .data
+        .join(project.pair.sound_archive())
+        .join(LIST)
+        .is_file()
 }
 
 /// The project's sounds in `old`.
 pub(crate) fn of(old: &Sdat, project: &Project) -> Result<Merged, String> {
     merge(
         old,
-        &project.root.join(SOUND_ARCHIVE),
+        &project.data.join(project.pair.sound_archive()),
         &project.manifest.name,
     )
 }
@@ -419,6 +422,7 @@ fn merge(old: &Sdat, folder: &Path, name: &str) -> Result<Merged, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalog::SOUND_ARCHIVE;
     use crate::rom::Rom;
 
     #[test]

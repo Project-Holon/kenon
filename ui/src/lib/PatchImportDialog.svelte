@@ -2,7 +2,7 @@
   // What a ROM hack patch became: the changes the project now holds, and
   // what a mod cannot carry. Opening the project is the next step.
   import { onMount } from "svelte";
-  import type { PatchImport } from "./backend";
+  import type { CodeChange, PatchImport } from "./backend";
   import { play } from "./sfx";
 
   let {
@@ -19,42 +19,25 @@
   onMount(() => dialog?.showModal());
 
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  const notCarried = $derived(report.code.length + report.leftOut.length);
+  const missing = $derived(report.code.filter((c) => !c.minor));
+  const minor = $derived(report.code.filter((c) => c.minor));
   // Code parts shown side by side, by summary.
   let shown = $state<Record<string, boolean>>({});
   const wide = $derived(Object.values(shown).some((v) => v));
   const hex = (n: number) => n.toString(16).padStart(8, "0");
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<dialog
-  bind:this={dialog}
-  class="patch window"
-  class:wide
-  onclose={onClose}
-  onclick={(e) => {
-    if (e.target === dialog) dialog?.close();
-  }}
-  aria-label="Patch imported"
->
-  <header>
-    <h2>{report.name}</h2>
-    <p class="muted">
-      {plural(report.members, "change")} in {plural(report.archives, "archive")}{report.files.length
-        ? `, ${plural(report.files.length, "file")}`
-        : ""}. You can edit them all like your own changes.
-    </p>
-  </header>
-
-  {#if notCarried > 0}
-    <section>
-      <h3>Not in the mod</h3>
-      {#if report.code.length}
-        <p class="muted small">eidos runs its own build of the game's code, so code a patch changes is not carried.</p>
+{#snippet list(changes: CodeChange[])}
         <ul>
-          {#each report.code as change (change.summary)}
+          {#each changes as change (change.summary)}
             <li>
-              <code>{change.summary}</code>
+              {#each change.areas as [label, names] (label)}
+                <div class="area"><b>{label}</b> <span class="muted small">{names.join(", ")}</span></div>
+              {/each}
+              {#each change.added as a (a)}
+                <div class="area"><b>New code by the hack's author</b> <span class="muted small">{a}</span></div>
+              {/each}
+              {#if !change.areas.length && !change.added.length}<div class="area"><b>Other code</b> <span class="muted small">{change.summary}</span></div>{/if}
               {#if change.views.length}
                 <button class="quiet show" onclick={() => (shown[change.summary] = !shown[change.summary])}>
                   {shown[change.summary] ? "Hide the code" : "Show the code"}
@@ -93,12 +76,57 @@
             </li>
           {/each}
         </ul>
+{/snippet}
+
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<dialog
+  bind:this={dialog}
+  class="patch window"
+  class:wide
+  onclose={onClose}
+  onclick={(e) => {
+    if (e.target === dialog) dialog?.close();
+  }}
+  aria-label="Patch imported"
+>
+  <header>
+    <h2>{report.name}</h2>
+    <p class="muted">
+      {plural(report.members, "change")} in {plural(report.archives, "archive")}{report.files.length
+        ? `, ${plural(report.files.length, "file")}`
+        : ""}. You can edit them all like your own changes.
+    </p>
+  </header>
+
+  {#if report.tables.length}
+    <section>
+      <h3>Converted from its code</h3>
+      <ul class="converted">
+        {#each report.tables as line (line)}<li>{line}</li>{/each}
+      </ul>
+    </section>
+  {/if}
+
+  {#if missing.length || report.leftOut.length}
+    <section>
+      <h3>Not in the mod</h3>
+      {#if missing.length}
+        <p class="muted small">Code changes that kenon has no setting for.</p>
+        {@render list(missing)}
       {/if}
       {#if report.leftOut.length}
         <ul>
           {#each report.leftOut as line (line)}<li>{line}</li>{/each}
         </ul>
       {/if}
+    </section>
+  {/if}
+
+  {#if minor.length}
+    <section>
+      <h3>Likely not needed</h3>
+      <p class="muted small">Room for an added type's icon, which eidos makes itself, and traces of the hack's tools.</p>
+      {@render list(minor)}
     </section>
   {/if}
 
@@ -109,6 +137,9 @@
 </dialog>
 
 <style>
+  .area {
+    overflow-wrap: anywhere;
+  }
   .patch {
     width: min(38rem, calc(100vw - 2rem));
     max-height: calc(100vh - 4rem);
@@ -201,10 +232,6 @@
     display: flex;
     flex-direction: column;
     gap: 0.2rem;
-  }
-  code {
-    font-size: 0.8rem;
-    overflow-wrap: anywhere;
   }
   .small {
     font-size: 0.85rem;

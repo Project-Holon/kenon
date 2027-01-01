@@ -85,6 +85,8 @@
 
   // Battle code eidos adds that no game entry has (core handlers.rs
   // NAMED_BASES): listed by name in eidos's reference, numbered by kenon.
+  // Pound has no battle code: a move that works like it only does damage.
+  const PLAIN = 1;
   let named = $state<[string, number][]>([]);
   invoke<[string, number][]>("named_bases").then((n) => (named = n)).catch(() => {});
   const keyOf = (b: number) => named.find(([, id]) => id === b)?.[0] ?? String(b);
@@ -351,7 +353,8 @@
             <span class="name">{i ? "And works like" : "Works like"}</span>
             <select value={String(p.base)} disabled={readOnly} onchange={(ev) => setBase(i, Number(ev.currentTarget.value))}>
               {#if !added && i === 0}<option value={String(id)}>{nameOf(id)}</option>{/if}
-              {#each bases.filter((b) => b.i !== id || added) as b}
+              {#if table === "moves" && i === 0 && id !== PLAIN}<option value={String(PLAIN)}>None (no battle effect)</option>{/if}
+              {#each bases.filter((b) => (b.i !== id || added) && !(table === "moves" && i === 0 && b.i === PLAIN)) as b}
                 <option value={String(b.i)} disabled={blocked(b.i, i)}>{b.name}{noCode(b.i) ? " (no battle code)" : adjustable(b.i) ? " (numbers)" : ""}</option>
               {/each}
             </select>

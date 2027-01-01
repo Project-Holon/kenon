@@ -5,7 +5,7 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import { join } from "@tauri-apps/api/path";
   import type { NewProject } from "./backend";
-  import { gameName, gameOf, languageOf } from "./games";
+  import { gameOf, PAIRS, shortName, type Pair } from "./games";
   import { play } from "./sfx";
 
   let {
@@ -42,14 +42,21 @@
   let author = $state(read(AUTHOR));
   let version = $state("0.1.0");
   let parent = $state(read(PARENT));
-  // Works on the open cartridge's game only, unless the author says both.
+  // The pair of games it is for, or both pairs; for one pair, only the open
+  // cartridge's game unless the author says both.
+  // svelte-ignore state_referenced_locally
+  let target = $state<Pair | "all">(gameOf(gameCode ?? "").endsWith("2") ? "bw2" : "bw");
   let both = $state(false);
   let busy = $state(false);
   let error = $state<string | null>(null);
 
   const folderName = $derived(name.trim().replace(/[<>:"/\\|?*]/g, "_"));
   const kind = $derived(gameOf(gameCode ?? ""));
-  const lang = $derived(languageOf(gameCode ?? ""));
+  const own = $derived(PAIRS.find((p) => p.pair === target));
+  // The open cartridge is one of the chosen pair.
+  const here = $derived(own?.games.includes(kind) ?? false);
+  const games = $derived(!own ? PAIRS.flatMap((p) => p.games) : here && !both ? [kind] : own.games);
+  const TARGETS = [...PAIRS.map((p) => ({ id: p.pair, name: p.name })), { id: "all", name: "Both" }] as const;
 
   onMount(() => {
     dialog?.showModal();
@@ -78,7 +85,7 @@
         description: description.trim(),
         author: author.trim(),
         version: version.trim(),
-        game: both || kind === "other" ? null : kind,
+        games,
       });
       dialog?.close();
     } catch (e) {
@@ -124,25 +131,29 @@
     </label>
   </div>
   <div class="field">
-    <span>Game</span>
-    <div class="target" class:black={kind === "black"} class:white={kind === "white"}>
-      <span class="swatch"></span>
-      <div>
-        <b>{gameName(kind)}{lang ? ` · ${lang.name}` : ""}</b>
-        <div class="muted small">{gameCode ?? "No ROM"}, from your ROM. The project is built on it.</div>
-      </div>
+    <span>Made for</span>
+    <div class="targets" role="radiogroup" aria-label="Made for">
+      {#each TARGETS as t (t.id)}
+        <label class="target" class:on={target === t.id}>
+          <input type="radio" bind:group={target} value={t.id} />
+          <b>{t.name}</b>
+        </label>
+      {/each}
     </div>
-    {#if kind !== "other"}
-      <div class="works" role="radiogroup" aria-label="Works on">
-        <label><input type="radio" bind:group={both} value={false} /> {kind === "black" ? "Black" : "White"} only</label>
-        <label><input type="radio" bind:group={both} value={true} /> Black and White</label>
-      </div>
-      <p class="muted small">
-        {both
-          ? "Players of both games can install it. Choose this only if it changes nothing that differs between them."
-          : `Players without ${gameName(kind)} see the mod as unavailable.`}
-      </p>
+    {#if own && here}
+      <label class="only"><input type="checkbox" checked={!both} onchange={(e) => (both = !e.currentTarget.checked)} /> Pokémon {shortName(kind)} only</label>
     {/if}
+    <p class="muted small">
+      {#if !own}
+        Settings, rules and code work in all four games. Everything else is edited once per pair, each with its own ROM. Requires eidos 0.3.1.
+      {:else if target === "bw2"}
+        Requires eidos 0.3.1.
+      {:else if here && !both}
+        Players without Pokémon {shortName(kind)} see the mod as unavailable.
+      {:else}
+        Choose this only if the mod changes nothing that differs between the two games.
+      {/if}
+    </p>
   </div>
   <div class="field">
     <span>Folder</span>
@@ -202,43 +213,33 @@
     grid-template-columns: 1fr 1fr;
     gap: 0.75rem;
   }
+  .targets {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 0.5rem;
+  }
   .target {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.5rem;
     padding: 0.6rem 0.75rem;
     border-radius: var(--radius-s);
     background: var(--panel-2);
-    border: 1px solid var(--rim);
+    border: 2px solid var(--rim);
+    cursor: pointer;
+    font-size: 0.9rem;
+    white-space: nowrap;
   }
-  .swatch {
-    width: 2.25rem;
-    height: 2.25rem;
-    border-radius: var(--radius-s);
-    flex: none;
-    background: var(--panel-3);
-    border: 2px solid var(--outline);
+  .target.on {
+    border-color: var(--accent);
   }
-  .black .swatch {
-    background: linear-gradient(160deg, #3a3f4a, #12141a 60%, #2f8fe8);
-  }
-  .white .swatch {
-    background: linear-gradient(160deg, #f7f6fb, #d9d6e8 55%, #ff8a3d);
+  .only {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
   }
   .small {
     font-size: 0.85rem;
-  }
-  .works {
-    display: flex;
-    gap: 1.25rem;
-    margin-top: 0.2rem;
-  }
-  .works label {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-  p.small {
     margin: 0;
   }
   .folder {

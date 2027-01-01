@@ -98,6 +98,7 @@ use crate::ncgr::Ncgr;
 use crate::nclr::Palette;
 use crate::nftr::Font;
 use crate::nscr::Nscr;
+use crate::pair::Pair;
 use crate::project::Project;
 use crate::source::Source;
 use crate::{lz, narc, sound_files};
@@ -207,6 +208,7 @@ pub fn merge_lines(
 /// Serves assets from one data folder, caching archives, fonts and results.
 pub struct Bridge {
     source: Source,
+    pair: Pair,
     /// The open project, whose files and members win over the game's.
     project: Option<Arc<Project>>,
     code: Option<CodeImages>,
@@ -230,6 +232,7 @@ impl Bridge {
         let source = source.into();
         Bridge {
             code: source.code(),
+            pair: source.pair(),
             source,
             project: None,
             sdat: Mutex::new(None),
@@ -259,13 +262,18 @@ impl Bridge {
         self
     }
 
+    /// Which games this is one of.
+    pub fn pair(&self) -> Pair {
+        self.pair
+    }
+
     pub fn project(&self) -> Option<&Arc<Project>> {
         self.project.as_ref()
     }
 
     /// The sound archive, the project's version when it has one.
     pub fn sdat(&self) -> Option<Arc<crate::sdat::Sdat>> {
-        let name = crate::catalog::SOUND_ARCHIVE;
+        let name = self.pair.sound_archive();
         lock(&self.sdat)
             .get_or_insert_with(|| {
                 let bytes = match self.project.as_ref().and_then(|p| p.file(name)) {
@@ -568,6 +576,12 @@ impl Bridge {
                     .iter()
                     .find(|t| t.0 == parts[1])
                     .ok_or_else(|| Error::BadPath(path.to_string()))?;
+                // (the second pair has more items and icons)
+                let len = match (self.pair(), name) {
+                    (Pair::Second, "item_icons") => 639 * 4,
+                    (Pair::Second, "icon_palette") => 756,
+                    _ => len,
+                };
                 let mut bytes = self
                     .code_table(name, len)
                     .ok_or_else(|| Error::Missing("the game's code".to_string()))?;
@@ -994,8 +1008,10 @@ impl Bridge {
         if let Some(a) = lock(&self.archives).get(&arc) {
             return Ok(a.clone());
         }
-        let rel =
-            narc::archive_path(arc).ok_or_else(|| Error::BadPath(format!("archive {arc}")))?;
+        let rel = self
+            .pair()
+            .archive_path(arc)
+            .ok_or_else(|| Error::Missing(format!("archive {arc} is not in this game")))?;
         let bytes = self
             .source
             .read(&rel)
