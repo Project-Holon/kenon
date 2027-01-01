@@ -17,7 +17,7 @@
   import Inspector from "../lib/anim/Inspector.svelte";
   import Preview from "../lib/anim/Preview.svelte";
   import Timeline from "../lib/anim/Timeline.svelte";
-  import { ADD, titleOf } from "../lib/anim/fields";
+  import { ADD, CAMERA_VIEWS, titleOf } from "../lib/anim/fields";
   import { Live } from "../lib/anim/live.svelte";
   import * as m from "../lib/anim/model";
 
@@ -139,8 +139,8 @@
     const s = [...path].reverse().find((x) => t.get(x.id)!.start <= at) ?? path[0];
     return s ? { s, at: Math.min(at - t.get(s.id)!.start, s.stop ? s.end : Infinity) } : null;
   }
-  function add(name: string, args: string[]) {
-    const here = sectionAt(frame);
+  function add(name: string, args: string[], when = frame) {
+    const here = sectionAt(when);
     if (!script || !here) return;
     if (name === "WaitUntilIdle") {
       const [s, id] = m.addWait(script, here.s.id, here.at, args[0]);
@@ -151,7 +151,7 @@
     // Particles start with the file the animation already uses, loaded
     // before them.
     const keys = path.flatMap((x) => x.cmds).filter((c) => c.name === "LoadParticles").map((c) => c.args[0]);
-    const particles = m.track({ name } as m.Cmd) === "particles";
+    const particles = m.track({ name, args } as m.Cmd) === "particles";
     const given = particles ? [keys.at(-1) ?? "161", ...args.slice(1)] : args;
     let s = script;
     if (particles && !keys.length) s = m.add(s, path[0].id, 0, "LoadParticles", ["161"])[0];
@@ -177,13 +177,24 @@
     edit(s);
     select(id, false);
   }
-  const addMenu = (e: MouseEvent) => {
+  /// What can be added: everything, or what goes on one track, at the red
+  /// line or at a frame.
+  const addMenu = (e: MouseEvent, track?: m.Track, when?: number) => {
+    if (readOnly) return;
     const items: Parameters<typeof openMenu>[1] = [];
     let group = "";
+    if (!track || track === "camera") {
+      for (const [label, view] of CAMERA_VIEWS) items.push({ label, run: () => add("CameraToView", ["1", view, "16", "0", "8"], when) });
+      group = "camera";
+    }
+    // The user's are the target's, on the other Pokemon.
+    const own = track === "user" ? "target" : track;
     for (const [t, name, args] of ADD) {
+      if ((own && t !== own) || name === "CameraToView") continue;
       if (group && t !== group) items.push("-");
       group = t;
-      items.push({ label: titleOf(name), run: () => add(name, args) });
+      const given = track === "user" ? [String(m.USER), ...args.slice(1)] : args;
+      items.push({ label: titleOf(name), run: () => add(name, given, when) });
     }
     openMenu(e, items);
   };
@@ -214,7 +225,14 @@
   let measured = $state.raw(new Map<number, number>());
   const total = $derived(Math.max(1, ...[...m.times({ sections: path }, measured).values()].map((t) => t.start + t.length)));
 
-  const begin = () => live.start([960, 540], sound);
+  const SCREENS = "kenon.animScreens";
+  let oneScreen = $state(localStorage.getItem(SCREENS) !== "2");
+  const begin = () => live.start(oneScreen, sound);
+  function setScreens(one: boolean) {
+    oneScreen = one;
+    localStorage.setItem(SCREENS, one ? "1" : "2");
+    begin();
+  }
   onMount(begin);
   $effect(() => {
     if (live.state === "ready")
@@ -430,7 +448,7 @@
       {/each}
       <div class="spacer"></div>
       {#if !readOnly && script}
-        <button onclick={addMenu}>Add</button>
+        <button onclick={(e) => addMenu(e)} disabled={readOnly}>Add</button>
         <button disabled={place === 0} onclick={undo}>Undo</button>
         <button disabled={place >= history.length - 1} onclick={redo}>Redo</button>
         <button disabled={!dirty || busy} onclick={discard}>Discard</button>
@@ -440,7 +458,7 @@
 
     {#if script}
       <div class="top">
-        <Preview bind:this={preview} {live} {frame} {total} {playing} bind:loop bind:speed bind:sound onPlay={toggle} onStep={step} onSeek={seek} onRestart={begin} onWindow={inWindow} />
+        <Preview bind:this={preview} {live} {frame} {total} {playing} bind:loop bind:speed bind:sound {oneScreen} onScreens={setScreens} onPlay={toggle} onStep={step} onSeek={seek} onRestart={begin} onWindow={inWindow} />
         <div class="side">
           <div class="sec-tabs" role="tablist">
             <button role="tab" aria-selected={side === "settings"} onclick={() => showSide("settings")}>Settings</button>
@@ -454,7 +472,7 @@
             {/key}
           {:else}
             <div class="empty">
-              <p class="muted">Select a block on the timeline.</p>
+              <p class="muted">Select a block on the timeline, or add one with + on its row.</p>
               {#if !readOnly}
                 <div class="from">
                   <span class="muted">Replace with the animation of</span>
@@ -466,7 +484,7 @@
           {/if}
         </div>
       </div>
-      <Timeline of="{current}/{variant}" {sounds} sections={path} {measured} {selected} {frame} {readOnly} onSelect={select} onSeek={seek} onMove={moveBy} onStretch={(c, n) => script && edit(m.setLength(script, c, n))} onMenu={blockMenu} />
+      <Timeline of="{current}/{variant}" {sounds} sections={path} {measured} {selected} {frame} {readOnly} onSelect={select} onSeek={seek} onMove={moveBy} onStretch={(c, n) => script && edit(m.setLength(script, c, n))} onMenu={blockMenu} onAdd={addMenu} />
     {:else if current !== null}
       <div class="empty wide">
         <p>{nameOf(current)} has no animation of its own.</p>
@@ -493,6 +511,10 @@
     grid-template-rows: auto minmax(0, 1fr);
     min-height: 0;
     border-right: 2px solid var(--outline);
+    background: var(--panel);
+  }
+  .list-head {
+    padding: 0.7rem 0.8rem 0.5rem;
   }
   .item {
     display: flex;

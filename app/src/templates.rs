@@ -32,9 +32,15 @@ pub struct Listed {
     /// What it holds, by list ("species": 72).
     #[serde(default)]
     pub counts: std::collections::BTreeMap<String, usize>,
-    /// Who the data and pictures are from.
+    /// As a mod's tags: lower case, the first one counts most.
     #[serde(default)]
-    pub credits: Vec<String>,
+    pub tags: Vec<String>,
+    /// The colour behind the cover, "#3f78c9".
+    #[serde(default)]
+    pub color: String,
+    /// The cover's file; the page gets the picture as a data URL.
+    #[serde(default)]
+    pub cover: String,
 }
 
 #[derive(Deserialize)]
@@ -126,19 +132,34 @@ impl Source {
     }
 }
 
+fn picture(png: &[u8]) -> String {
+    let b64 = base64::engine::general_purpose::STANDARD.encode(png);
+    format!("data:image/png;base64,{b64}")
+}
+
 /// The templates there are.
 #[tauri::command]
 pub async fn templates_list(app: tauri::AppHandle) -> Result<Vec<Listed>, String> {
-    let b = Source::new(&app)?.get("index.json", true).await?;
+    let source = Source::new(&app)?;
+    let b = source.get("index.json", true).await?;
     let index: Index = serde_json::from_slice(&b).map_err(|e| format!("index.json: {e}"))?;
     if index.format != templates::FORMAT {
         return Err("These templates need a newer kenon.".into());
     }
-    Ok(index
-        .templates
-        .into_iter()
-        .filter(|t| safe(&t.id))
-        .collect())
+    let mut out = Vec::new();
+    for mut t in index.templates.into_iter().filter(|t| safe(&t.id)) {
+        t.cover = match source.get(&t.cover, true).await {
+            Ok(b) => picture(&b),
+            Err(_) => String::new(),
+        };
+        // It goes into the page's style.
+        let hex = t.color.strip_prefix('#').unwrap_or_default();
+        if hex.len() != 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+            t.color.clear();
+        }
+        out.push(t);
+    }
+    Ok(out)
 }
 
 /// A template as the page shows it.
@@ -185,13 +206,9 @@ pub async fn template_open(
             .iter()
             .map(|s| s.entry.key.clone())
             .chain(t.forms.iter().map(|f| f.entry.key.clone()))
+            .chain(t.items.iter().map(|i| format!("items/{}", i.key)))
             .collect(),
-        sheet: sheet.map(|b| {
-            format!(
-                "data:image/png;base64,{}",
-                base64::engine::general_purpose::STANDARD.encode(b)
-            )
-        }),
+        sheet: sheet.map(|b| picture(&b)),
         have: have(&state),
         template: t,
     })

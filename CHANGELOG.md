@@ -4,27 +4,38 @@
 
 ### Black 2 and White 2
 - **Mods for Black 2 and White 2**: `New project` asks which games a mod is for: Black and White, Black 2 and White 2, or both. A mod for both has a part for each pair, edited with its own ROM. Requires eidos 0.3.1.
-- **Editing**: Pokémon, moves, items, abilities, trainers, wild encounters, trades, sprites, icons, characters, walking sprites, textures, particles, music, sound effects and text. Maps, scripts, shops, starters, types, battle gimmicks, 3D models, new entries and `.nds` export are for Black and White only.
+- **Editing**: Added editing for Pokémon, moves, items, abilities, trainers, wild encounters, trades, sprites, icons, characters, walking sprites, textures, particles, music, sound effects and text. Maps, scripts, shops, starters, types, battle gimmicks, 3D models, new entries and `.nds` export are for Black and White only.
 - **ROM Hacks**: `Open a project` reads Black 2 and White 2 hacks, and hacks shared as a whole `.nds` ROM for all four games.
 
 ### Templates
-- **Later Generations**: Added `Templates`: 376 Pokémon, their forms, Mega Evolutions and Gigantamax forms, 375 moves, 151 abilities and 275 items of generations 6 to 9, with stats, learnsets, evolutions, sprites, icons, walking sprites, cries, animations and names in five languages. Pick single entries or whole lists, for a new project or an open one.
-- **Conflicts**: Names and numbers the mod already uses are listed before anything is added.
-- **Fixed Numbers**: Template entries have the same number in every mod.
-- **Walking Sprites**: Templates include walking sprites for Victini to Genesect.
+- **Later Generations**: Added `Templates`: 376 Pokémon, their forms, Mega Evolutions and Gigantamax forms, 375 moves, 151 abilities and 275 items from generations 6 to 9, with stats, learnsets, evolutions, sprites, icons, walking sprites, cries, animations and names in five languages. Pick single entries or whole lists, for a new project or an open one.
+- **Conflicts**: Added a check that lists names and numbers the mod already uses before anything is added.
+- **Fixed Numbers**: Gave template entries the same number in every mod.
+- **Walking Sprites**: Added walking sprites for Victini to Genesect to Templates.
 
 ### Move Animations
-- **Timeline**: Added `Move animations`: camera, Pokémon, particles, background and sound on separate tracks, with settings by name, undo, and the script as text beside it.
-- **Live Battle**: The animation plays in the page, with any two Pokémon, place, hour, season, weather and terrain, and frame-by-frame steps. Requires eidos 0.3.2.
+- **Timeline**: Added `Moves > Animations`: camera, Pokémon, particles, background and sound on separate tracks, with settings by name, undo, and the script as text beside it. Each row has a `+` with what it can hold, from camera moves to particles.
+- **Live Battle**: Added in-page animation playback with any two Pokémon, place, hour, season, weather and terrain, plus frame-by-frame steps on one screen or two. Requires eidos 0.3.2.
 
 ### History
-- **One Line of Saves**: Added `History`: every save is a point with the changes it made, and the mod can go back to any of them. Works for existing mods from the first time they open.
+- **One Line of Saves**: Added `History` beside the change count: every save is a point with the changes it made, and you can go back to any of them. Works for existing mods from the first time they open.
+
+### Sidebar and Top Bar
+- **One Row per Subject**: Grouped battle sprites, icons, walking sprites, footprints and cries as tabs under `Pokémon`, animations and particles under `Moves`, and sprites under `Trainers`. Related pages sit together in one order, and change lists follow the same order.
+- **Changing Things Where They Are**: Added a `Change` button to trainer sprites, put walking sprites on each Pokémon's `Pictures` tab, and made wild encounters open on their map and go back.
+- **Find a Page**: Added a sidebar search (`Ctrl+K`) that also matches words like "shiny" or "tileset".
+- **Top Bar**: Reduced to one slim line. `History` is beside the change count, `Export` holds both formats, and the text language, theme and menu sounds are under `Preferences`.
+
+### Docs
+- **Beginner Guides**: Added `Guides` to the top bar. It opens to the guide for the current page. Nineteen guides cover Pokémon, Mega Evolution, effects, groups of moves, move animations, wild and shiny Pokémon, trainers, boss battles, maps, scripts, flags, textures, options, a Nuzlocke, field moves, common questions, testing and sharing.
+- **Rules Guide**: Added `docs/rules.md` and the pages `Your first rule` and `When a rule does nothing` in `Rules > Docs`. Removed limits from `Not possible yet` that no longer apply.
 
 ### World
-- **New Trainers**: `New` on the Trainers page adds a trainer with a party, speech and sprite of its own, up to 364 of them.
+- **New Trainers**: Added `New` on the Trainers page to create a trainer with its own party, speech and sprite, up to 364 of them.
 - **Flags**: Added a page with every flag, its name, the scripts and people that use it, and the free ones. Flags 1 to 99 are marked as cleared each time a map is entered.
-- **Invisible Characters**: `Invisible` in the character list places a person the player cannot see but can talk to.
-- **Pickup and Hidden Finds**: Added a page for Pickup's items by level, the items of dust clouds and bridge shadows, how often shaking grass and the other spots appear, and what Hidden Grottoes hold and how often they refill. Requires eidos 0.3.2.
+- **People on Other Maps**: Added pasting people, signs and triggers on any map, with their own script and its text. Pasting on another map used to copy a different person.
+- **Invisible Characters**: Added `Invisible` to the character list to place a person the player cannot see but can talk to.
+- **Pickup and Hidden Finds**: Added a page for Pickup items by level, items from dust clouds and bridge shadows, how often shaking grass and the other spots appear, and what Hidden Grottoes hold and how often they refill. Requires eidos 0.3.2.
 
 ### ROM Hack Import
 - **Code Changes**: Converts TM and HM moves, item icons, Pokémon icon palettes, the type chart, added types, battle music by trainer class, moves with another move's effect or none, shiny odds, shiny locks, forgettable HMs, Triple Kick's power, Pickup items, special spots and Hidden Grottoes into the mod's own tables and rules. Works with hacks of every language.
@@ -34,19 +45,23 @@
 
 ### Pokémon and Moves
 - **In Battle Values**: The value an effect has without a change names the move, ability or item it comes from, and general effects such as `Stat multiplier` no longer show one.
-- **More Ways to Evolve**: Added level, item and trade evolutions with conditions: friendship, held item, known move, time, rain, place, party, gender, nature and chance. Forms have their own, on their `Forms` tab. Requires eidos 0.3.2.
-- **Longer Level-Up Lists**: A Pokémon can learn up to 63 moves by level, up from 25. More than 25 require eidos 0.3.2, and an exported `.nds` ROM keeps the last 25.
+- **More Ways to Evolve**: Added level, item and trade evolutions with conditions: friendship, held item, known move, time, rain, place, party, gender, nature and chance. Forms have their own on their `Forms` tab. Requires eidos 0.3.2.
+- **Longer Level-Up Lists**: Raised the level-up learnset limit from 25 to 63 moves per Pokémon. More than 25 require eidos 0.3.2, and an exported `.nds` ROM keeps the last 25.
 - **Trainer Animations**: Trainer front sprites take a GIF or separate frames, as Pokémon do.
 - **Terrain Pictures**: Terrains take one of the game's effect backgrounds or a PNG.
 - **Removing Entries**: Removing a Pokémon, move, item or ability no longer renumbers the ones after it.
-- **Footprints**: Renamed the page that was called `Pokedex icons`.
+- **Footprints**: Renamed the `Pokedex icons` page.
+- **Moves of the Earlier Stage**: Added `Copy from` to fill a Pokémon's empty level-up list or empty TM and HM list from its pre-evolution.
 - **Moves Without an Effect**: Added `None (no battle effect)` under `In battle`.
 
+### Editing
+- **Paste**: Fixed the right-click `Paste` asking for permission to read the clipboard.
+
 ### Testing
-- **Test Options**: `Test options` sets up the test save before `Test in game`: the party with forms, moves and items, a wild or trainer battle to start in, the Bag, money, badges, the National Pokédex, flags, and the date and time.
+- **Test Options**: Added `Options` beside `Test in game` to set up the test save: the party with forms, moves and items, a wild or trainer battle to start in, the Bag, money, badges, the National Pokédex, flags, and the date and time.
 
 ### Mods
-- **Rules and Tables by Name**: Added a picking view: events, conditions, actions, Pokémon, moves, items, areas and settings are chosen from lists. `Pick` and `Text` switch between both views of the same file at any time.
+- **Rules and Tables by Name**: Added a picker view where you choose events, conditions, actions, Pokémon, moves, items, areas and settings from lists. `Pick` and `Text` switch between both views of the same file at any time.
 - **Choice Settings**: Each value shows the number a rule reads, from 0.
 
 ## 0.4.1
@@ -81,7 +96,7 @@ Adds painting on the game's textures, mesh editing and import, terrain editing, 
 - **Battle Music**: Added a battle song for a single trainer. Requires eidos 0.3.1.
 
 ### Export
-- **DS ROM (experimental)**: Added `Export .nds`. New Pokémon, moves, items, abilities, types, TMs and overworld characters go into the game's own code. The dialog lists what the ROM leaves out.
+- **DS ROM (experimental)**: Added `Export > ROM (.nds)`. New Pokémon, moves, items, abilities, types, TMs and overworld characters go into the game's own code. The dialog lists what the ROM leaves out.
 - **Rules in the ROM**: Rules run in the exported game. A rule that sends a Pokémon to a closed PC box opens the boxes.
 - **Mega Evolution, Terastallization, Dynamax and Z-Moves in the ROM**: `R` arms one on the move menu.
 - **Mod Code in the ROM**: C code in `src/` is compiled for the DS, custom script commands included. The dialog names the calls that do nothing in a ROM. Requires the compiler from the Code page.

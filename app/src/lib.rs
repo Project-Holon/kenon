@@ -1520,6 +1520,28 @@ fn evolution_ways(
     })
 }
 
+/// The clipboard's text, for Paste in the menus. An empty or other kind of
+/// clipboard gives nothing.
+#[tauri::command]
+fn clipboard_text() -> Result<String, String> {
+    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    match clipboard.get_text() {
+        Ok(text) => Ok(text),
+        Err(arboard::Error::ContentNotAvailable) => Ok(String::new()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// The species that evolves into this one.
+#[tauri::command]
+async fn species_before(
+    state: State<'_, AppState>,
+    species: usize,
+) -> Result<Option<usize>, String> {
+    let bridge = state.need_bridge()?;
+    Ok(kenon_core::evolutions::before(&bridge, species))
+}
+
 #[tauri::command]
 fn set_evolution_ways(
     state: State<AppState>,
@@ -3743,6 +3765,7 @@ async fn move_types(state: State<'_, AppState>) -> Result<Vec<u8>, String> {
 #[tauri::command]
 async fn copy_event(
     state: State<'_, AppState>,
+    from: usize,
     zone: usize,
     kind: String,
     index: usize,
@@ -3750,7 +3773,8 @@ async fn copy_event(
     z: i32,
 ) -> Result<usize, String> {
     let bridge = state.need_bridge()?;
-    kenon_core::zonemap::copy_event(&bridge, zone, &kind, index, x, z).map_err(|e| e.to_string())
+    kenon_core::zonemap::copy_event_to(&bridge, from, &kind, index, zone, x, z)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -4328,16 +4352,39 @@ fn update_mode() -> &'static str {
     }
 }
 
-/// Opens the newest release's page in the browser. Only the Linux packages
-/// need it.
-#[tauri::command]
-fn open_latest_release() -> Result<(), String> {
-    const PAGE: &str = "https://github.com/Project-Holon/kenon/releases/latest";
-    std::process::Command::new("xdg-open")
-        .arg(PAGE)
+/// Opens a page of the project's repositories in the browser. `page` is what
+/// comes after the organisation's address, in plain letters.
+fn open_page(page: &str) -> Result<(), String> {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "/._#-".contains(c);
+    if !page.chars().all(plain) || page.contains("..") {
+        return Err(format!("{page} is not a page of the project"));
+    }
+    let address = format!("https://github.com/Project-Holon/{page}");
+    let mut open = if cfg!(windows) {
+        let mut c = std::process::Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    } else if cfg!(target_os = "macos") {
+        std::process::Command::new("open")
+    } else {
+        std::process::Command::new("xdg-open")
+    };
+    open.arg(&address)
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("could not open {PAGE}: {e}"))
+        .map_err(|e| format!("could not open {address}: {e}"))
+}
+
+/// The newest release. Only the Linux packages need it.
+#[tauri::command]
+fn open_latest_release() -> Result<(), String> {
+    open_page("kenon/releases/latest")
+}
+
+/// A page that a guide links to.
+#[tauri::command]
+fn open_docs(page: String) -> Result<(), String> {
+    open_page(&page)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -4440,6 +4487,7 @@ pub fn run() {
             app_status,
             update_mode,
             open_latest_release,
+            open_docs,
             set_rom,
             new_project,
             set_pair,
@@ -4629,6 +4677,8 @@ pub fn run() {
             flags,
             evolution_ways,
             set_evolution_ways,
+            species_before,
+            clipboard_text,
             timeline::history_record,
             timeline::history_list,
             timeline::history_changed,

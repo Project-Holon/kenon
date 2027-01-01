@@ -18,6 +18,7 @@
     onMove,
     onStretch,
     onMenu,
+    onAdd,
   }: {
     /// The move and variant shown: a new one is zoomed to fit.
     of: string;
@@ -33,6 +34,8 @@
     onMove: (id: number, by: number) => void;
     onStretch: (c: Cmd, frames: number) => void;
     onMenu: (e: MouseEvent, id: number) => void;
+    /// Asks for a new block on a track, at the red line or at a frame.
+    onAdd: (e: MouseEvent, track: Track, at?: number) => void;
   } = $props();
 
   /// Pixels a frame takes.
@@ -48,6 +51,9 @@
     fitted = of;
     zoom = Math.min(12, Math.max(1.5, (room - 112 - 60) / total));
   });
+  /// Rows with nothing on them are there too, to add to.
+  const ALWAYS = new Set<Track>(["camera", "user", "target", "particles", "background", "sound"]);
+  const CAN_ADD = new Set<Track>([...ALWAYS, "flow"]);
   interface Block {
     c: Cmd;
     start: number;
@@ -69,9 +75,9 @@
         (by.get(track(c)) ?? by.set(track(c), []).get(track(c))!).push({ c, start: t.start + c.at + delay(c), len, lane: 0, wide, text });
       }
     }
-    return TRACKS.filter((t) => by.has(t.id)).map((t) => {
+    return TRACKS.filter((t) => by.has(t.id) || ALWAYS.has(t.id)).map((t) => {
       const ends: number[] = [];
-      const blocks = by.get(t.id)!.sort((a, b) => a.start - b.start);
+      const blocks = (by.get(t.id) ?? []).sort((a, b) => a.start - b.start);
       for (const b of blocks) {
         const x = b.start * zoom;
         let lane = ends.findIndex((e) => e <= x);
@@ -79,7 +85,7 @@
         ends[lane] = x + b.wide + 3;
         b.lane = lane;
       }
-      return { ...t, blocks, lanes: ends.length };
+      return { ...t, blocks, lanes: Math.max(1, ends.length) };
     });
   });
   const waits = $derived(
@@ -169,8 +175,11 @@
       </div>
 
       {#each tracks as t (t.id)}
-        <div class="name">{t.label}</div>
-        <div class="lane" style="height: {t.lanes * ROW + 4}px" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && onSelect(null, false)}>
+        <div class="name track">
+          <span>{t.label}</span>
+          {#if !readOnly && CAN_ADD.has(t.id)}<button class="plus" aria-label="Add to {t.label}" title="Add at the red line" onclick={(e) => onAdd(e, t.id)}>+</button>{/if}
+        </div>
+        <div class="lane" style="height: {t.lanes * ROW + 4}px" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && onSelect(null, false)} oncontextmenu={(e) => e.target === e.currentTarget && CAN_ADD.has(t.id) && onAdd(e, t.id, frameAt(e.clientX))} ondblclick={(e) => e.target === e.currentTarget && CAN_ADD.has(t.id) && onAdd(e, t.id, frameAt(e.clientX))}>
           {#each t.blocks as b (b.c.id)}
             <button
               class="block {t.id}"
@@ -229,6 +238,22 @@
     font-size: 0.82rem;
     color: var(--muted);
     border-bottom: 1px solid var(--rim);
+  }
+  .track {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 0.35rem 0 0.6rem;
+  }
+  .plus {
+    display: grid;
+    place-items: center;
+    width: 1.3rem;
+    height: 1.3rem;
+    padding: 0;
+    border-radius: var(--radius-s);
+    font-size: 1rem;
+    line-height: 1;
   }
   .corner {
     top: 0;

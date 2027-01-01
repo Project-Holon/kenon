@@ -7,9 +7,11 @@ code as its own pages, so each one can be edited like any other.
 The app reads templates from a repository (`HOME` in `app/src/templates.rs`).
 `KENON_TEMPLATES` names a local folder instead.
 
-    index.json            the templates: id, name, description, counts, credits
+    index.json            the templates: id, name, description, tags, color, cover, counts
     <id>.json             one template
-    <id>.png              its icons in one picture, 32 a row, 32x32 each
+    <id>.png              its icons in one picture, 32 a row, 32x32 each:
+                          the Pokémon, the forms, then the items
+    <id>-cover.png        the picture on its card, 320x120, see-through
     pics/<key>/<file>     an entry's pictures and cry
     pics/walking/<file>   walking sprites for Pokémon of the game
 

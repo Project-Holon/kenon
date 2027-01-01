@@ -42,7 +42,9 @@ export interface Listed {
   name: string;
   description: string;
   counts: Record<string, number>;
-  credits: string[];
+  tags: string[];
+  color: string;
+  cover: string;
 }
 export interface Shown {
   template: Template;

@@ -315,6 +315,9 @@ export function detail(c: Cmd): string {
   }
 }
 
+/// The camera moves most animations use, each with its view.
+export const CAMERA_VIEWS: [string, string][] = [["Camera to the target", "11"], ["Camera to the user", "9"], ["Camera to the whole field", "8"]];
+
 /// The commands the Add menu offers, by track, with what the game's own
 /// animations give them most often.
 export const ADD: [Track, string, string[]][] = [

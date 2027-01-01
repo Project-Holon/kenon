@@ -63,9 +63,12 @@ export function itemIcon(item: number): string | null {
   return asset(`preview/25:${tile}/25:${pal}?cells=1`);
 }
 
-export function trainerClassIcon(cls: number): string | null {
+/// The sprite of a trainer class: its place among the front sprites.
+export const trainerGraphicOf = (cls: number): number | undefined => state.trainerGraphic[cls];
+
+export function trainerClassIcon(cls: number, version = 0): string | null {
   const g = state.trainerGraphic[cls];
-  return g === undefined ? null : asset(`preview/72:${8 * g}/72:${8 * g + 7}?cells=2`);
+  return g === undefined ? null : asset(`preview/72:${8 * g}/72:${8 * g + 7}?cells=2`, version);
 }
 
 /// A trainer's sprite, through its class.

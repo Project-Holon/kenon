@@ -1,3 +1,9 @@
+<script lang="ts" module>
+  // The person, sign, warp or trigger that was copied and its map. It stays
+  // when another map or page opens.
+  let eventClip: { zone: number; ev: { kind: string; index: number; x: number; z: number } } | null = null;
+</script>
+
 <script lang="ts">
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
@@ -26,12 +32,15 @@
   let {
     zone,
     zones = [],
+    first = "main",
     readOnly,
     onBack,
     onSaved,
   }: {
     zone: number;
     zones?: { id: number; label: string }[];
+    /// The tab it opens on.
+    first?: string;
     readOnly: boolean;
     onBack: () => void;
     onSaved: () => void;
@@ -248,7 +257,12 @@
   // Bumped when placed models change, so the picture is drawn again.
   let renderStamp = $state(0);
   // The side panel's tab, per what is selected.
-  let ptab = $state("main");
+  // svelte-ignore state_referenced_locally
+  let ptab = $state(first);
+  // The map it was opened on keeps the tab that was asked for.
+  // svelte-ignore state_referenced_locally
+  const opened = zone;
+  const home = () => (current === opened ? first : "main");
   // Only a different selection resets it; a reload of the same one keeps it.
   const selKey = $derived(
     picked ? `e:${picked.kind}:${picked.index}` : pickedProp ? `p:${pickedProp.chunk}:${pickedProp.index}` : "",
@@ -332,7 +346,7 @@
   $effect(() => {
     if (selKey !== lastKey) {
       lastKey = selKey;
-      ptab = "main";
+      ptab = selKey ? "main" : home();
       edits = {};
       spritePicker = false;
     }
@@ -436,7 +450,6 @@
   let space = $state(false);
   let audio: HTMLAudioElement | null = null;
   let clip: { w: number; h: number; cells: [number, number][] } | null = null;
-  let eventClip: MapEvent | null = null;
 
   // What the pointer is doing.
   let drag = $state<
@@ -1196,14 +1209,15 @@
     }
   }
 
-  async function duplicate(ev: MapEvent, p?: Pt) {
+  async function duplicate(ev: { kind: string; index: number; x: number; z: number }, p?: Pt, from = current) {
     if (readOnly || !map) return;
     busy = true;
     try {
       const to = p ?? { x: Math.min(map.width - 1, ev.x + 1), z: ev.z };
-      const index = await invoke<number>("copy_event", { zone: current, kind: ev.kind, index: ev.index, x: to.x, z: to.z });
-      undo = [...undo.slice(-99), { t: "add", kind: ev.kind, index }];
+      const index = await invoke<number>("copy_event", { from, zone: current, kind: ev.kind, index: ev.index, x: to.x, z: to.z });
+      undo = [...undo.slice(-99), { t: "add", kind: ev.kind as Kind, index }];
       play("decide");
+      if (from !== current && ev.kind !== "warp") toast("Check its script: it may name characters of the other map.");
       await load();
       picked = map!.events.find((e) => e.kind === ev.kind && e.index === index) ?? null;
       onSaved();
@@ -1498,7 +1512,7 @@
     sel = null;
     pickGround = null;
     stale = false;
-    ptab = "main";
+    ptab = home();
     undo = [];
     renderOk = true;
     audio?.pause();
@@ -1536,7 +1550,7 @@
       return;
     }
     if (mod && k === "c") {
-      if (picked) eventClip = picked;
+      if (picked) eventClip = { zone: current, ev: picked };
       else if (sel) {
         const cells: [number, number][] = [];
         for (let z = sel.z; z < sel.z + sel.h; z++)
@@ -1549,7 +1563,7 @@
     }
     if (mod && k === "v" && hover && !readOnly) {
       const h = hover;
-      if (eventClip) duplicate(eventClip, h);
+      if (eventClip) duplicate(eventClip.ev, h, eventClip.zone);
       else if (clip) {
         const c = clip;
         const list: TileWrite[] = [];
@@ -1752,7 +1766,7 @@
     if (scriptOf(ev) || ev.trainer !== null) items.push({ label: "What it says", run: () => (ptab = "says") });
     if (items.length) items.push("-");
     items.push(
-      { label: "Copy", hint: "Ctrl+C", run: () => ((eventClip = ev), (clip = null)) },
+      { label: "Copy", hint: "Ctrl+C", run: () => ((eventClip = { zone: current, ev }), (clip = null)) },
       { label: "Duplicate", hint: "Ctrl+D", disabled: readOnly, run: () => duplicate(ev) },
       { label: "Copy position", run: () => copyText(coords(ev.x, ev.z)) },
     );
@@ -1789,7 +1803,7 @@
       if (!readOnly) {
         items.push("-");
         for (const [a, label] of ADDS) items.push({ label: `Add ${label.toLowerCase()} here`, run: () => (a === "prop" ? addProp(p) : addEvent(a, p)) });
-        if (eventClip) items.push({ label: "Paste", hint: "Ctrl+V", run: () => duplicate(eventClip!, p) });
+        if (eventClip) items.push({ label: "Paste", hint: "Ctrl+V", run: () => duplicate(eventClip!.ev, p, eventClip!.zone) });
       }
       items.push("-");
     }
@@ -2779,6 +2793,7 @@
         </section>
         {:else if ptab === "wild"}
           {#if map.zone.encounters !== null}
+            <button class="quiet" onclick={() => window.dispatchEvent(new CustomEvent("kenon:open", { detail: { category: "encounters", index: map!.zone.encounters } }))}>Open in Wild encounters</button>
             {#key map.zone.encounters}
               <WildEditor index={map.zone.encounters} {readOnly} {onSaved} />
             {/key}

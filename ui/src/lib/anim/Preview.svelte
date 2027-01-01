@@ -24,6 +24,8 @@
     onSeek,
     onRestart,
     onWindow,
+    oneScreen,
+    onScreens,
   }: {
     live: Live;
     frame: number;
@@ -39,6 +41,9 @@
     onRestart: () => void;
     /// Plays the saved move in eidos's own window.
     onWindow: () => void;
+    /// The battle as on one screen, or the top one of the DS's two.
+    oneScreen: boolean;
+    onScreens: (one: boolean) => void;
   } = $props();
 
   let canvas = $state<HTMLCanvasElement | null>(null);
@@ -176,6 +181,10 @@
       {#each [1, 0.5, 0.25] as s}<option value={String(s)}>{s * 100}%</option>{/each}
     </select>
     <label class="check"><input type="checkbox" bind:checked={sound} onchange={onRestart} /> Sound</label>
+    <select aria-label="Screens" value={oneScreen ? "1" : "2"} onchange={(e) => onScreens(e.currentTarget.value === "1")}>
+      <option value="1">One screen</option>
+      <option value="2">Two screens</option>
+    </select>
   </div>
 
   <div class="set">
@@ -198,10 +207,12 @@
     {/each}
     <div class="where">
       <SearchSelect value={scene.zone ?? -1} options={[[-1, "Plain field"], ...zones]} label="Place" onchange={(v) => sendScene({ zone: v < 0 ? null : v })} />
-      <select aria-label="View" value={scene.view} onchange={(e) => sendScene({ view: e.currentTarget.value })}>
-        <option value="map">Real map</option>
-        <option value="original">Original</option>
-      </select>
+      {#if oneScreen}
+        <select aria-label="View" value={scene.view} onchange={(e) => sendScene({ view: e.currentTarget.value })}>
+          <option value="map">Real map</option>
+          <option value="original">Original</option>
+        </select>
+      {/if}
       <select aria-label="User" bind:value={side}>
         <option value={0}>You attack</option>
         <option value={1}>Foe attacks</option>
@@ -243,9 +254,9 @@
     cursor: move;
   }
   canvas {
-    max-width: 100%;
-    max-height: 100%;
-    aspect-ratio: 16 / 9;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
   }
   .hidden {
     visibility: hidden;

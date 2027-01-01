@@ -1504,3 +1504,63 @@ fn dump_text_for_tokens() {
     eprintln!("{} banks", all.len());
     std::fs::write(out, serde_json::to_string(&all).unwrap()).unwrap();
 }
+
+/// A person copied to another map brings their own script and its messages,
+/// and has a number nobody there has. A trainer keeps the shared script.
+#[test]
+fn a_person_is_copied_to_another_map() {
+    use kenon_core::{bridge::Bridge, project::Project, rom::Rom, scriptfiles, scripts, zonemap};
+    let Some(path) = std::env::var_os("KENON_ROM") else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::create(&dir.path().join("m"), "Test", None).unwrap();
+    let bridge = Bridge::new(Rom::open(path.as_ref()).unwrap()).with_project(Some(project.into()));
+    let (from, to) = (389, 319);
+    let script = scriptfiles::add_script(&bridge, from, "Say(0)\nWaitKey()\nend").unwrap();
+    let values = [("eventId".to_string(), i64::from(script.id))].into();
+    zonemap::save_event(&bridge, from, "npc", 0, &values).unwrap();
+    let before = zonemap::zone_map(&bridge, to).unwrap();
+    let index = zonemap::copy_event_to(&bridge, from, "npc", 0, to, 4, 4).unwrap();
+    let after = zonemap::zone_map(&bridge, to).unwrap();
+    let value = |map: &zonemap::ZoneMap, i: usize, key: &str| {
+        let e = map.events.iter().find(|e| e.kind == "npc" && e.index == i);
+        e.unwrap()
+            .values
+            .iter()
+            .find(|v| v.key == key)
+            .unwrap()
+            .value
+    };
+    assert_eq!(after.events.len(), before.events.len() + 1);
+    let id = value(&after, index, "eventId") as u16;
+    let (file, bank, _) = scripts::locate(&bridge, to, id).unwrap().unwrap();
+    assert_eq!(
+        (file, bank),
+        scripts::zone_script_file(&bridge, to).unwrap()
+    );
+    let number = value(&after, index, "objId");
+    assert!((0..index).all(|i| value(&after, i, "objId") != number));
+    // Trainer 1 of this map goes to the first one as he is.
+    let jimmy = before.events.iter().find(|e| e.trainer == Some(1)).unwrap();
+    let copy = zonemap::copy_event_to(&bridge, to, "npc", jimmy.index, from, 5, 5).unwrap();
+    let map = zonemap::zone_map(&bridge, from).unwrap();
+    assert_eq!(value(&map, copy, "eventId"), 3001);
+}
+
+/// The Pokemon a copy of moves is taken from.
+#[test]
+fn what_evolves_into_a_species() {
+    let Some(root) = data_root() else {
+        return;
+    };
+    let bridge = kenon_core::bridge::Bridge::new(root);
+    let before = |species| kenon_core::evolutions::before(&bridge, species);
+    // Charmeleon, Pikachu, Leafeon and Snorlax, and two that nothing becomes.
+    assert_eq!(before(5), Some(4));
+    assert_eq!(before(25), Some(172));
+    assert_eq!(before(470), Some(133));
+    assert_eq!(before(1), None);
+    assert_eq!(before(143), Some(446));
+    assert_eq!(before(649), None);
+}

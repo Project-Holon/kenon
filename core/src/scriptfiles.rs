@@ -384,8 +384,19 @@ pub fn add_script(bridge: &Bridge, zone: usize, text: &str) -> Result<NewScript,
 /// and lists it uses and its messages, so that a change to the copy changes
 /// nothing else. The event keeps its old id until it is given the new one.
 pub fn copy_script(bridge: &Bridge, zone: usize, id: u16) -> Result<NewScript, Error> {
+    copy_script_to(bridge, zone, id, zone)
+}
+
+/// The same into the file of another zone, `zone`: script `id` as an event of
+/// `home` runs it.
+pub fn copy_script_to(
+    bridge: &Bridge,
+    home: usize,
+    id: u16,
+    zone: usize,
+) -> Result<NewScript, Error> {
     let gone = || Error::Missing(format!("script {id}"));
-    let (from, from_bank, index) = scripts::locate(bridge, zone, id)?.ok_or_else(gone)?;
+    let (from, from_bank, index) = scripts::locate(bridge, home, id)?.ok_or_else(gone)?;
     let source = tree_of(bridge, from)?;
     let (file, bank, mut tree, new) = own_file(bridge, zone)?;
     let number = index as u16 + 1;

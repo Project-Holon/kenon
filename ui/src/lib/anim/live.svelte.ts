@@ -36,7 +36,13 @@ export class Live {
   #reading = false;
   canvas: HTMLCanvasElement | null = null;
 
-  async start(size: [number, number], sound: boolean) {
+  /// With two screens eidos draws both DS screens side by side, and the left
+  /// half, the battle, is shown.
+  #half = false;
+
+  async start(oneScreen: boolean, sound: boolean) {
+    this.#half = !oneScreen;
+    const [width, height] = oneScreen ? [960, 540] : [1440, 540];
     this.state = "starting";
     this.why = "";
     this.#seen = 0;
@@ -50,7 +56,7 @@ export class Live {
         else this.#hear(e.payload.line);
       });
       this.#run = "";
-      this.#run = await invoke<string>("live_start", { width: size[0], height: size[1], sound });
+      this.#run = await invoke<string>("live_start", { width, height, oneScreen, sound });
       this.#draw();
     } catch (e) {
       this.state = "failed";
@@ -155,8 +161,9 @@ export class Live {
         if (b.byteLength < 16 || !this.canvas) return;
         const [number, w, h, frame] = new Uint32Array(b, 0, 4);
         this.#seen = number;
-        if (this.canvas.width !== w || this.canvas.height !== h) {
-          this.canvas.width = w;
+        const shown = this.#half ? w / 2 : w;
+        if (this.canvas.width !== shown || this.canvas.height !== h) {
+          this.canvas.width = shown;
           this.canvas.height = h;
         }
         this.canvas.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(b, 16, w * h * 4), w, h), 0, 0);

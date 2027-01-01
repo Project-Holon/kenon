@@ -9,7 +9,7 @@
 //! A species may have several lines; eidos tries them in order, before the
 //! game's rows.
 
-use crate::project::Project;
+use crate::{bridge::Bridge, project::Project};
 
 const TABLE: &str = "evolutions";
 
@@ -46,6 +46,24 @@ fn text(project: &Project) -> String {
 /// The mod's lines: species, target, and when it happens.
 pub fn all(project: &Project) -> Vec<(Id, Id, String)> {
     text(project).lines().filter_map(parse).collect()
+}
+
+/// What evolves into a species, by the game's rows or the mod's lines: the
+/// first one, or None.
+pub fn before(bridge: &Bridge, species: usize) -> Option<usize> {
+    let count = bridge.member_count(crate::romtables::EVOLUTIONS).ok()?;
+    let by_row = |&from: &usize| {
+        from != species
+            && crate::romtables::evolves_to(bridge, from)
+                .iter()
+                .any(|&to| usize::from(to) == species)
+    };
+    (1..count).find(by_row).or_else(|| {
+        all(bridge.project()?)
+            .into_iter()
+            .find(|((from, _), (to, _), _)| *to == species && *from != species)
+            .map(|((from, _), ..)| from)
+    })
 }
 
 fn write(project: &Project, lines: &[String]) -> Result<(), String> {

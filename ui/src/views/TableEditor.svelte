@@ -4,7 +4,7 @@
   import { play } from "../lib/sfx";
   import VirtualList from "../lib/VirtualList.svelte";
   import SearchSelect from "morphe/SearchSelect.svelte";
-  import { enumIcon, itemIcon, loadIcons, moveIcon, reloadIcons, speciesIcon, trainerClassIcon, trainerIcon } from "../lib/icons.svelte";
+  import { enumIcon, itemIcon, loadIcons, moveIcon, reloadIcons, speciesIcon, trainerClassIcon, trainerGraphicOf, trainerIcon } from "../lib/icons.svelte";
   import { debounced, forget } from "morphe/cache.svelte";
   import ContentDialog from "../lib/ContentDialog.svelte";
   import SpriteSize from "../lib/SpriteSize.svelte";
@@ -32,9 +32,11 @@
 
   // The species fields MachineGrid shows as checkboxes.
   const MACHINE_KEYS = ["tmFlags1", "tmFlags2", "tmFlags3", "tmFlags4", "tutorFlags"];
-  import { asset, changedMembers, revert } from "../lib/backend";
+  import { asset, changedMembers, namedSheets, revert } from "../lib/backend";
   import { copyText, guarded, openInFiles, saveMember } from "../lib/exporter";
   import { keepNative, openMenu, toast } from "morphe/menu.svelte";
+  import { editAnimation } from "../lib/battleAnimation";
+  import { pictureMenu } from "../lib/graphicsMenu";
   import { invoke } from "@tauri-apps/api/core";
   import { open as openFile } from "@tauri-apps/plugin-dialog";
   import {
@@ -330,6 +332,35 @@
     if (rs.every((r) => r === null)) error = failed ?? "Could not read this entry.";
   }
 
+  // The Pokemon that evolves into this one: an empty list of moves or TMs can
+  // start as a copy of its list.
+  let before = $state<number | null>(null);
+  $effect(() => {
+    const id = current;
+    void version;
+    before = null;
+    if (tables[0] !== "species" || id === null || readOnly) return;
+    invoke<number | null>("species_before", { species: id })
+      .then((b) => id === current && (before = b))
+      .catch(() => {});
+  });
+  const isTm = (v: Value) => v.key.startsWith("tmFlags");
+  async function copyMoves(s: Extract<Section, { kind: "list" }>) {
+    const id = current;
+    const from = await tableRecord("learnsets", before!).catch((e) => (toast(String(e)), null));
+    const list = from?.sections.find((x) => x.kind === "list");
+    if (id === current && list?.kind === "list" && !s.rows.length) s.rows = list.rows.map((r) => [...r]);
+  }
+  async function copyMachines(values: Value[]) {
+    const id = current;
+    const from = await tableRecord("species", before!).catch((e) => (toast(String(e)), null));
+    if (id !== current) return;
+    for (const v of from?.sections.flatMap((x) => (x.kind === "fields" ? x.values : [])) ?? []) {
+      const own = values.find((x) => x.key === v.key);
+      if (own && (isTm(v) || v.key === "tutorFlags") && !Number(own.value)) own.value = v.value;
+    }
+  }
+
   async function open(index: number, sound = true) {
     if (index === current) return;
     if (sound) play("select");
@@ -514,7 +545,9 @@
     return list;
   });
   let panel = $state<Panel>("data");
-  const panelTabs = $derived(!!noun && only === undefined && !single && current !== null && current > 0);
+  // Moves and items have an effect in battle; a trainer has none.
+  const hasEffect = $derived(tables[0] === "moves" || tables[0] === "items");
+  const panelTabs = $derived(hasEffect && only === undefined && !single && current !== null && current > 0);
   $effect(() => {
     if (!panelTabs || (panel === "medicine" && !hasMedicine)) panel = "data";
   });
@@ -666,7 +699,7 @@
     switch (tables[0]) {
       case "trainers": {
         const cls = fieldValue("trainerClass");
-        return cls === null ? null : trainerClassIcon(cls);
+        return cls === null ? null : trainerClassIcon(cls, version);
       }
       case "species":
         return current > 0 && current < 650 ? asset(`preview/4:${20 * current}/4:${20 * current + 18}?cells=4`) : null;
@@ -676,6 +709,39 @@
         return null;
     }
   });
+
+  // A trainer's sprite, changed from the trainer. Its class shares it.
+  async function spriteMenu(e: MouseEvent) {
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const graphic = trainerGraphicOf(fieldValue("trainerClass") ?? -1);
+    if (graphic === undefined) return;
+    const s = ((await namedSheets(72).catch(() => null)) ?? []).find((x) => x.chr === 8 * graphic);
+    if (!s) return;
+    const picture = { arc: 72, label: s.label, chr: s.chr, pal: s.pal, offset: s.paletteOffset, cells: s.cells, anims: s.anims, rig: s.rig };
+    const changed = (await changedMembers(72).catch(() => [] as number[])).includes(s.chr);
+    openMenu(new MouseEvent("click", { clientX: box.left, clientY: box.bottom + 4 }), [
+      { label: "Open in Front sprites", run: () => window.dispatchEvent(new CustomEvent("kenon:open", { detail: { category: "trainer-sprites", index: s.chr } })) },
+      ...(readOnly ? [] : [{ label: "Battle animation...", run: () => editAnimation(graphic, s.label, onSaved, true) }]),
+      "-",
+      ...pictureMenu(picture, { changed, readOnly, onChanged: onSaved }),
+    ]);
+  }
+
+  // The maps that use the open area's wild Pokemon.
+  let maps = $state.raw<{ id: number; name: string }[]>([]);
+  $effect(() => {
+    const index = current;
+    maps = [];
+    if (tables[0] !== "encounters" || index === null) return;
+    invoke<{ id: number; name: string; encounters: number | null }[]>("zones")
+      .then((z) => current === index && (maps = z.filter((x) => x.encounters === index)))
+      .catch(() => {});
+  });
+  const toMap = (zone: number) => window.dispatchEvent(new CustomEvent("kenon:open", { detail: { category: "world-map", index: zone } }));
+  function mapMenu(e: MouseEvent) {
+    if (maps.length === 1) return toMap(maps[0].id);
+    openMenu(e, maps.slice(0, 20).map((z) => ({ label: `${z.name} (${z.id})`, run: () => toMap(z.id) })));
+  }
 
   // The small picture of a row in the list.
   const rowIcon = (index: number): string | null => {
@@ -1053,7 +1119,9 @@
 
   <section class="record" role="presentation" oncontextmenu={recordMenu}>
     <div class="head entry-head">
-      {#if portrait}<img class="px portrait" src={portrait} alt="" />{/if}
+      {#if portrait && tables[0] === "trainers" && !single}
+        <button class="sprite" onclick={spriteMenu} title="All trainers of this class have this sprite" aria-label="Change sprite"><img class="px portrait" src={portrait} alt="" /><span>Change</span></button>
+      {:else if portrait}<img class="px portrait" src={portrait} alt="" />{/if}
       {#if mini}
         <div class="mini" title="Where this trainer stands">
           <img
@@ -1084,6 +1152,7 @@
         </select>
       {/if}
       <div class="spacer"></div>
+      {#if maps.length && !single}<button class="act" onclick={mapMenu}>Open on the map</button>{/if}
       {#if records.some((r) => r?.changed)}<span class="tag changed">changed in this mod</span>{/if}
       {#if readOnly}
         <span class="tag">read only</span>
@@ -1161,7 +1230,7 @@
           {/if}
         </div>
       {/if}
-      {#if noun && current !== null && records[0] && only === undefined && !single && panel === "data"}
+      {#if hasEffect && current !== null && records[0] && only === undefined && !single && panel === "data"}
         <EffectSummary
           table={tables[0] as "moves" | "items"}
           id={current}
@@ -1219,7 +1288,12 @@
       {#if speciesTabs && activeTab === MACHINE_TAB}
         {@const fs = records[0]?.sections.find((x) => x.kind === "fields")}
         {#if fs && fs.kind === "fields"}
-          <div class="window block"><MachineGrid values={fs.values} {readOnly} /></div>
+          <div class="window block">
+            {#if before !== null && !fs.values.some((v) => isTm(v) && Number(v.value))}
+              <button onclick={() => copyMachines(fs.values)}>Copy from {nameOf(before)}</button>
+            {/if}
+            <MachineGrid values={fs.values} {readOnly} />
+          </div>
         {/if}
       {/if}
       {#if panel === "data" || panel === "medicine"}
@@ -1509,6 +1583,9 @@
               {#if !s.fixed && !readOnly}
                 <div class="add">
                   <button disabled={s.rows.length >= s.maxRows} onclick={() => s.rows.push(blank(s))}>Add row</button>
+                  {#if tables[ri] === "learnsets" && before !== null && !s.rows.length}
+                    <button onclick={() => copyMoves(s)}>Copy from {nameOf(before)}</button>
+                  {/if}
                   <span class="muted">{s.rows.length} of {s.maxRows}</span>
                   {#if tables[ri] === "learnsets" && s.rows.length > 25}<span class="warn" role="status">More than 25 moves need eidos 0.3.2. An exported .nds ROM keeps the last 25.</span>{/if}
                 </div>
@@ -1734,6 +1811,20 @@
     gap: 0.75rem;
     padding: 0.6rem 1rem;
     border-bottom: 2px solid var(--outline);
+  }
+  .sprite {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    flex: none;
+    padding: 0 0.3rem 0.1rem;
+    font-size: 0.72rem;
+  }
+  .sprite .portrait {
+    height: 50px;
+    border: none;
+    background: none;
   }
   .portrait {
     height: 64px;

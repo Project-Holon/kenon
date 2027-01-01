@@ -753,24 +753,65 @@ pub fn copy_event(
     x: i32,
     z: i32,
 ) -> Result<usize, Error> {
-    let (m, mut file) = event_file(bridge, zone_id)?;
+    copy_event_to(bridge, zone_id, kind, index, zone_id, x, z)
+}
+
+/// Copies an event of map `from` to tile (x, z) of map `zone_id`. A script of
+/// the first map's own file goes along into the other map's, with its
+/// messages. Shared scripts (trainers, item balls) stay shared.
+pub fn copy_event_to(
+    bridge: &Bridge,
+    from: usize,
+    kind: &str,
+    index: usize,
+    zone_id: usize,
+    x: i32,
+    z: i32,
+) -> Result<usize, Error> {
     let a = array_index(kind)?;
     let size = event_arrays()[a].record_size;
-    let (start, count) = array_spans(&file)[a];
-    if index >= count {
+    let (_, source) = event_file(bridge, from)?;
+    let (first, there) = array_spans(&source)[a];
+    if index >= there {
         return Err(Error::Missing(format!("{kind} {index}")));
     }
+    let record = source[first + index * size..first + (index + 1) * size].to_vec();
+    let mut values: HashMap<String, i64> = HashMap::new();
+    let script = crate::scripts::event_scripts(bridge, from)?
+        .into_iter()
+        .find(|e| e.kind == kind && e.index == index)
+        .and_then(|e| e.script_id)
+        .filter(|&id| id > 0);
+    if let (true, Some(id)) = (from != zone_id, script) {
+        let own = crate::scripts::zone_script_file(bridge, from)?.0;
+        if crate::scripts::locate(bridge, from, id)?.is_some_and(|l| l.0 == own) {
+            let new = crate::scriptfiles::copy_script_to(bridge, from, id, zone_id)?;
+            let field = if kind == "npc" { "eventId" } else { "scriptId" };
+            values.insert(field.into(), new.id.into());
+        }
+    }
+    if kind == "npc" {
+        // Scripts name a person by this number, so no two share one.
+        let taken: Vec<u16> = crate::scripts::people(bridge, zone_id)?
+            .iter()
+            .map(|p| p.id)
+            .collect();
+        let free = (0..u16::MAX).find(|n| !taken.contains(n)).unwrap_or(0);
+        values.insert("objId".into(), free.into());
+    }
+    let (m, mut file) = event_file(bridge, zone_id)?;
+    let (start, count) = array_spans(&file)[a];
     if count >= 255 {
         return Err(Error::BadPath(
             "this zone holds the most events of that kind".into(),
         ));
     }
-    let record = file[start + index * size..start + (index + 1) * size].to_vec();
     let at = start + count * size;
     file.splice(at..at, record);
     file[4 + a] = (count + 1) as u8;
     let trailer = rd32(&file, 0).unwrap_or(0) + size as u32;
     file[0..4].copy_from_slice(&trailer.to_le_bytes());
+    apply_values(&mut file, a, count, &values)?;
     crate::catalog::write_member(bridge, m, &file)?;
     move_event(bridge, zone_id, kind, count, x, z)?;
     Ok(count)

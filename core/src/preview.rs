@@ -189,6 +189,7 @@ pub fn serve_args(
     name: &str,
     game_code: &str,
     size: (u32, u32),
+    one_screen: bool,
     sound: bool,
 ) -> Vec<OsString> {
     let game = match game_code.get(..3) {
@@ -206,6 +207,9 @@ pub fn serve_args(
         name.into(),
         "--game".into(),
         game.into(),
+        // Not the layout of the player's own settings.
+        "--layout".into(),
+        if one_screen { "one" } else { "horizontal" }.into(),
         "--preview-size".into(),
         format!("{}x{}", size.0, size.1).into(),
     ];

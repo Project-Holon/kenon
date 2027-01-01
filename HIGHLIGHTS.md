@@ -16,4 +16,4 @@ Later generations, a move animation editor, and Black 2 and White 2.
 - **History**: Go back to any earlier save of your mod.
 - **Test Options**: Pick the party, items, and battle a test starts with.
 - **New Layout**: One sidebar row per subject, and a page search.
-- **Rules**: Pick them by name, with a new beginner guide.
+- **Rules & Guides**: Pick rules by name, with 19 guides inside the app.

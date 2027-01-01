@@ -15,7 +15,8 @@
     readOnly,
     onOpen,
     onSaved,
-  }: { readOnly: boolean; onOpen: (category: string, index: number) => void; onSaved: () => void } = $props();
+    start,
+  }: { readOnly: boolean; start?: number; onOpen: (category: string, index: number) => void; onSaved: () => void } = $props();
 
   interface Spot {
     zone: number;
@@ -92,6 +93,7 @@
       .then((s) => (spots = s))
       .catch((e) => (error = String(e)));
     tableEntries("trainers").then((t) => (trainerNames = t)).catch(() => {});
+    if (start !== undefined) openZone(start);
     return () => audio?.pause();
   });
 
@@ -157,6 +159,16 @@
     }
   }
 
+  /// A map another page asks for, on its wild Pokemon.
+  async function openZone(zone: number) {
+    try {
+      zones = await invoke<Zone[]>("map_place", { zone });
+      edit(zone);
+    } catch (e) {
+      placeError = String(e);
+    }
+  }
+
   function edit(zone: number) {
     stopMusic();
     editing = {
@@ -189,6 +201,7 @@
 {#if editing}
   <ZoneEditor
     zone={editing.zone}
+    first={editing.zone === start ? "wild" : "main"}
     zones={editing.zones}
     {readOnly}
     {onSaved}

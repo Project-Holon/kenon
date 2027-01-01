@@ -1,12 +1,13 @@
 // Colours a piece of code as the editor would, for read-only views such as the
 // mod docs. Uses the editor's own languages and theme.
-import { HOOK_LANGUAGE, RULE_LANGUAGE, TABLE_LANGUAGE, loadMonaco } from "./monaco";
+import { HOOK_LANGUAGE, RULE_LANGUAGE, SCRIPT_LANGUAGE, TABLE_LANGUAGE, loadMonaco } from "./monaco";
 import { C_LANGUAGE, ensureC } from "./monacoC";
 
-export type CodeKind = "rule" | "hooks" | "table" | "c" | null;
+export type CodeKind = "rule" | "script" | "hooks" | "table" | "c" | null;
 
 const LANGUAGE: Record<Exclude<CodeKind, null>, string> = {
   rule: RULE_LANGUAGE,
+  script: SCRIPT_LANGUAGE,
   hooks: HOOK_LANGUAGE,
   table: TABLE_LANGUAGE,
   c: C_LANGUAGE,

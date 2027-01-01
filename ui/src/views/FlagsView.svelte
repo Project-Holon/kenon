@@ -76,8 +76,13 @@
       <p class="warn" role="status">The game clears flags 1 to 99 each time a map is entered. Use a free flag for anything that has to last.</p>
     {/if}
     {#if flag}
-      <h2>Flag {flag.number}{flag.name ? `: ${flag.name}` : ""}</h2>
-      {#if flag.help}<p class="muted">{flag.help}</p>{/if}
+      <div class="title">
+        <span class="big">{flag.number}</span>
+        <div>
+          <h2>{flag.name || (show === "free" ? "Free flag" : "No name")}</h2>
+          {#if flag.help}<p class="muted">{flag.help}</p>{/if}
+        </div>
+      </div>
       {#if flag.uses.length}
         <table>
           <thead><tr><th>Place</th><th>Used by</th><th></th><th></th></tr></thead>
@@ -86,8 +91,8 @@
               <tr>
                 <td>{u.zone === null ? "Shared scripts" : (places.get(u.zone) ?? `Map ${u.zone}`)}</td>
                 <td>{u.part}</td>
-                <td class="muted">{u.file === null ? "Hidden by it" : u.writes ? "Changes it" : "Reads it"}</td>
-                <td>{#if u.file !== null}<button class="open" onclick={() => onOpen(u.file!)}>Open script</button>{/if}</td>
+                <td><span class="does" class:writes={u.writes}>{u.file === null ? "Hidden by it" : u.writes ? "Changes it" : "Reads it"}</span></td>
+                <td class="end">{#if u.file !== null}<button class="open" onclick={() => onOpen(u.file!)}>Open script</button>{/if}</td>
               </tr>
             {/each}
           </tbody>
@@ -112,13 +117,36 @@
     flex-direction: column;
     min-height: 0;
     border-right: 2px solid var(--outline);
+    background: var(--panel);
+  }
+  .list-head {
+    padding: 0.7rem 0.8rem 0.3rem;
   }
   section {
     overflow: auto;
-    padding: 0.9rem 1.2rem;
+    padding: 1.25rem;
   }
-  h2 {
-    margin: 0 0 0.5rem;
+  h2,
+  .title p {
+    margin: 0;
+  }
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.1rem;
+  }
+  .big {
+    min-width: 4.2rem;
+    box-sizing: border-box;
+    padding: 0.5rem 0.7rem;
+    border: 2px solid var(--outline);
+    border-radius: var(--radius);
+    background: var(--panel);
+    font-size: 1.35rem;
+    font-weight: 800;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
   }
   .item {
     display: flex;
@@ -145,12 +173,42 @@
     color: var(--muted);
   }
   table {
-    border-collapse: collapse;
+    width: 100%;
+    max-width: 60rem;
+    border-spacing: 0;
+    overflow: hidden;
+    border: 2px solid var(--rim);
+    border-radius: var(--radius);
+    background: var(--panel);
   }
   th,
   td {
-    padding: 0.3rem 1rem 0.3rem 0;
+    padding: 0.55rem 1rem;
     text-align: left;
+  }
+  th {
+    color: var(--muted);
+    font-size: 0.8rem;
+    background: var(--panel-2);
+  }
+  td {
+    border-top: 1px solid var(--rim);
+  }
+  .end {
+    text-align: right;
+  }
+  .does {
+    padding: 0.1rem 0.6rem;
+    border-radius: 999px;
+    background: var(--panel-3);
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .does.writes {
+    background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+    color: var(--ink);
   }
   .open {
     padding: 0.15rem 0.6rem;

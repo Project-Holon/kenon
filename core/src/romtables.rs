@@ -17,10 +17,13 @@ use crate::{
     trainer_music, wild_forms,
 };
 
+/// The archive of the evolution records.
+pub(crate) const EVOLUTIONS: u16 = 19;
+
 /// What a species becomes, by its record: seven of method, parameter, species.
 pub(crate) fn evolves_to(bridge: &Bridge, species: usize) -> Vec<u16> {
     let record = bridge.member(Member {
-        arc: 19,
+        arc: EVOLUTIONS,
         index: species,
     });
     let record = record.unwrap_or_default();

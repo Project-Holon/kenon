@@ -203,6 +203,7 @@ pub async fn live_start(
     live: State<'_, Live>,
     width: u32,
     height: u32,
+    one_screen: bool,
     sound: bool,
 ) -> Result<String, String> {
     let bridge = state.need_bridge()?;
@@ -227,6 +228,7 @@ pub async fn live_start(
         &name,
         &code,
         (width.clamp(64, 1920), height.clamp(36, 1080)),
+        one_screen,
         sound,
     );
     // The old one first: two would share the mod's files and the sound.

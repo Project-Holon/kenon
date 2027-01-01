@@ -2,6 +2,7 @@
   // The mod's history (core history.rs): one line of its states, the newest
   // on top, and going back to one.
   import { invoke } from "@tauri-apps/api/core";
+  import { changeOrder } from "../lib/categories";
   import { toast } from "morphe/menu.svelte";
   import { play } from "../lib/sfx";
 
@@ -57,11 +58,11 @@
   const clock = (t: number) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const day = (t: number) => new Date(t * 1000).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
   const WORD = { added: "Added", changed: "Changed", removed: "Removed" };
-  // A state's changes by category, in the order they come.
+  // A state's changes by category, in the order of the sidebar.
   const groups = $derived.by(() => {
     const by = new Map<string, Changed[]>();
     for (const c of changed ?? []) (by.get(c.category) ?? by.set(c.category, []).get(c.category)!).push(c);
-    return [...by];
+    return [...by].sort((a, b) => changeOrder(a[0]) - changeOrder(b[0]));
   });
 </script>
 
@@ -107,17 +108,21 @@
   .history {
     height: 100%;
     overflow: auto;
-    padding: 1rem 1.4rem;
+    padding: 1.25rem;
     box-sizing: border-box;
   }
   h2 {
-    margin: 0 0 0.8rem;
+    margin: 0 0 0.9rem;
+    font-size: 1.35rem;
   }
   ol {
     list-style: none;
     margin: 0;
-    padding: 0;
-    max-width: 44rem;
+    padding: 0.4rem 1.1rem 1rem;
+    max-width: 60rem;
+    border: 2px solid var(--rim);
+    border-radius: var(--radius);
+    background: var(--panel);
   }
   .day {
     padding: 0.7rem 0 0.3rem;

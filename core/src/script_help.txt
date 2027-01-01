@@ -674,6 +674,7 @@ gives GetPlayerDirection | 0 Up | 1 Down | 2 Left | 3 Right
 gives GetPlayerForm | 0 On foot | 1 On the Bicycle | 2 Surfing | 3 Diving
 gives GetPlayerGender | 0 Boy | 1 Girl
 gives GetVersion | 20 White | 21 Black
+gives GetBattleResult | 0 Caught | 1 Ran or lost | 2 Won
 gives GetWeekday | 0 Sunday | 1 Monday | 2 Tuesday | 3 Wednesday | 4 Thursday | 5 Friday | 6 Saturday
 gives GetTimeOfDay | 0 Morning | 1 Day | 2 Evening | 3 Night | 4 Late night
 gives GetSeason | 0 Spring | 1 Summer | 2 Autumn | 3 Winter

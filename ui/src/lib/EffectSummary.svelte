@@ -89,7 +89,7 @@
   const nameOf = (en: string, i: number) => names[en]?.[i] ?? String(i);
 
   // Rules the battle code needs, or that every one of the game's moves
-  // follows (E:/dev/research/kenon-inferred/move_rules.py). `hard` breaks the
+  // follows. `hard` breaks the
   // move in battle; the others are what the game always does.
   interface Check {
     text: string;

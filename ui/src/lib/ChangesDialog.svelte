@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { changeOrder } from "./categories";
   import { invoke } from "@tauri-apps/api/core";
   import RigPreview from "./RigPreview.svelte";
   import { asset } from "./backend";
@@ -115,7 +116,7 @@
       { label: "Copy title", run: () => copyText(c.title) },
     ]);
 
-  // Each category in the order it first appears, its changes by title with
+  // Each category in the order of the sidebar, its changes by title with
   // numbers in number order (Game text 44 before Game text 173).
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
   const groups = $derived.by(() => {
@@ -126,7 +127,7 @@
       else out.set(c.category, [c]);
     }
     for (const items of out.values()) items.sort((a, b) => collator.compare(a.title, b.title));
-    return [...out];
+    return [...out].sort((a, b) => changeOrder(a[0]) - changeOrder(b[0]));
   });
   const isShown = (category: string) => shown[category] ?? groups.length === 1;
 

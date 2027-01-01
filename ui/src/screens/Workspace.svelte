@@ -6,12 +6,15 @@
   import { lastRun, startEidos } from "../lib/eidosRun";
   import { edited, appStatus, closeProject, exportBw, isReady, setPair, setRom, type Status } from "../lib/backend";
   import { PAIRS, type Pair } from "../lib/games";
-  import { ALL, groupsOf, INTERFACE_SCREENS, type Category } from "../lib/categories";
+  import { ALL, groupsOf, HISTORY, pagesOf, rowsFor, INTERFACE_SCREENS, type Category, type Row } from "../lib/categories";
   import { play, setSfx, sfxOn } from "../lib/sfx";
   import { forget } from "morphe/cache.svelte";
+  import { menu, openMenu } from "morphe/menu.svelte";
   import { forgetThumbs } from "../lib/thumbs";
   import ThemePicker from "../lib/ThemePicker.svelte";
   import ChangesDialog from "../lib/ChangesDialog.svelte";
+  import GuidesDialog from "../lib/GuidesDialog.svelte";
+  import { guideFor } from "../lib/guides";
   import { clearEnums } from "../lib/tables";
   import GraphicsBrowser from "../views/GraphicsBrowser.svelte";
   import InterfaceView from "../views/InterfaceView.svelte";
@@ -46,7 +49,7 @@
   import ModRules from "../views/ModRules.svelte";
   import ModTables from "../views/ModTables.svelte";
   import ModTranslations from "../views/ModTranslations.svelte";
-  import { LANGUAGES, textLang, loadLanguages } from "../lib/textLang.svelte";
+  import { LANGUAGES, textLang, loadLanguages, translating } from "../lib/textLang.svelte";
   import ModCode from "../views/ModCode.svelte";
   import ModConflicts from "../views/ModConflicts.svelte";
 
@@ -106,8 +109,8 @@
 
   // A page the other pair of games does not have yet: back to the first one.
   $effect(() => {
-    const pages = groupsOf(status.pair).flatMap((g) => g.items);
-    if (!pages.some((c) => c.id === current.id)) current = pages[0];
+    const pages = pagesOf(status.pair);
+    if (current.kind !== "history" && !pages.some((c) => c.id === current.id)) current = pages[0];
   });
 
   function openAt(id: string, index?: number) {
@@ -115,36 +118,41 @@
       interfaceScreen = id;
       id = "interface";
     }
-    const c = groupsOf(status.pair).flatMap((g) => g.items).find((x) => x.id === id);
+    const c = pagesOf(status.pair).find((x) => x.id === id);
     if (!c) return;
     play("select");
     start = index;
     current = c;
   }
 
-  // Groups the user folded away; the one holding the open category stays
-  // open. Kept per viewer.
-  const FOLD = "kenon.folded";
-  let folded = $state<Record<string, boolean>>(
-    (() => {
-      try {
-        return JSON.parse(localStorage.getItem(FOLD) ?? "{}");
-      } catch {
-        return {};
-      }
-    })(),
-  );
-  // Long groups of picture screens start folded, so the sidebar fits the
-  // window; a viewer's own choice wins once made.
-  const START_FOLDED = ["Overworld textures"];
-  const isFolded = (label: string) => folded[label] ?? START_FOLDED.includes(label);
-  function fold(label: string) {
-    folded[label] = !isFolded(label);
-    play("select");
-    try {
-      localStorage.setItem(FOLD, JSON.stringify(folded));
-    } catch {
-      // Not saved; it lasts for this session.
+  // ---- the sidebar: a row is a subject, its pages are tabs over the view
+
+  const groups = $derived(groupsOf(status.pair));
+  const row = $derived(groups.flatMap((g) => g.rows).find((r) => r.tabs.some(([, c]) => c.id === current.id)));
+  // A subject opens on the tab it was left on.
+  const last = new Map<string, string>();
+  $effect(() => {
+    if (row) last.set(row.label, current.id);
+  });
+  function openRow(r: Row) {
+    if (r === row) return;
+    pick((r.tabs.find(([, c]) => c.id === last.get(r.label)) ?? r.tabs[0])[1]);
+  }
+  let query = $state("");
+  let finder = $state<HTMLInputElement | null>(null);
+  const found = $derived(query.trim() ? rowsFor(groups, query) : null);
+  function findKey(e: KeyboardEvent) {
+    if (e.key === "Enter" && found?.length) {
+      openRow(found[0]);
+      query = "";
+    } else if (e.key === "Escape") query = "";
+  }
+  function shortcut(e: KeyboardEvent) {
+    if (e.key === "Escape") prefs = false;
+    if (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      finder?.focus();
+      finder?.select();
     }
   }
 
@@ -252,24 +260,44 @@
     };
   });
 
+  // ---- the top bar
+
+  let prefs = $state(false);
+  let guides = $state(false);
+  function exportMenu(e: MouseEvent) {
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    openMenu(e, [
+      { label: "Mod package (.bw)", run: exportPackage },
+      ...(status.pair === "bw" ? [{ label: "ROM (.nds)", run: () => ((romExport = true), play("decide")) }] : []),
+    ]);
+    // Under the button, not at the pointer.
+    menu.x = box.left;
+    menu.y = box.bottom + 4;
+  }
+
   const changes = $derived(status.project?.changes.length ?? 0);
   const changeText = $derived(changes === 0 ? "No changes" : `${changes} change${changes === 1 ? "" : "s"}`);
 </script>
 
+<svelte:window onkeydown={shortcut} />
+
 <div class="workspace">
   <header class="bar">
-    <button class="quiet" onclick={() => (play("cancel"), onHome())} title="Back to the start screen">kenon</button>
+    <button class="home" onclick={() => (play("cancel"), onHome())} title="Back to the start screen">kenon</button>
     <div class="where">
       {#if readOnly}
         <strong>Game data</strong>
         <span class="tag" title="You are looking at the game. Open a project to change it.">read only</span>
       {:else if status.project}
         <strong title={status.project.name}>{status.project.name}</strong>
-        <button class="tag changes" class:changed={changes > 0} onclick={() => ((showChanges = true), play("decide"))} title="See and undo what this project changes">{changeText}</button>
+        <div class="seg" role="group" aria-label="The mod's changes">
+          <button class:changed={changes > 0} onclick={() => ((showChanges = true), play("decide"))} title="See and undo what this project changes">{changeText}</button>
+          <button class:on={current.kind === "history"} aria-pressed={current.kind === "history"} onclick={() => pick(HISTORY)} title="Every save, and the way back to it">History</button>
+        </div>
         {#if status.pairs.length > 1}
-          <div class="pairs" role="group" aria-label="The mod's part for">
+          <div class="seg" role="group" aria-label="The mod's part for">
             {#each PAIRS as p (p.pair)}
-              <button class:primary={status.pair === p.pair} aria-pressed={status.pair === p.pair} title={p.name} onclick={() => changePair(p.pair)}>{p.pair === "bw" ? "B/W" : "B2/W2"}</button>
+              <button class:on={status.pair === p.pair} aria-pressed={status.pair === p.pair} title={p.name} onclick={() => changePair(p.pair)}>{p.pair === "bw" ? "B/W" : "B2/W2"}</button>
             {/each}
           </div>
         {/if}
@@ -277,56 +305,58 @@
     </div>
     <div class="right">
       {#if !readOnly && status.project}
-        <label class="lang" title="Language for mod text">
-          <span class="caption">Text language</span>
-          <select bind:value={textLang.current} aria-label="Text language">
-            {#each LANGUAGES as [code, name]}<option value={code}>{name}{code === textLang.base ? "" : " (translation)"}</option>{/each}
-          </select>
-        </label>
-      {/if}
-      <ThemePicker gameOpen={isReady(status)} />
-      <button
-        class="quiet"
-        aria-pressed={sound}
-        title="Menu click sounds"
-        onclick={() => ((sound = !sound), setSfx(sound), play("select"))}
-      >
-        {sound ? "Sound on" : "Sound off"}
-      </button>
-      {#if !readOnly && status.project}
         {#if exportNote}<span class="tag" role="status">{exportNote}</span>{/if}
         {#if testNote}<span class="tag" role="status">{testNote}</span>{/if}
+        {#if translating()}<button class="tag" onclick={() => (prefs = !prefs)} title="Language for mod text">{LANGUAGES.find(([c]) => c === textLang.current)?.[1]} translation</button>{/if}
         {#if status.pair === "bw"}
-          <button onclick={() => (showTest = true)}>Test options{countOptions(testOptions) ? ` (${countOptions(testOptions)})` : ""}</button>
-          <button onclick={testInGame} title="Launches eidos with the saved mod on a separate test save without modifying your saves.">Test in game</button>
+          <div class="seg" role="group" aria-label="Test">
+            <button class="primary" onclick={testInGame} title="Launches eidos with the saved mod on a separate test save without modifying your saves.">Test in game</button>
+            <button onclick={() => (showTest = true)} title="Test options">Options{countOptions(testOptions) ? ` (${countOptions(testOptions)})` : ""}</button>
+          </div>
         {/if}
-        <button onclick={exportPackage} title="Pack this project into one .bw file">Export .bw</button>
-        {#if status.pair === "bw"}
-          <button onclick={() => ((romExport = true), play("decide"))} title="Save your ROM with this project's changes as a new .nds file">Export .nds</button>
-        {/if}
-        <button onclick={close} title="Your changes are already saved">Close project</button>
+        <button onclick={exportMenu} aria-haspopup="menu">Export <span class="down"></span></button>
       {/if}
+      <button onclick={() => ((guides = true), play("decide"))} title="How things are done, step by step">Guides</button>
+      <div class="prefs">
+        <button class="gear" aria-label="Preferences" title="Preferences" aria-expanded={prefs} onclick={() => ((prefs = !prefs), play("select"))}>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h6M12 4h2M2 8h2M8 8h6M2 12h7M13 12h1" /><circle cx="10" cy="4" r="1.7" /><circle cx="6" cy="8" r="1.7" /><circle cx="11" cy="12" r="1.7" /></svg>
+        </button>
+        {#if prefs}
+          <div class="away" role="presentation" onclick={() => (prefs = false)}></div>
+          <div class="window drop" role="dialog" aria-label="Preferences">
+            {#if !readOnly && status.project}
+              <label class="pref">
+                <span>Text language</span>
+                <select bind:value={textLang.current} aria-label="Text language">
+                  {#each LANGUAGES as [code, name]}<option value={code}>{name}{code === textLang.base ? "" : " (translation)"}</option>{/each}
+                </select>
+              </label>
+            {/if}
+            <div class="pref"><span>Theme</span><ThemePicker gameOpen={isReady(status)} /></div>
+            <label class="pref"><span>Menu sounds</span><input type="checkbox" checked={sound} onchange={() => ((sound = !sound), setSfx(sound), play("select"))} /></label>
+          </div>
+        {/if}
+      </div>
+      {#if !readOnly && status.project}<button onclick={close} title="Your changes are already saved">Close</button>{/if}
     </div>
   </header>
 
-  <nav class="sidebar" aria-label="Categories">
-    {#each groupsOf(status.pair) as group}
-      {@const holds = group.items.some((c) => c.id === current.id)}
-      {@const shut = isFolded(group.label) && !holds}
-      <h3>
-        <button class="fold" aria-expanded={!shut} onclick={() => fold(group.label)}>
-          <span class="caret" class:open={!shut}></span>{group.label}
-        </button>
-      </h3>
-      {#if !shut}
-        {#each group.items as c}
-          <button class="row-item" aria-current={c.id === current.id} title={c.label} onclick={() => pick(c)}>
-            <span class="label">{c.label}</span>
-          </button>
+  <nav class="sidebar" aria-label="Pages">
+    <input class="find" type="search" placeholder="Find a page (Ctrl+K)" aria-label="Find a page" bind:this={finder} bind:value={query} onkeydown={findKey} />
+    <div class="rows">
+      {#if found}
+        {#each found as r (r.label)}{@render subject(r)}{:else}<p class="muted none">No page found.</p>{/each}
+      {:else}
+        {#each groups as group (group.label)}
+          <h3>{group.label}</h3>
+          {#each group.rows as r (r.label)}{@render subject(r)}{/each}
         {/each}
       {/if}
-    {/each}
+    </div>
   </nav>
+  {#snippet subject(r: Row)}
+    <button class="row-item" aria-current={r.label === row?.label} onclick={() => openRow(r)}><span class="label">{r.label}</span></button>
+  {/snippet}
 
   {#if romExport}
     <RomExport name={status.project?.name ?? "game"} onClose={() => (romExport = false)} />
@@ -334,6 +364,7 @@
   {#if showTest}
     <TestOptions bind:options={testOptions} onTest={testInGame} onClose={() => (showTest = false)} />
   {/if}
+  {#if guides}<GuidesDialog first={guideFor(current.id)} onClose={() => (guides = false)} />{/if}
   {#if showChanges}
     <ChangesDialog
       onClose={() => {
@@ -349,7 +380,15 @@
     />
   {/if}
 
-  <main class="content">
+  <main class="content" class:tabbed={row && row.tabs.length > 1}>
+    {#if row && row.tabs.length > 1}
+      <div class="sec-tabs pages" role="tablist" aria-label={row.label}>
+        {#each row.tabs as [name, c] (c.id)}
+          <button role="tab" aria-selected={c.id === current.id} onclick={() => pick(c)}>{name}</button>
+        {/each}
+      </div>
+    {/if}
+    <div class="view">
     {#if !isReady(status)}
       <div class="needrom">
         <h2>{pairName}</h2>
@@ -393,7 +432,7 @@
       {:else if current.kind === "models"}
         <ModelsView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "worldmap"}
-        <WorldMap {readOnly} onOpen={openAt} onSaved={saved} />
+        <WorldMap {readOnly} {start} onOpen={openAt} onSaved={saved} />
       {:else if current.kind === "scripts"}
         <ScriptsView {version} {readOnly} {start} onSaved={saved} />
       {:else if current.kind === "flags"}
@@ -401,7 +440,7 @@
       {:else if current.kind === "characters"}
         <CharactersView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "followers"}
-        <FollowersView {version} {readOnly} onSaved={saved} />
+        <FollowersView {version} {readOnly} {start} onSaved={saved} />
       {:else if current.kind === "cries"}
         <CryBrowser />
       {:else if current.kind === "files"}
@@ -427,6 +466,7 @@
       {/if}
     {/key}
     {/if}
+    </div>
   </main>
 </div>
 
@@ -440,29 +480,40 @@
   .bar {
     grid-column: 1 / -1;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 1rem;
-    padding: 0.5rem 1rem;
+    gap: 0.9rem;
+    min-height: 2.6rem;
+    padding: 0 0.8rem;
     background: var(--panel);
     border-bottom: 2px solid var(--outline);
-    box-shadow: inset 0 -2px 0 var(--rim);
   }
-  .bar > button:first-child {
+  .bar button {
+    min-height: 1.75rem;
+    padding: 0.1rem 0.7rem;
+    font-size: 0.85rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .bar .home {
+    padding: 0 0.2rem;
+    border: none;
+    background: none;
+    box-shadow: none;
+    font-size: 1rem;
     font-weight: 800;
-    font-size: 1.05rem;
   }
-  .where {
+  .bar .home:hover {
+    color: var(--accent);
+  }
+  .where,
+  .right {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.6rem;
     min-width: 0;
-    /* (below this much room for the name, the buttons take a second line) */
-    flex: 1 1 11rem;
   }
-  .where .tag {
-    flex: none;
-    white-space: nowrap;
+  .where {
+    flex: 1;
   }
   .where strong {
     overflow: hidden;
@@ -470,99 +521,142 @@
     white-space: nowrap;
   }
   .right {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    margin-left: auto;
-    gap: 0.5rem;
+    gap: 0.45rem;
   }
-  /* A window near the first size (1024 wide): one line, set tighter. */
-  @media (max-width: 1240px) {
-    .bar {
-      gap: 0.5rem 0.75rem;
-      padding: 0.5rem 0.75rem;
-    }
-    .right {
-      gap: 0.35rem;
-    }
-    .right > button {
-      padding-inline: 0.6rem;
-      font-size: 0.92rem;
-    }
-    .caption {
-      display: none;
-    }
-    .lang select {
-      width: 7.5rem;
-    }
+  .right .tag {
+    max-width: 22rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Buttons of one kind, joined. */
+  .seg {
+    display: flex;
+    flex: none;
+  }
+  .seg button {
+    border-radius: 0;
+  }
+  .seg button + button {
+    margin-left: -2px;
+  }
+  .seg button:first-child {
+    border-radius: var(--radius-s) 0 0 var(--radius-s);
+  }
+  .seg button:last-child {
+    border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  }
+  .seg button:hover,
+  .seg button:focus-visible {
+    position: relative;
+  }
+  .seg .on {
+    position: relative;
+    background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+    border-color: var(--accent);
+  }
+  .seg .changed {
+    color: var(--accent);
+  }
+  .down {
+    display: inline-block;
+    margin: 0 0 0.15em 0.25em;
+    border: 4px solid transparent;
+    border-top-color: currentColor;
+    border-bottom: 0;
+    vertical-align: middle;
+  }
+  .prefs {
+    position: relative;
+  }
+  .bar .gear {
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    padding: 0;
+  }
+  .gear svg {
+    fill: var(--panel-2);
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  .away {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+  }
+  .drop {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    right: 0;
+    z-index: 31;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    width: 19rem;
+    padding: 0.9rem 1rem;
+  }
+  .pref {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+  .drop .pref :global(.icon) {
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
   }
   .sidebar {
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding: 0.75rem 0.6rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     background: color-mix(in srgb, var(--panel) 70%, transparent);
     border-right: 2px solid var(--outline);
   }
-  .sidebar h3 {
-    font-size: 0.72rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--faint);
+  .find {
+    flex: none;
+    margin: 0.6rem 0.6rem 0.2rem;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.85rem;
+  }
+  .rows {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 0.6rem 0.8rem;
+  }
+  .rows h3 {
     margin: 0.9rem 0 0.3rem;
-  }
-  .fold {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    width: 100%;
     padding: 0.15rem 0.6rem;
-    border: 2px solid transparent;
-    background: transparent;
-    box-shadow: none;
-    color: inherit;
-    font: inherit;
-    text-transform: inherit;
-    letter-spacing: inherit;
-    text-align: left;
+    color: var(--faint);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
-  .fold:hover {
-    color: var(--ink);
-  }
-  .caret {
-    width: 0;
-    height: 0;
-    border-left: 5px solid currentColor;
-    border-top: 4px solid transparent;
-    border-bottom: 4px solid transparent;
-    opacity: 0.7;
-    transition: transform 0.12s;
-  }
-  .caret.open {
-    transform: rotate(90deg);
-  }
-  .sidebar h3:first-child {
-    margin-top: 0.2rem;
-  }
-  .changes {
-    cursor: pointer;
-    box-shadow: none;
-  }
-  .changes:hover {
-    filter: brightness(1.15);
+  .none {
+    padding: 0.5rem 0.6rem;
   }
   .content {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
     min-width: 0;
     min-height: 0;
     overflow: hidden;
   }
-  .pairs {
-    display: flex;
-    gap: 0.3rem;
+  .content.tabbed {
+    grid-template-rows: auto minmax(0, 1fr);
   }
-  .pairs button {
-    padding: 0.2rem 0.6rem;
-    font-size: 0.8rem;
+  .pages {
+    background: var(--panel);
+  }
+  .view {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
   }
   .needrom {
     display: flex;

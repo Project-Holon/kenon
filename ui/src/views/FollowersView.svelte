@@ -14,7 +14,7 @@
   import { enumValues } from "../lib/tables";
   import VirtualList from "../lib/VirtualList.svelte";
 
-  let { version, readOnly, onSaved }: { version: number; readOnly: boolean; onSaved: () => void } = $props();
+  let { version, readOnly, start, onSaved }: { version: number; readOnly: boolean; start?: number; onSaved: () => void } = $props();
 
   type Sex = "male" | "female" | "any";
   type Air = "auto" | "walks" | "flies";
@@ -45,7 +45,8 @@
 
   let data = $state<Followers | null>(null);
   let names = $state<string[]>([]);
-  let current = $state(1);
+  // svelte-ignore state_referenced_locally
+  let current = $state(start ?? 1);
   let picked = $state(0);
   let filter = $state("");
   let show = $state<"all" | "with" | "without" | "mod">("all");

@@ -97,6 +97,29 @@
       shown = out;
     });
   });
+  // Its walking sprites, which are followers of the mod (core followers.rs).
+  interface Walker {
+    form: number;
+    sex: "male" | "female" | "any";
+    shiny: boolean;
+  }
+  let walkers = $state.raw<Walker[] | null>(null);
+  $effect(() => {
+    const n = slot;
+    void version;
+    walkers = null;
+    invoke<{ list: { species: number; sprites: Walker[] }[] }>("followers")
+      .then((f) => n === slot && (walkers = f.list.find((x) => x.species === n)?.sprites ?? null))
+      .catch(() => {});
+  });
+  const SEX = { male: 0, female: 1, any: 2 };
+  const walk = (w: Walker) => asset(`follower/${slot}/${w.form}/${SEX[w.sex]}/${w.shiny ? 1 : 0}/0`, version);
+  const walkName = (w: Walker) => ["Walking", w.form ? `form ${w.form}` : "", w.sex === "female" ? "female" : "", w.shiny ? "shiny" : ""].filter(Boolean).join(", ");
+  const toWalking = () => {
+    play("decide");
+    window.dispatchEvent(new CustomEvent("kenon:open", { detail: { category: "walking-sprites", index: slot } }));
+  };
+
   function openIn(p: Shown) {
     play("decide");
     window.dispatchEvent(new CustomEvent("kenon:open", { detail: { category: p.category, index: p.chr } }));
@@ -116,6 +139,10 @@
           <span>{p.label}</span>
         </button>
       {/each}
+      {#each walkers ?? [] as w}
+        <button class="pic" onclick={toWalking} title="Open to edit or replace"><img class="px" src={walk(w)} alt={walkName(w)} /><span>{walkName(w)}</span></button>
+      {/each}
+      {#if walkers && !walkers.length && !readOnly}<button class="pic none" onclick={toWalking}>Add a walking sprite</button>{/if}
     </div>
   {/if}
   {#if !readOnly && slot > 0}
@@ -171,6 +198,9 @@
     height: 96px;
     object-fit: contain;
     image-rendering: pixelated;
+  }
+  .none {
+    justify-content: center;
   }
   .pic:hover {
     border-color: var(--accent);
