@@ -1,6 +1,6 @@
 # Move animations
 
-`Battle > Move animations` edits a move's animation script (`a/0/6/6`) on a
+`Moves > Animations` edits a move's animation script (`a/0/6/6`) on a
 timeline, beside the battle playing it.
 
 ## The timeline

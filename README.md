@@ -88,6 +88,8 @@ To build an installer without that key, run
 
 ## Guides
 
+- [Beginner guides](docs/guides/README.md): scripts, flags, maps, trainers, shiny
+  Pokémon, new abilities, animations, testing and sharing
 - [Rules](docs/rules.md): change the game without code
 - [Scripts](docs/script-editor.md): what people say and do on maps
 - [Move animations](docs/move-animations.md)

@@ -4,6 +4,8 @@
 use std::fs;
 use std::path::PathBuf;
 
+use kenon_core::{bridge::Bridge, rom::Rom, scriptfiles};
+
 use eidos_mod::modcode::{check_rule, rule_event, rule_names, RULES_TABLE};
 
 fn errors(text: &str, ev: Option<&str>) -> Vec<String> {
@@ -65,6 +67,43 @@ fn doc_rules_pass_the_checker() {
     for line in RULES_TABLE.lines().filter(|l| l.starts_with("action ")) {
         let kw = line.split_whitespace().nth(1).unwrap();
         assert!(docs.contains(&kw), "the docs lack the action {kw}");
+    }
+}
+
+/// The code blocks of one kind in the beginner guides, with their file.
+fn guide_blocks(kind: &str) -> Vec<(String, String)> {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../docs/guides");
+    let mut out = Vec::new();
+    for file in fs::read_dir(dir).unwrap() {
+        let path = file.unwrap().path();
+        let text = fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        for block in text.split(&format!("```{kind}\n")).skip(1) {
+            let code = block.split("```").next().unwrap();
+            out.push((name.clone(), code.to_string()));
+        }
+    }
+    out
+}
+
+/// The rules of the beginner guides pass the checker, and their scripts read.
+#[test]
+fn beginner_guides_are_right() {
+    let rules = guide_blocks("rule");
+    assert!(rules.len() >= 6);
+    for (file, rule) in rules {
+        let e = errors(&rule, None);
+        assert!(e.is_empty(), "{file}: {rule}: {e:?}");
+    }
+    let Some(rom) = std::env::var_os("KENON_ROM") else {
+        return;
+    };
+    let bridge = Bridge::new(Rom::open(rom.as_ref()).unwrap());
+    let scripts = guide_blocks("script");
+    assert!(scripts.len() >= 6);
+    for (file, script) in scripts {
+        let checked = scriptfiles::check(&bridge, 12, &script).unwrap();
+        assert!(checked.error.is_none(), "{file}: {script}");
     }
 }
 

@@ -1,6 +1,6 @@
 # History
 
-`Mod > History` is one line of the mod's states, a point for each save. Saves of
+`History`, beside the change count, is one line of the mod's states, a point for each save. Saves of
 the same page within five minutes are one point. Going back writes the files as
 they were and adds that as the newest point, after the state it replaces.
 

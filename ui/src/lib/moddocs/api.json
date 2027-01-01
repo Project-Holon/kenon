@@ -16056,7 +16056,7 @@
    "blocks": [
     {
      "t": "p",
-     "text": "A rule changes what happens in the game without code: when something happens, only if some conditions hold, then do this."
+     "text": "A rule changes what happens in the game without code: when something happens, only if its conditions are met, then do this."
     },
     {
      "t": "code",
@@ -16079,7 +16079,7 @@
       [
        "when <condition>",
        "Only if",
-       "Must be true. With several, all of them. With none, the rule runs every time."
+       "Must be true. With several, all of them must be true. With none, the rule runs every time."
       ],
       [
        "do <action>",
@@ -16091,9 +16091,9 @@
     {
      "t": "list",
      "items": [
-      "`Pick` and `Text` edit the same file. What Pick cannot offer it shows as text, and keeps.",
+      "`Pick` and `Text` edit the same file. Anything Pick does not support shows as text, and Pick keeps it.",
       "A rule file holds one rule. kenon writes the manifest line that binds it, `rule = <event> <path>`.",
-      "Several mods on one event all run, in load order. Writes chain and any refusal refuses.",
+      "Several mods on one event all run in load order. Writes chain from one to the next, and if any of them refuses, the event is refused.",
       "Division by zero gives 0. A `state` number that was never set is 0.",
       "A rule that reaches 256 steps stops for that firing without refusing."
      ]
@@ -16118,7 +16118,7 @@
      "t": "list",
      "items": [
       "Press `New`, type `faint_penalty` and pick the event `Battle: A Pokémon faints`. Press `Create`.",
-      "Under `Only if`, press `Add a condition` and make it say that the side is the player's. Battle events happen for both sides.",
+      "Under `Only if`, press `Add a condition` and set the side to the player's. Battle events happen for both sides.",
       "Under `Then`, press `Add an action`, pick `Subtract from`, then `Money` and 1000.",
       "Press `Save`. The line at the bottom says `No problems.`",
       "Press `Test in game`. `Options` beside it can start the game in a battle."
@@ -16131,7 +16131,7 @@
     },
     {
      "t": "p",
-     "text": "Rules that remember something use two events. This one marks the route at a catch. `state.caught_in` is the mod's own list, saved with the game."
+     "text": "Rules that remember something use two events. This one marks the route on a catch. `state.caught_in` is the mod's own list, saved with the game."
     },
     {
      "t": "code",
@@ -16140,7 +16140,7 @@
     },
     {
      "t": "p",
-     "text": "A second rule looks at it before the next ball."
+     "text": "A second rule checks it before the next ball."
     },
     {
      "t": "code",
@@ -16168,11 +16168,11 @@
       ],
       [
        "The wrong moment",
-       "The game works many values out again. Change the value in the event it comes from: `event.amount` in `mon.exp`, not the level afterwards."
+       "The game recalculates many values. Change the value in the event it comes from: `event.amount` in `mon.exp`, not the level afterwards."
       ],
       [
        "The event cannot be stopped",
-       "`refuse` works only where the event's page gives a refusal. An item cannot be refused, but `event.count` in `item.add` can be set to 0."
+       "`refuse` works only where the event's page lists a refusal. You cannot refuse an item, but you can set `event.count` in `item.add` to 0."
       ],
       [
        "A number means something else",
@@ -16296,7 +16296,7 @@
     },
     {
      "t": "p",
-     "text": "Declare each table with one line in the manifest. The Tables view writes it for you."
+     "text": "Declare each table with one line in the manifest. `Rules > Tables` writes it for you."
     },
     {
      "t": "code",
@@ -16838,7 +16838,7 @@
     "badge_count"
    ],
    "steps": [
-    "Make a table called `caps` in the Tables view. Each key is a badge count and each value the highest level allowed. `default` covers every count the table does not list.",
+    "Make a table called `caps` in `Rules > Tables`. Each key is a badge count and each value the highest level allowed. `default` covers every count the table does not list.",
     "`mon.exp` fires once for each party member that gains experience. Setting `event.amount` to 0 gives that member none.",
     "`table.caps[badges]` reads the cap for the badges the player holds now."
    ],
