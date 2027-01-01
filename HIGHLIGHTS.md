@@ -14,6 +14,6 @@ Later generations, a move animation editor, and Black 2 and White 2.
 - **Black 2 & White 2**: One mod for two or all four games.
 - **New Trainers**: Up to 364, each with their own party, dialogue, and sprite.
 - **History**: Go back to any earlier save of your mod.
-- **Test Options**: Pick the party, items, and battle a test starts with.
-- **New Layout**: One sidebar row per subject, and a page search.
-- **Rules & Guides**: Pick rules by name, with 19 guides inside the app.
+- **Rules & Tests**: Pick rules by name, and set the party and battle a test starts with.
+- **New Layout**: A slimmer top bar, one sidebar row per subject, and a page search.
+- **Guides**: 19 inside the app, from a first script to a Nuzlocke or a Mega Evolution.
