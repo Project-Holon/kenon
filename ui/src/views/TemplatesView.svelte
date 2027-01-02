@@ -67,6 +67,9 @@
   // Off: evolutions as in the original games.
   let easy = $state(false);
   let walking = $state(true);
+  let updateTypes = $state(false);
+  let updateMovesets = $state(false);
+  let updateEvolutions = $state(false);
   let replace = $state.raw<Set<string>>(new Set());
   let have = $state.raw<Set<string>>(new Set());
   let gameNames = $state.raw<string[]>([]);
@@ -94,6 +97,9 @@
       picked = none();
       replace = new Set();
       chart = false;
+      updateTypes = false;
+      updateMovesets = false;
+      updateEvolutions = false;
       filter = "";
       page = "species";
     } catch (e) {
@@ -146,10 +152,16 @@
     chart,
     easy,
     walking,
+    updateTypes,
+    updateMovesets,
+    updateEvolutions,
     update: false,
     replace: [...replace].map((r) => r.split("/") as [List, string]),
   });
-  const any = $derived(chart || (walking && !!t?.walking.length) || PAGES.some((p) => picked[p.id].size > 0));
+  const hasTypeUpdates = $derived(!!t?.updates && (t.updates.speciesTypes.length > 0 || t.updates.moveTypes.length > 0));
+  const hasMovesetUpdates = $derived(!!t?.updates && t.updates.movesets.length > 0);
+  const hasEvoUpdates = $derived(!!t?.updates && (t.updates.evolutions?.length ?? 0) > 0);
+  const any = $derived(chart || (walking && !!t?.walking.length) || (updateTypes && hasTypeUpdates) || (updateMovesets && hasMovesetUpdates) || (updateEvolutions && hasEvoUpdates) || PAGES.some((p) => picked[p.id].size > 0));
   let plan = $state.raw<Plan | null>(null);
   let asked = 0;
   $effect(() => {
@@ -209,6 +221,9 @@
       toast("Added to the mod");
       picked = none();
       chart = false;
+      updateTypes = false;
+      updateMovesets = false;
+      updateEvolutions = false;
       replace = new Set();
     } catch (e) {
       error = String(e);
@@ -400,6 +415,15 @@
         {#if t.walking.length}
           <label class="check" title="Shown while the first Pokémon of the party follows (Pokémon, Walking sprites)."><input type="checkbox" bind:checked={walking} disabled={readOnly} /> Walking sprites for Victini to Genesect</label>
         {/if}
+        {#if hasTypeUpdates}
+          <label class="check" title="Updates Gen 1–5 Pokémon and move types (such as Fairy) to this pack's generation."><input type="checkbox" bind:checked={updateTypes} disabled={readOnly} /> Update Gen 1–5 types ({(t.updates?.speciesTypes.length ?? 0) + (t.updates?.moveTypes.length ?? 0)})</label>
+        {/if}
+        {#if hasMovesetUpdates}
+          <label class="check" title="Updates Gen 1–5 Pokémon level-up, TM/HM, and egg movesets to this pack's generation."><input type="checkbox" bind:checked={updateMovesets} disabled={readOnly} /> Update Gen 1–5 movesets ({t.updates?.movesets.length ?? 0})</label>
+        {/if}
+        {#if hasEvoUpdates}
+          <label class="check" title="Adds Gen 8+ stone evolutions for Leafeon, Glaceon, Magnezone, and Probopass."><input type="checkbox" bind:checked={updateEvolutions} disabled={readOnly} /> Update Gen 1–5 evolutions ({t.updates?.evolutions.length ?? 0})</label>
+        {/if}
         {#if hard.length}<label class="check" title={hard.join(", ")}><input type="checkbox" bind:checked={easy} disabled={readOnly} /> Easier evolutions ({hard.length})</label>{/if}
         <button class="primary" disabled={readOnly || !any || !plan || !!plan.refused.length || !!progress} onclick={add}>Add to the mod</button>
       </div>
@@ -420,7 +444,7 @@
 {#if report}
   <div class="veil">
     <div class="window done" role="dialog" aria-label="Added">
-      <h2>Added {counted([[report.added.filter((a) => a[0] === "species").length, "Pokémon"], [report.forms.length, "form"], [report.added.filter((a) => a[0] === "moves").length, "move"], [report.added.filter((a) => a[0] === "abilities").length, "ability"], [report.added.filter((a) => a[0] === "items").length, "item"], [report.walking, "walking sprite"]])}</h2>
+      <h2>Added {counted([[report.added.filter((a) => a[0] === "species").length, "Pokémon"], [report.forms.length, "form"], [report.added.filter((a) => a[0] === "moves").length, "move"], [report.added.filter((a) => a[0] === "abilities").length, "ability"], [report.added.filter((a) => a[0] === "items").length, "item"], [report.walking, "walking sprite"], [report.updatedTypes, "type update"], [report.updatedMovesets, "moveset update"], [report.updatedEvolutions, "evolution update"]])}</h2>
       {#if report.todo.length}
         <details open>
           <summary>Effects that are not complete ({report.todo.length})</summary>

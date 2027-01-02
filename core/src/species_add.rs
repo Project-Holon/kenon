@@ -227,6 +227,19 @@ impl Layout {
     }
 }
 
+/// `limit.species` in the mod's manifest, read fresh from disk.
+fn limit_of(project: &Project) -> Option<usize> {
+    let fresh = Project::open(&project.root).ok()?;
+    fresh.manifest.other.iter().find_map(|line| {
+        let (k, v) = line.split('#').next()?.split_once('=')?;
+        if k.trim() == LIMIT_KEY {
+            v.trim().parse().ok()
+        } else {
+            None
+        }
+    })
+}
+
 /// Where the mod's species and forms are.
 pub fn layout(bridge: &Bridge) -> Layout {
     let Some(project) = bridge.project() else {
@@ -238,7 +251,7 @@ pub fn layout(bridge: &Bridge) -> Layout {
         };
     };
     // A species is its own base species; form slots name theirs.
-    let species: BTreeSet<usize> = project
+    let mut species: BTreeSet<usize> = project
         .members(BASE_SPECIES_ARC)
         .into_iter()
         .filter(|&m| {
@@ -248,6 +261,16 @@ pub fn layout(bridge: &Bridge) -> Layout {
                     .is_some_and(|b| b.len() >= 2 && u16::from_le_bytes([b[0], b[1]]) as usize == m)
         })
         .collect();
+    // Pre-0.4.2 or manually edited mods may set `limit.species` with stats
+    // records present even if a/0/2/0 (base species) was not written.
+    if let Some(lim) = limit_of(project).filter(|&l| l >= FIRST_NEW) {
+        for m in FIRST_NEW..=lim {
+            if project.member(STATS_ARC, m).is_some() && project.member(BASE_SPECIES_ARC, m).is_none()
+            {
+                species.insert(m);
+            }
+        }
+    }
     let last = species.last().copied().unwrap_or(FIRST_NEW - 1);
     let mut forms = BTreeMap::new();
     for &s in &species {
@@ -258,9 +281,17 @@ pub fn layout(bridge: &Bridge) -> Layout {
             continue;
         };
         let n = rec.get(32).copied().unwrap_or(1) as usize;
-        let first = rec
+        let stats_first = rec
             .get(28..30)
             .map_or(0, |b| u16::from_le_bytes([b[0], b[1]]) as usize);
+        let sprite_first = rec
+            .get(30..32)
+            .map_or(0, |b| u16::from_le_bytes([b[0], b[1]]) as usize);
+        let first = if stats_first >= FIRST_NEW {
+            stats_first
+        } else {
+            sprite_first
+        };
         if n > 1 && first >= FIRST_NEW {
             forms.insert(s, (first..first + n - 1).collect());
         }
@@ -276,12 +307,16 @@ pub fn layout(bridge: &Bridge) -> Layout {
         }) else {
             continue;
         };
-        let (sprite, n) = (
-            u16::from_le_bytes([rec[30], rec[31]]) as usize,
-            rec[32] as usize,
-        );
-        if n > 1 && sprite >= FIRST_NEW {
-            game.insert(g, (sprite..sprite + n - 1).collect());
+        let stats_first = u16::from_le_bytes([rec[28], rec[29]]) as usize;
+        let sprite_first = u16::from_le_bytes([rec[30], rec[31]]) as usize;
+        let n = rec[32] as usize;
+        let first = if sprite_first >= FIRST_NEW {
+            sprite_first
+        } else {
+            stats_first
+        };
+        if n > 1 && first >= FIRST_NEW {
+            game.insert(g, (first..first + n - 1).collect());
         }
     }
     Layout {

@@ -36,6 +36,13 @@ export interface Template {
   evolutions: { to: Ref; easy?: string | null }[];
   /// Walking sprites for the game's own Pokemon.
   walking: unknown[];
+  /// Optional Gen 1-5 updates for the game's own Pokemon and moves.
+  updates?: {
+    speciesTypes: unknown[];
+    moveTypes: unknown[];
+    movesets: unknown[];
+    evolutions: unknown[];
+  };
 }
 export interface Listed {
   id: string;
@@ -62,6 +69,9 @@ export interface Picks {
   chart: boolean;
   easy: boolean;
   walking: boolean;
+  updateTypes: boolean;
+  updateMovesets: boolean;
+  updateEvolutions: boolean;
   update: boolean;
   replace: [List, string][];
 }
@@ -78,11 +88,17 @@ export interface Plan {
   new: [string, number, number][];
   there: string[];
   walking: number;
+  updateTypes: number;
+  updateMovesets: number;
+  updateEvolutions: number;
   conflicts: Conflict[];
   refused: string[];
 }
 export interface Report {
   walking: number;
+  updatedTypes: number;
+  updatedMovesets: number;
+  updatedEvolutions: number;
   added: [List, number, string][];
   forms: string[];
   updated: string[];

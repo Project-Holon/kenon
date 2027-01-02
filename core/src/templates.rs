@@ -206,6 +206,53 @@ pub struct Template {
     /// template's `walking` pictures.
     pub walking: Vec<followers::Key>,
     pub lines: Vec<Line>,
+    /// Optional Gen 1-5 updates for the game's own Pokemon and moves in this
+    /// pack's generation. Kept inside format 1 so older kenon versions ignore it.
+    pub updates: GameUpdates,
+}
+
+/// Optional updates to the game's own Gen 1-5 Pokemon and moves.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct GameUpdates {
+    /// Gen 1-5 Pokemon whose types changed (species 1..=649).
+    pub species_types: Vec<SpeciesTypeUpdate>,
+    /// Gen 1-5 moves whose type changed (move 1..=559).
+    pub move_types: Vec<MoveTypeUpdate>,
+    /// Gen 1-5 Pokemon whose level-up, TM/HM, or egg movesets changed.
+    pub movesets: Vec<MovesetUpdate>,
+    /// Gen 1-5 Pokemon whose evolution conditions changed (e.g. Gen 8 stone
+    /// evolutions for Leafeon, Glaceon, Magnezone, Probopass).
+    pub evolutions: Vec<FormEvolution>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeciesTypeUpdate {
+    pub species: usize,
+    pub type1: Ref,
+    pub type2: Ref,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveTypeUpdate {
+    #[serde(rename = "move")]
+    pub mv: usize,
+    #[serde(rename = "type")]
+    pub ty: Ref,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MovesetUpdate {
+    pub species: usize,
+    #[serde(default)]
+    pub level: Vec<(Ref, i64)>,
+    #[serde(default)]
+    pub machine: Vec<Ref>,
+    #[serde(default)]
+    pub egg: Vec<Ref>,
 }
 
 impl Template {
@@ -401,6 +448,15 @@ pub struct Picks {
     /// The template's walking sprites for the game's own Pokemon.
     #[serde(default)]
     pub walking: bool,
+    /// Update Gen 1-5 Pokemon and move types (e.g. Fairy) to this pack's generation.
+    #[serde(default)]
+    pub update_types: bool,
+    /// Update Gen 1-5 Pokemon movesets (level-up, TMs, egg moves) to this pack's generation.
+    #[serde(default)]
+    pub update_movesets: bool,
+    /// Update Gen 1-5 Pokemon evolution conditions (e.g. Gen 8+ stone evolutions).
+    #[serde(default)]
+    pub update_evolutions: bool,
     /// Write the entries the mod already has from a template again.
     pub update: bool,
     /// Entries of the mod's own, under the same name as a template's, that
@@ -517,6 +573,12 @@ pub struct Plan {
     pub conflicts: Vec<Conflict>,
     /// How many walking sprites for the game's own Pokemon.
     pub walking: usize,
+    /// How many Gen 1-5 Pokemon/move type updates will be applied.
+    pub update_types: usize,
+    /// How many Gen 1-5 Pokemon moveset updates will be applied.
+    pub update_movesets: usize,
+    /// How many Gen 1-5 evolution condition updates will be applied.
+    pub update_evolutions: usize,
     /// Reasons it cannot be added.
     pub refused: Vec<String>,
 }
@@ -542,6 +604,12 @@ pub struct Conflict {
 pub struct Report {
     /// How many walking sprites for the game's own Pokemon.
     pub walking: usize,
+    /// How many Gen 1-5 Pokemon/move types were updated.
+    pub updated_types: usize,
+    /// How many Gen 1-5 Pokemon movesets were updated.
+    pub updated_movesets: usize,
+    /// How many Gen 1-5 evolution conditions were updated.
+    pub updated_evolutions: usize,
     /// Entries added: (list, number, name).
     pub added: Vec<(Kind, usize, String)>,
     /// Forms added, by name.
@@ -696,6 +764,44 @@ fn with_needs(t: &Template, picks: &Picks) -> Picks {
             p.of_mut(kind).insert(key);
         }
     }
+    if picks.update_types {
+        for u in &t.updates.species_types {
+            for r in [&u.type1, &u.type2] {
+                if let Ref::Key(k) = r {
+                    p.types.insert(k.clone());
+                }
+            }
+        }
+        for u in &t.updates.move_types {
+            if let Ref::Key(k) = &u.ty {
+                p.types.insert(k.clone());
+            }
+        }
+    }
+    if picks.update_movesets {
+        for u in &t.updates.movesets {
+            for r in u
+                .level
+                .iter()
+                .map(|(r, _)| r)
+                .chain(&u.machine)
+                .chain(&u.egg)
+            {
+                if let Ref::Key(k) = r {
+                    p.moves.insert(k.clone());
+                }
+            }
+        }
+    }
+    if picks.update_evolutions {
+        for e in &t.updates.evolutions {
+            if let Some(w) = &e.when {
+                for (kind, key) in effect_keys(t, w) {
+                    p.of_mut(kind).insert(key);
+                }
+            }
+        }
+    }
     p
 }
 
@@ -812,6 +918,15 @@ pub fn plan(bridge: &Bridge, t: &Template, picks: &Picks) -> Result<Plan, Error>
     }
     if picks.walking {
         out.walking = followers::missing(bridge, &t.walking).len();
+    }
+    if picks.update_types {
+        out.update_types = t.updates.species_types.len() + t.updates.move_types.len();
+    }
+    if picks.update_movesets {
+        out.update_movesets = t.updates.movesets.len();
+    }
+    if picks.update_evolutions {
+        out.update_evolutions = t.updates.evolutions.len();
     }
     for kind in KINDS {
         let names = t.names(kind);
@@ -1236,6 +1351,18 @@ pub fn apply(
     w.form_evolutions(t, &picks)?;
     let changed = |k: &str| fill.values().any(|s| s.contains(k));
     w.gimmick_lines(t, &changed)?;
+    if picks.update_types {
+        progress("Gen 1-5 types", total, total);
+        w.apply_type_updates(t)?;
+    }
+    if picks.update_movesets {
+        progress("Gen 1-5 movesets", total, total);
+        w.apply_moveset_updates(t)?;
+    }
+    if picks.update_evolutions {
+        progress("Gen 1-5 evolutions", total, total);
+        w.apply_evolution_updates(t)?;
+    }
     if picks.walking {
         let keys = followers::missing(bridge, &t.walking);
         progress("Walking sprites", total, total);
@@ -1869,6 +1996,103 @@ impl Writer<'_> {
         }
         if let Some(v) = &s.from {
             self.evolution(&name, id, v)?;
+        }
+        Ok(())
+    }
+
+    fn apply_type_updates(&mut self, t: &Template) -> Result<(), Error> {
+        for u in &t.updates.species_types {
+            let (Some(t1), Some(t2)) = (
+                self.ids.get(Kind::Types, &u.type1),
+                self.ids.get(Kind::Types, &u.type2),
+            ) else {
+                continue;
+            };
+            let mut values = HashMap::new();
+            values.insert("type1".into(), t1 as i64);
+            values.insert("type2".into(), t2 as i64);
+            tables::save(
+                self.bridge,
+                "species",
+                u.species,
+                &tables::Edit {
+                    values,
+                    ..Default::default()
+                },
+            )?;
+            self.report.updated_types += 1;
+        }
+        for u in &t.updates.move_types {
+            let Some(ty) = self.ids.get(Kind::Types, &u.ty) else {
+                continue;
+            };
+            let mut values = HashMap::new();
+            values.insert("type".into(), ty as i64);
+            tables::save(
+                self.bridge,
+                "moves",
+                u.mv,
+                &tables::Edit {
+                    values,
+                    ..Default::default()
+                },
+            )?;
+            self.report.updated_types += 1;
+        }
+        Ok(())
+    }
+
+    fn apply_moveset_updates(&mut self, t: &Template) -> Result<(), Error> {
+        for u in &t.updates.movesets {
+            let name = format!("Pokemon {}", u.species);
+            if !u.machine.is_empty() {
+                let mut values = HashMap::new();
+                self.machine(&u.machine, &mut values)?;
+                tables::save(
+                    self.bridge,
+                    "species",
+                    u.species,
+                    &tables::Edit {
+                        values,
+                        ..Default::default()
+                    },
+                )?;
+            }
+            if !u.level.is_empty() {
+                self.level(&name, u.species, &u.level)?;
+            }
+            if !u.egg.is_empty() {
+                let egg: Vec<Vec<i64>> = u
+                    .egg
+                    .iter()
+                    .filter_map(|r| self.ids.get(Kind::Moves, r))
+                    .map(|m| vec![m as i64])
+                    .collect();
+                self.rows("eggMoves", u.species, egg)?;
+            }
+            self.report.updated_movesets += 1;
+        }
+        Ok(())
+    }
+
+    fn apply_evolution_updates(&mut self, t: &Template) -> Result<(), Error> {
+        for e in &t.updates.evolutions {
+            let (Some(from), Some(to)) = (
+                self.ids.get(Kind::Species, &e.from),
+                self.ids.get(Kind::Species, &e.to),
+            ) else {
+                continue;
+            };
+            let Some(when) = &e.when else {
+                continue;
+            };
+            let when = self.numbered(when);
+            if when.contains('{') {
+                continue;
+            }
+            crate::evolutions::set(self.project, (from, None), (to, None), Some(&when))
+                .map_err(Error::Missing)?;
+            self.report.updated_evolutions += 1;
         }
         Ok(())
     }
