@@ -96,7 +96,11 @@
    "physical",
    "special",
    "status",
-   "one_hit"
+   "one_hit",
+   "slicing",
+   "wind",
+   "dance",
+   "heal"
   ],
   "priority": [
    -6,
@@ -3647,6 +3651,7 @@
   "hit_type_stat": {
    "keys": {
     "type": "water",
+    "type.2": "none",
     "stat": "def",
     "stages": 2
    },

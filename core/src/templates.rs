@@ -1414,6 +1414,15 @@ impl Writer<'_> {
         let line = self.numbered(line);
         for (i, body) in e.rules.iter().enumerate() {
             let body = self.numbered(body);
+            // (Commander without Dondozo: eidos refuses a rule with a gap)
+            let gap = body.split_once('{').and_then(|(_, b)| b.split_once('}'));
+            if let Some((other, _)) = gap {
+                let note = format!("{name}: its effect needs {other}, add it too");
+                if !self.report.notes.contains(&note) {
+                    self.report.notes.push(note);
+                }
+                continue;
+            }
             self.rule(kind, id, &e.key, i, &name, &body)?;
         }
         let mut params =

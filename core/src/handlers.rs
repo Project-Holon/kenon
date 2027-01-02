@@ -65,7 +65,7 @@ pub struct Params {
 /// listed: it works only while the state holds. No key of the base's own.
 pub const WHILE: &str = "while";
 /// Keys eidos 0.3.1 reads and its handler_params.json does not list.
-const LATE_KEYS: [&str; 3] = ["background", "scroll", "scroll.2"];
+const LATE_KEYS: [&str; 4] = ["background", "scroll", "scroll.2", "type.2"];
 
 fn parse(text: &str) -> Result<Value, String> {
     let v: Value = serde_json::from_str(text).map_err(|e| format!("handler_params.json: {e}"))?;
@@ -256,13 +256,18 @@ fn parse_base(word: &str) -> Option<usize> {
     })
 }
 
+/// A battle moment by its name, or by its number (`0x15`) when it has none.
+fn is_point(known: &[&str], p: &str) -> bool {
+    let hex = p.strip_prefix("0x");
+    known.contains(&p) || hex.is_some_and(|n| u16::from_str_radix(n, 16).is_ok())
+}
+
 fn parse_part(text: &str) -> Option<Part> {
     let mut words = text.split_whitespace();
     if text.trim_start().starts_with("code ") {
         let (keys, points): (Vec<&str>, Vec<&str>) = words.skip(1).partition(|w| w.contains('='));
         let known = self::points();
-        // (one named by its number stays as it is written)
-        if points.is_empty() || points.iter().any(|p| !known.contains(p)) {
+        if points.is_empty() || !points.iter().all(|p| is_point(&known, p)) {
             return None;
         }
         let mut keys: BTreeMap<String, String> = keys
@@ -489,7 +494,7 @@ pub fn set(
             if chosen.is_empty() {
                 return Err("pick when the rule runs".into());
             }
-            if let Some(p) = chosen.iter().find(|p| !known.contains(p)) {
+            if let Some(p) = chosen.iter().find(|p| !is_point(&known, p)) {
                 return Err(format!("there is no battle event {p}"));
             }
             let mut keys = BTreeMap::from([(POINTS.to_string(), chosen.join(" "))]);
@@ -668,8 +673,10 @@ mod tests {
         assert_eq!(format_row(&row), "167 + code power_ratio while=rain");
         let two = parse_row("code entry turn_end").unwrap();
         assert_eq!(format_row(&two), "code entry turn_end");
-        // no moment, or one by its number: the line stays the user's
-        assert!(parse_row("code 0x55").is_none());
+        // a moment by its number, as the templates have
+        assert_eq!(format_row(&parse_row("code 0x15").unwrap()), "code 0x15");
+        // no moment, or an unknown one: the line stays the user's
+        assert!(parse_row("code nope").is_none());
         assert!(parse_row("code while=rain").is_none());
         let dir = tempfile::tempdir().unwrap();
         let project = Project::create(dir.path(), "test", None).unwrap();
@@ -681,6 +688,14 @@ mod tests {
             keys: BTreeMap::new(),
         };
         assert!(set(&project, "ability", &p, 165, Some(vec![none])).is_err());
+        for line in [
+            "code 0x15 turn_end",
+            "hit_type_stat type=fire type.2=water stat=speed stages=6",
+        ] {
+            let row = parse_row(line);
+            set(&project, "ability", &p, 165, row.clone()).unwrap();
+            assert_eq!(rows(&project, "ability").get(&165), row.as_ref());
+        }
     }
 
     #[test]
@@ -690,8 +705,8 @@ mod tests {
         let p = params("ability", None).unwrap();
         let path = project.table_path("ability_handlers");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, "166 = 33 + code 0x55 turn_end\n").unwrap();
-        let line = "33 + code 0x55 turn_end";
+        std::fs::write(&path, "166 = 33 + code nope turn_end\n").unwrap();
+        let line = "33 + code nope turn_end";
         set(&project, "ability", &p, 165, parse_row("22")).unwrap();
         assert_eq!(own_lines(&project, "ability")[&166], line);
         // Not replaced by an edit, nor moved when another entry goes.

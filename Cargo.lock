@@ -517,7 +517,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.9",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -773,8 +773,8 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "eidos-mod"
-version = "0.15.1"
-source = "git+https://github.com/Project-Holon/morphe?tag=v0.15.1#a8084f1550914f8b2a8cfd6ff8099e5f7cd5b492"
+version = "0.16.0"
+source = "git+https://github.com/Project-Holon/morphe?tag=v0.16.0#d59f542fb573bb47ec82669bc4cecf8ea0c0dc65"
 dependencies = [
  "serde",
  "serde_json",
@@ -1830,7 +1830,7 @@ dependencies = [
 
 [[package]]
 name = "kenon"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "arboard",
  "base64 0.22.1",
@@ -1851,7 +1851,7 @@ dependencies = [
 
 [[package]]
 name = "kenon-core"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "cc",
  "eidos-mod",
@@ -2085,8 +2085,8 @@ dependencies = [
 
 [[package]]
 name = "nds"
-version = "0.15.1"
-source = "git+https://github.com/Project-Holon/morphe?tag=v0.15.1#a8084f1550914f8b2a8cfd6ff8099e5f7cd5b492"
+version = "0.16.0"
+source = "git+https://github.com/Project-Holon/morphe?tag=v0.16.0#d59f542fb573bb47ec82669bc4cecf8ea0c0dc65"
 dependencies = [
  "png 0.18.1",
  "serde",
@@ -5078,8 +5078,8 @@ dependencies = [
 
 [[package]]
 name = "xdelta"
-version = "0.15.1"
-source = "git+https://github.com/Project-Holon/morphe?tag=v0.15.1#a8084f1550914f8b2a8cfd6ff8099e5f7cd5b492"
+version = "0.16.0"
+source = "git+https://github.com/Project-Holon/morphe?tag=v0.16.0#d59f542fb573bb47ec82669bc4cecf8ea0c0dc65"
 
 [[package]]
 name = "yoke"

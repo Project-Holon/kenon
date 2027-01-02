@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.3
+
+### Templates
+- **Battle Effects**: Fixed 63 move and ability effects from the templates being left out when adding them to a mod. These effects require eidos 0.3.2.
+- **Battle Rules**: Updated the rule checker and battle moments to eidos 0.3.2.
+
+### Evolutions
+- **Evolution Conditions**: Fixed `Knows a move of type` and `With a type in the party` failing in-game for the 17 original types (e.g., Pancham requiring a Dark type in the party).
+
 ## 0.4.2
 
 ### Black 2 and White 2

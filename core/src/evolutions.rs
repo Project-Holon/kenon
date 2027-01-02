@@ -9,7 +9,7 @@
 //! A species may have several lines; eidos tries them in order, before the
 //! game's rows.
 
-use crate::{bridge::Bridge, project::Project};
+use crate::{bridge::Bridge, project::Project, type_pictures::GAME_TYPE_WORDS};
 
 const TABLE: &str = "evolutions";
 
@@ -29,13 +29,34 @@ fn id(word: &str) -> Option<Id> {
     }
 }
 
+/// A word that names one of the game's types, by its number in the file and
+/// by its name here: eidos 0.3.2 reads the names of added types only.
+fn type_word(w: &str, in_file: bool) -> String {
+    let named = |(key, v): (&str, &str)| {
+        if !matches!(key, "knows_type" | "party_type") {
+            return None;
+        }
+        let v = match in_file {
+            true => GAME_TYPE_WORDS.iter().position(|t| *t == v)?.to_string(),
+            false => GAME_TYPE_WORDS.get(v.parse::<usize>().ok()?)?.to_string(),
+        };
+        Some(format!("{key}={v}"))
+    };
+    w.split_once('=')
+        .and_then(named)
+        .unwrap_or_else(|| w.to_string())
+}
+
 fn parse(line: &str) -> Option<(Id, Id, String)> {
     let (from, rest) = line.split('#').next()?.split_once('=')?;
     let mut words = rest.split_whitespace();
     Some((
         id(from.trim())?,
         id(words.next()?)?,
-        words.collect::<Vec<_>>().join(" "),
+        words
+            .map(|w| type_word(w, false))
+            .collect::<Vec<_>>()
+            .join(" "),
     ))
 }
 
@@ -79,6 +100,13 @@ fn write(project: &Project, lines: &[String]) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
+    let lines: Vec<String> = lines
+        .iter()
+        .map(|l| {
+            let words: Vec<String> = l.split(' ').map(|w| type_word(w, true)).collect();
+            words.join(" ")
+        })
+        .collect();
     eidos_mod::manifest::write_atomic(&path, (lines.join("\n") + "\n").as_bytes())
         .map_err(|e| e.to_string())
 }
@@ -218,6 +246,11 @@ mod tests {
         assert!(replace(&p, (133, None), &[((1, None), "level moon".into())]).is_err());
         replace(&p, (133, None), &[]).unwrap();
         assert_eq!(all(&p).len(), 1);
+        // The game's types by number in the file, by name here.
+        let dark = "level=32 party_type=dark";
+        set(&p, (739, None), (740, None), Some(dark)).unwrap();
+        assert!(text(&p).contains("739 = 740 level=32 party_type=16"));
+        assert!(all(&p).iter().any(|l| l.2 == dark));
         // A line of a newer eidos is kept, also on its own.
         std::fs::write(p.table_path(TABLE), "585.1 = none\n").unwrap();
         replace(&p, (133, None), &ways).unwrap();

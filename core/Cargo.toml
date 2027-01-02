@@ -7,9 +7,9 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-eidos-mod = { git = "https://github.com/Project-Holon/morphe", tag = "v0.15.1" }
-nds = { git = "https://github.com/Project-Holon/morphe", tag = "v0.15.1" }
-xdelta = { git = "https://github.com/Project-Holon/morphe", tag = "v0.15.1" }
+eidos-mod = { git = "https://github.com/Project-Holon/morphe", tag = "v0.16.0" }
+nds = { git = "https://github.com/Project-Holon/morphe", tag = "v0.16.0" }
+xdelta = { git = "https://github.com/Project-Holon/morphe", tag = "v0.16.0" }
 flate2 = "1"
 gif = "0.14"
 png = "0.18"

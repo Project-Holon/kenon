@@ -241,6 +241,10 @@
     special: "Special moves",
     status: "Status moves",
     one_hit: "Moves Parental Bond hits once",
+    slicing: "Slicing moves",
+    wind: "Wind moves",
+    dance: "Dance moves",
+    heal: "Healing moves",
   };
   const WEATHER_LABEL: Record<string, string> = { sun: "Harsh sunlight", rain: "Rain", hail: "Hail", sand: "Sandstorm" };
   const WHILE_LABEL: Record<string, string> = {
