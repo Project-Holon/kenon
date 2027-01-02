@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.2
 
 ### Black 2 and White 2
 - **Mods for Black 2 and White 2**: `New project` asks which games a mod is for: Black and White, Black 2 and White 2, or both. A mod for both has a part for each pair, edited with its own ROM. Requires eidos 0.3.1.

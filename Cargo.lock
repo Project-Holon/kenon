@@ -1830,7 +1830,7 @@ dependencies = [
 
 [[package]]
 name = "kenon"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "arboard",
  "base64 0.22.1",
@@ -1851,7 +1851,7 @@ dependencies = [
 
 [[package]]
 name = "kenon-core"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "cc",
  "eidos-mod",
