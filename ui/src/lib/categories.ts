@@ -74,16 +74,10 @@ export interface Group {
 /// The pages kenon does not have for Black 2 and White 2 yet: what they edit
 /// is in the game's code or laid out another way there.
 const FIRST_ONLY = new Set([
-  "templates",
-  "shops",
-  "starters",
   "scripts",
   "flags",
   "world-map",
   "models",
-  "types",
-  "gimmicks",
-  "cries",
 ]);
 const FIRST_ONLY_SCREENS = new Set(["ui-cgear", "battle-party"]);
 

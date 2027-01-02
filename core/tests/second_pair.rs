@@ -72,12 +72,37 @@ fn an_edit_goes_to_the_second_pairs_part() {
 }
 
 #[test]
-fn new_entries_are_refused_for_now() {
-    let Some((b, _dir)) = bridge(&ALL) else {
+fn new_entries_and_species_work_in_bw2() {
+    let Some((b, _dir)) = bridge(&["black2", "white2"]) else {
         return;
     };
-    let e = kenon_core::content::add(&b, "moves", 1, "New").unwrap_err();
-    assert!(e.to_string().contains("not in kenon yet"), "{e}");
+    let mv = kenon_core::content::add(&b, "moves", 1, "Moonblast").unwrap();
+    assert_eq!(mv, 560);
+    let item = kenon_core::content::add(&b, "items", 1, "Pixie Plate").unwrap();
+    assert_eq!(item, 639);
+    let ab = kenon_core::content::add(&b, "abilities", 1, "Pixilate").unwrap();
+    assert_eq!(ab, 165);
+    let ty = kenon_core::types::add(&b, "Fairy", 0).unwrap();
+    assert_eq!(ty, 17);
+    let mon = kenon_core::species_add::add(&b, 25, "Sylveon", None).unwrap();
+    assert_eq!(mon, 754);
+    assert!(kenon_core::species_add::layout(&b).species.contains(&754));
+    let tr = kenon_core::content::add(&b, "trainers", 1, "New Trainer").unwrap();
+    assert_eq!(tr, 814);
+    let st = kenon_core::starters::game(&b).unwrap();
+    assert_eq!(st.species, [495, 498, 501]);
+    assert_eq!(st.level, 5);
+    kenon_core::starters::set(
+        &b,
+        &kenon_core::starters::Starters {
+            species: [1, 4, 7],
+            level: 10,
+        },
+    )
+    .unwrap();
+    let st2 = kenon_core::starters::current(&b).unwrap();
+    assert_eq!(st2.species, [1, 4, 7]);
+    assert_eq!(st2.level, 10);
 }
 
 #[test]
@@ -110,8 +135,32 @@ fn trainers_a_hack_adds_are_listed() {
         .unwrap();
     b.invalidate();
     let list = tables::entries(&b, "trainers").unwrap();
-    assert_eq!(list.len(), game + 2);
+    // Unused slot `game` between vanilla trainers and `game + 1` is skipped.
+    assert_eq!(list.len(), game + 1);
+    assert!(list.iter().any(|e| e.index == game + 1));
     tables::record(&b, "trainers", game + 1, 0).unwrap();
+}
+
+#[test]
+fn templates_work_in_bw2() {
+    let Some((b, _dir)) = bridge(&["black2", "white2"]) else {
+        return;
+    };
+    let path = std::path::Path::new(r"F:\dev\kenon-templates\gen6.json");
+    if !path.is_file() {
+        return;
+    }
+    let t = kenon_core::templates::Template::parse(&std::fs::read(path).unwrap()).unwrap();
+    let mut picks = kenon_core::templates::Picks::default();
+    picks.species.insert("sylveon".into());
+    picks.update_types = true;
+    let plan = kenon_core::templates::plan(&b, &t, &picks).unwrap();
+    assert!(plan.refused.is_empty(), "{:?}", plan.refused);
+    let report = kenon_core::templates::apply(&b, &t, &picks, &mut |_, _, _| {}, &mut |_, _| None)
+        .unwrap();
+    assert!(report.added.iter().any(|(_, _, n)| n == "Sylveon"));
+    assert_eq!(report.updated_types, 25);
+    assert!(kenon_core::species_add::layout(&b).species.iter().all(|&id| id >= 754));
 }
 
 #[test]

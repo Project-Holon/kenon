@@ -68,7 +68,11 @@ fn game_table(bridge: &Bridge) -> Vec<u16> {
     bridge
         .base_archive(GAME_TABLE.arc)
         .ok()
-        .and_then(|a| a.raw(GAME_TABLE.index).ok().map(<[u8]>::to_vec))
+        .and_then(|a| {
+            a.raw(bridge.pair().regional_dex_member())
+                .ok()
+                .map(<[u8]>::to_vec)
+        })
         .map(|b| halves(&b))
         .unwrap_or_default()
 }

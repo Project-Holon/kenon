@@ -27,7 +27,7 @@ const OWN: u16 = 1000;
 
 /// Text banks of a/0/0/2 kenon names by number: the first pair's, the
 /// second's. Found by comparing their lines.
-const TEXTS: [(usize, usize); 30] = [
+const TEXTS: [(usize, usize); 31] = [
     (13, 16),
     (16, 20),
     (18, 2),
@@ -40,6 +40,7 @@ const TEXTS: [(usize, usize); 30] = [
     (89, 109),
     (182, 374),
     (183, 375),
+    (189, 381),
     (190, 382),
     (191, 383),
     (199, 398),
@@ -77,7 +78,7 @@ const SHIFTS: [(u16, u16, i16); 13] = [
     (218, 218, -4),
     (221, 225, -5),
     (228, 228, -4),
-    (233, 234, -4),
+    (232, 234, -4),
 ];
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -168,6 +169,86 @@ impl Pair {
         match self {
             Pair::First => 7,
             Pair::Second => 8,
+        }
+    }
+
+    /// The first slot id for added species and moved forms (eidos GAME_FIRST_SLOT).
+    pub fn first_new_species(self) -> usize {
+        match self {
+            Pair::First => 715,
+            Pair::Second => 754,
+        }
+    }
+
+    /// First sprite-set slot of vanilla alternate forms (eidos GAME_FORM_SET).
+    pub fn game_form_slots(self) -> usize {
+        match self {
+            Pair::First => 652,
+            Pair::Second => 685,
+        }
+    }
+
+    /// First palette member of shared-sprite vanilla forms (eidos GAME_FORM_PALETTES).
+    pub fn game_form_palettes(self) -> usize {
+        match self {
+            Pair::First => 0x37AD,
+            Pair::Second => 0x3AB9,
+        }
+    }
+
+    /// Number of vanilla Pokedex records before added form lines (eidos GAME_DEX_RECORDS).
+    pub fn dex_records(self) -> usize {
+        match self {
+            Pair::First => 727,
+            Pair::Second => 733,
+        }
+    }
+
+    /// Last vanilla item id (eidos GAME_ITEM_LAST).
+    pub fn last_item(self) -> usize {
+        match self {
+            Pair::First => 626,
+            Pair::Second => 638,
+        }
+    }
+
+    /// Number of vanilla Poke Mart lists (eidos GAME_SHOP_MARTS).
+    pub fn shop_marts(self) -> usize {
+        match self {
+            Pair::First => 26,
+            Pair::Second => 32,
+        }
+    }
+
+    /// Number of vanilla Battle Subway / PWT BP prize lists (eidos GAME_SHOP_BP).
+    pub fn shop_bp(self) -> usize {
+        match self {
+            Pair::First => 3,
+            Pair::Second => 2,
+        }
+    }
+
+    /// Member index of the regional Pokedex order table in a/0/1/6 (eidos GAME_REGIONAL).
+    pub fn regional_dex_member(self) -> usize {
+        match self {
+            Pair::First => 668,
+            Pair::Second => 709,
+        }
+    }
+
+    /// First mod custom field script command opcode (eidos GAME_SCRIPT_CMD).
+    pub fn mod_script_cmd(self) -> u16 {
+        match self {
+            Pair::First => 1000,
+            Pair::Second => 2000,
+        }
+    }
+
+    /// Member index of the shared trainer battle script in a/0/5/7 (BW1) or a/0/5/6 (BW2).
+    pub fn trainer_script_member(self) -> usize {
+        match self {
+            Pair::First => 863,
+            Pair::Second => 1239,
         }
     }
 

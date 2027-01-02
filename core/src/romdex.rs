@@ -303,6 +303,7 @@ mod tests {
         let mut game = vec![0; RECORDS];
         (game[492], game[720], game[641]) = (720, 721, 700);
         let layout = Layout {
+            first: FIRST_NEW,
             species: [715, 716].into(),
             last: 716,
             forms: [(716, vec![717, 718])].into(),

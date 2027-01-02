@@ -42,12 +42,14 @@ pub fn game(bridge: &Bridge) -> Result<Shops, Error> {
         .ok_or_else(|| Error::Missing("the game's code is not loaded".into()))?;
     let missing = || Error::Missing("the shop lists are not known for this cartridge".into());
     let (image, counts_at) = code.table_at("shop_counts").ok_or_else(missing)?;
+    let marts_n = bridge.pair().shop_marts();
+    let prizes_n = bridge.pair().shop_bp();
     let counts = code
-        .read(image, counts_at, MARTS)
+        .read(image, counts_at, marts_n)
         .ok_or_else(missing)?
         .to_vec();
     let ptrs = code
-        .table("shop_lists", MARTS * 4)
+        .table("shop_lists", marts_n * 4)
         .ok_or_else(missing)?
         .to_vec();
     let mut marts = Vec::new();
@@ -63,11 +65,11 @@ pub fn game(bridge: &Bridge) -> Result<Shops, Error> {
         );
     }
     let bp_counts = code
-        .table("bp_counts", PRIZES)
+        .table("bp_counts", prizes_n)
         .ok_or_else(missing)?
         .to_vec();
     let bp_ptrs = code
-        .table("bp_lists", PRIZES * 4)
+        .table("bp_lists", prizes_n * 4)
         .ok_or_else(missing)?
         .to_vec();
     let mut prizes = Vec::new();

@@ -831,6 +831,20 @@ fn effect_keys(t: &Template, line: &str) -> Vec<(Kind, String)> {
         .collect()
 }
 
+/// Forms in the templates that already exist natively in Black 2 and White 2.
+const BW2_NATIVE_FORMS: [&str; 6] = [
+    "tornadus-therian",
+    "thundurus-therian",
+    "landorus-therian",
+    "kyurem-white",
+    "kyurem-black",
+    "keldeo-resolute",
+];
+
+fn is_bw2_native_form(bridge: &Bridge, key: &str) -> bool {
+    bridge.pair() == crate::pair::Pair::Second && BW2_NATIVE_FORMS.contains(&key)
+}
+
 /// The first number the mod's own entries have, how many entries the list
 /// has now, and how many it can have.
 fn room(bridge: &Bridge, kind: Kind) -> Result<(usize, usize, usize), Error> {
@@ -838,13 +852,14 @@ fn room(bridge: &Bridge, kind: Kind) -> Result<(usize, usize, usize), Error> {
         Kind::Types => (types::GAME_TYPES, types::count(bridge), types::CEILING + 1),
         Kind::Species => {
             let n = species_add::added(bridge).len();
-            let first = species_add::FIRST_NEW;
+            let first = bridge.pair().first_new_species();
             (first, first + n, species_add::CEILING + 1)
         }
         _ => {
             let k = content::kind(kind.table()).expect("a list new entries go in");
+            let first = k.last_for(bridge) + 1;
             let n = content::present(bridge, k)?.len();
-            (k.last + 1, k.last + 1 + n, k.ceiling + 1)
+            (first, first + n, k.ceiling + 1)
         }
     })
 }
@@ -866,7 +881,7 @@ fn holder(bridge: &Bridge, kind: Kind, id: usize) -> Result<Option<String>, Erro
         return Ok(None);
     }
     let name = project_of(bridge)?
-        .msg_lines(2, kind.name_bank())
+        .msg_lines(2, bridge.pair().text_bank(kind.name_bank()))
         .remove(&id)
         .unwrap_or_else(|| format!("number {id}"));
     Ok(Some(name))
@@ -890,7 +905,7 @@ fn known(bridge: &Bridge, t: &Template, kind: Kind) -> Result<BTreeMap<String, u
         .into_iter()
         .filter(|(_, id)| have.contains(id))
         .collect();
-    let lines = project.msg_lines(2, kind.name_bank());
+    let lines = project.msg_lines(2, bridge.pair().text_bank(kind.name_bank()));
     for (key, name) in t.names(kind) {
         if out.contains_key(key) || name.is_empty() {
             continue;
@@ -912,10 +927,6 @@ pub fn plan(bridge: &Bridge, t: &Template, picks: &Picks) -> Result<Plan, Error>
         picks: with_needs(t, picks),
         ..Plan::default()
     };
-    if bridge.pair() == crate::pair::Pair::Second {
-        out.refused.push(crate::pair::NOT_YET.into());
-        return Ok(out);
-    }
     if picks.walking {
         out.walking = followers::missing(bridge, &t.walking).len();
     }
@@ -1070,7 +1081,7 @@ impl Wrap {
         text: &str,
     ) -> Result<(String, bool), Error> {
         if let std::collections::btree_map::Entry::Vacant(e) = self.limits.entry(bank) {
-            let all = catalog::text_bank(bridge, 2, bank)?;
+            let all = catalog::text_bank(bridge, 2, bridge.pair().text_bank(bank))?;
             let measure = |s: &str| self.font.measure(&s.encode_utf16().collect::<Vec<_>>());
             let (mut w, mut n) = (0, 1);
             for s in all.iter().take(game) {
@@ -1479,11 +1490,13 @@ impl Writer<'_> {
     }
 
     fn write_lines(&mut self) -> Result<(), Error> {
+        let pair = self.bridge.pair();
         for ((bank, lang), lines) in std::mem::take(&mut self.lines) {
+            let mapped = pair.text_bank(bank);
             match lang {
-                Some(l) => translations::set(self.project, 2, bank, &l, &lines)?,
+                Some(l) => translations::set(self.project, 2, mapped, &l, &lines)?,
                 None => {
-                    let lines: Vec<_> = lines.into_iter().map(|(i, s)| (bank, i, s)).collect();
+                    let lines: Vec<_> = lines.into_iter().map(|(i, s)| (mapped, i, s)).collect();
                     catalog::set_text_lines(self.bridge, 2, &lines)?;
                 }
             }
@@ -1590,7 +1603,11 @@ impl Writer<'_> {
         picture: &mut Pictures<'_>,
     ) -> Result<(), Error> {
         let mut by: BTreeMap<&Ref, Vec<&Form>> = BTreeMap::new();
-        for f in t.forms.iter().filter(|f| picks.forms.contains(&f.species)) {
+        for f in t
+            .forms
+            .iter()
+            .filter(|f| picks.forms.contains(&f.species) && !is_bw2_native_form(self.bridge, &f.entry.key))
+        {
             by.entry(&f.species).or_default().push(f);
         }
         let noted = notes(self.project).remove("forms").unwrap_or_default();
@@ -1741,7 +1758,7 @@ impl Writer<'_> {
         if !f.level.is_empty() {
             self.level(&name, slot, &f.level)?;
         }
-        let line = species_add::dex_line(slot);
+        let line = species_add::dex_line_for(self.bridge.pair(), slot);
         if let Some(own) = f.entry.name.get(&self.lang) {
             self.lines
                 .entry((244, None))

@@ -199,6 +199,25 @@ pub fn kind(table: &str) -> Option<&'static Kind> {
         .find(|k| k.table == table)
 }
 
+impl Kind {
+    /// The game's own last id for the open game pair.
+    pub fn last_for(&self, bridge: &Bridge) -> usize {
+        if self.table == ITEMS.table {
+            return bridge.pair().last_item();
+        }
+        if self.has_record {
+            if let Ok(t) = tables::table_in(bridge, self.table) {
+                if let Ok(arc) = bridge.base_archive(t.archive) {
+                    if !arc.is_empty() {
+                        return arc.len() - 1;
+                    }
+                }
+            }
+        }
+        self.last
+    }
+}
+
 /// What a table's new entries look like to the interface.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -215,7 +234,7 @@ pub struct Added {
 pub fn added(bridge: &Bridge, table: &str) -> Result<Added, Error> {
     let k = kind(table).ok_or_else(|| Error::BadPath(format!("{table} takes no new entries")))?;
     Ok(Added {
-        last: k.last,
+        last: k.last_for(bridge),
         ids: present(bridge, k)?.into_iter().collect(),
         ceiling: k.ceiling,
     })
@@ -227,7 +246,7 @@ pub fn present(bridge: &Bridge, k: &Kind) -> Result<BTreeSet<usize>, Error> {
     let Some(p) = bridge.project() else {
         return Ok(BTreeSet::new());
     };
-    let first = k.last + 1;
+    let first = k.last_for(bridge) + 1;
     Ok(if k.has_record {
         let t = tables::table_in(bridge, k.table)?;
         p.members(t.archive)
@@ -235,7 +254,7 @@ pub fn present(bridge: &Bridge, k: &Kind) -> Result<BTreeSet<usize>, Error> {
             .filter(|&i| i >= first)
             .collect()
     } else {
-        p.msg_lines(TEXT_ARC, k.name_bank)
+        p.msg_lines(TEXT_ARC, bridge.pair().text_bank(k.name_bank))
             .into_iter()
             .filter(|(i, l)| *i >= first && !l.is_empty())
             .map(|(i, _)| i)
@@ -248,7 +267,9 @@ pub fn present(bridge: &Bridge, k: &Kind) -> Result<BTreeSet<usize>, Error> {
 pub fn count(bridge: &Bridge, k: &Kind) -> Result<usize, Error> {
     if !k.has_record {
         // The names bank with the mod's lines.
-        return Ok(catalog::text_bank(bridge, TEXT_ARC, k.name_bank)?.len());
+        return Ok(
+            catalog::text_bank(bridge, TEXT_ARC, bridge.pair().text_bank(k.name_bank))?.len(),
+        );
     }
     let t = tables::table_in(bridge, k.table)?;
     let base = bridge.base_archive(t.archive)?.len();
@@ -283,18 +304,16 @@ pub fn add_at(
     from: usize,
     name: &str,
 ) -> Result<usize, Error> {
-    if bridge.pair() == crate::pair::Pair::Second {
-        return Err(Error::Refused(crate::pair::NOT_YET.into()));
-    }
     let k = kind(table).ok_or_else(|| Error::BadPath(format!("{table} takes no new entries")))?;
     let project = project_of(bridge)?;
+    let last = k.last_for(bridge);
     let name = name.trim();
     if name.is_empty() {
         return Err(Error::BadPath("give the new entry a name".into()));
     }
     let have = present(bridge, k)?;
     let id = match at {
-        Some(id) if id <= k.last || have.contains(&id) => {
+        Some(id) if id <= last || have.contains(&id) => {
             return Err(Error::BadPath(format!("the number {id} is taken")))
         }
         Some(id) => id,
@@ -313,7 +332,7 @@ pub fn add_at(
             k.ceiling + 1
         )));
     }
-    if from > k.last && !have.contains(&from) {
+    if from > last && !have.contains(&from) {
         return Err(Error::BadPath(format!(
             "there is no entry {from} to start from"
         )));
@@ -337,7 +356,8 @@ pub fn add_at(
     let old_name = line_of(bridge, k.name_bank, from)?;
     let display_name = crate::msg::Display(&name.encode_utf16().collect::<Vec<_>>()).to_string();
     for text in k.texts {
-        let mut lines = project.msg_lines(TEXT_ARC, text.bank);
+        let bank = bridge.pair().text_bank(text.bank);
+        let mut lines = project.msg_lines(TEXT_ARC, bank);
         for n in 0..text.per_id {
             let line = match text.line {
                 Line::Name => display_name.clone(),
@@ -468,7 +488,8 @@ pub fn remove(bridge: &Bridge, table: &str, id: usize) -> Result<Removed, Error>
             .map_err(|e| Error::Missing(e.to_string()))?;
     }
     for text in k.texts {
-        let mut lines = project.msg_lines(TEXT_ARC, text.bank);
+        let bank = bridge.pair().text_bank(text.bank);
+        let mut lines = project.msg_lines(TEXT_ARC, bank);
         let (lo, hi) = (id * text.per_id, (id + 1) * text.per_id);
         lines.retain(|i, _| !(lo..hi).contains(i));
         write_lines(project, text.bank, &lines)?;
@@ -717,7 +738,7 @@ pub fn icon_row(bridge: &Bridge, k: &Kind, id: usize) -> Result<Vec<u32>, Error>
     let code = bridge
         .code()
         .ok_or_else(|| Error::Missing("the game's code is not loaded".into()))?;
-    let at = if id <= k.last { id } else { 0 };
+    let at = if id <= k.last_for(bridge) { id } else { 0 };
     let (image, base) = code
         .table_at(arm9_table)
         .ok_or_else(|| Error::Missing(format!("no address for {arm9_table}")))?;
@@ -762,16 +783,18 @@ fn write_lines(
     lines: &BTreeMap<usize, String>,
 ) -> Result<(), Error> {
     project
-        .write_msg_lines(TEXT_ARC, bank, lines)
+        .write_msg_lines(TEXT_ARC, project.pair.text_bank(bank), lines)
         .map_err(|e| Error::Missing(e.to_string()))
 }
 
 /// One line of a bank in the display form, with the mod's lines.
 fn line_of(bridge: &Bridge, bank: usize, index: usize) -> Result<String, Error> {
-    Ok(catalog::text_bank(bridge, TEXT_ARC, bank)?
-        .get(index)
-        .cloned()
-        .unwrap_or_default())
+    Ok(
+        catalog::text_bank(bridge, TEXT_ARC, bridge.pair().text_bank(bank))?
+            .get(index)
+            .cloned()
+            .unwrap_or_default(),
+    )
 }
 
 /// a/2/3/2 (battle_pocket.dat): one byte per item, the battle bag pockets it

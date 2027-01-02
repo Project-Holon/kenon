@@ -1350,7 +1350,9 @@ fn make_entries(bridge: &Bridge, id: &str) -> Result<Vec<Entry>, Error> {
         Some(k) => {
             let have = crate::content::present(bridge, k)?;
             let n = crate::content::count(bridge, k)?;
-            (k.last + 1..n).filter(|i| !have.contains(i)).collect()
+            (k.last_for(bridge) + 1..n)
+                .filter(|i| !have.contains(i))
+                .collect()
         }
         None => std::collections::BTreeSet::new(),
     };

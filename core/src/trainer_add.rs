@@ -10,12 +10,16 @@ use crate::bridge::{Bridge, Error, Member};
 use crate::{catalog, trainer_text};
 
 const PARTIES: u16 = 93;
-const SCRIPTS: Member = Member {
-    arc: 57,
-    index: 863,
-};
+const SCRIPTS_ARC: u16 = 57;
 /// What ends a script file's table.
 const END: u16 = 0xFD13;
+
+fn scripts_member(bridge: &Bridge) -> Member {
+    Member {
+        arc: SCRIPTS_ARC,
+        index: bridge.pair().trainer_script_member(),
+    }
+}
 
 /// Gives the new trainer `id` copies of what `from` has.
 pub fn added(bridge: &Bridge, id: usize, from: usize) -> Result<(), Error> {
@@ -25,9 +29,10 @@ pub fn added(bridge: &Bridge, id: usize, from: usize) -> Result<(), Error> {
     };
     let party = bridge.member(member(from))?;
     catalog::write_member(bridge, member(id), &party)?;
-    let scripts = bridge.member(SCRIPTS)?;
+    let scripts_m = scripts_member(bridge);
+    let scripts = bridge.member(scripts_m)?;
     if let Some(longer) = with_scripts(&scripts, id + 1)? {
-        catalog::write_member(bridge, SCRIPTS, &longer)?;
+        catalog::write_member(bridge, scripts_m, &longer)?;
     }
     trainer_text::extend(bridge, id as u16)?;
     for line in trainer_text::trainer_lines(bridge, from as u16)? {

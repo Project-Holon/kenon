@@ -147,10 +147,8 @@ pub fn set_chart(bridge: &Bridge, chart: &[Vec<u8>]) -> Result<(), Error> {
 /// Adds a type named `name`, matching up like `from` (its chart row and
 /// column copied). Returns its id.
 pub fn add(bridge: &Bridge, name: &str, from: usize) -> Result<usize, Error> {
-    if bridge.pair() == crate::pair::Pair::Second {
-        return Err(Error::Refused(crate::pair::NOT_YET.into()));
-    }
     let project = project_of(bridge)?;
+    let bank = bridge.pair().text_bank(NAMES);
     let name = name.trim();
     if name.is_empty() {
         return Err(Error::BadPath("give the new type a name".into()));
@@ -174,10 +172,10 @@ pub fn add(bridge: &Bridge, name: &str, from: usize) -> Result<usize, Error> {
     let mut row = new[from].clone();
     row[id] = old[from][from];
     new.push(row);
-    let mut lines = project.msg_lines(2, NAMES);
+    let mut lines = project.msg_lines(2, bank);
     lines.insert(id, name.to_string());
     project
-        .write_msg_lines(2, NAMES, &lines)
+        .write_msg_lines(2, bank, &lines)
         .map_err(|e| Error::Missing(e.to_string()))?;
     set_limit(project, Some(id))?;
     write_chart(bridge, project, &new)?;
@@ -249,14 +247,15 @@ pub fn remove(bridge: &Bridge, id: usize) -> Result<crate::content::Removed, Err
                 .collect()
         })
         .collect();
+    let bank = bridge.pair().text_bank(NAMES);
     let lines: BTreeMap<usize, String> = project
-        .msg_lines(2, NAMES)
+        .msg_lines(2, bank)
         .into_iter()
         .filter(|(i, _)| *i != id)
         .map(|(i, s)| (if i > id { i - 1 } else { i }, s))
         .collect();
     project
-        .write_msg_lines(2, NAMES, &lines)
+        .write_msg_lines(2, bank, &lines)
         .map_err(|e| Error::Missing(e.to_string()))?;
     set_limit(project, (n - 1 > GAME_TYPES).then(|| n - 2))?;
     write_chart(bridge, project, &new)?;

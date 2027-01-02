@@ -128,12 +128,17 @@ impl Tables {
     }
 }
 
+fn text_bank(bridge: &Bridge) -> u16 {
+    bridge.pair().text_bank(BANK as usize) as u16
+}
+
 /// The lines of a trainer, in table order. A trainer without any gives an
 /// empty list.
 pub fn trainer_lines(bridge: &Bridge, trainer: u16) -> Result<Vec<TrainerLine>, Error> {
     let t = tables(bridge)?;
     let rows = t.lines(trainer)?;
-    let strings = catalog::text_bank(bridge, BANK_ARCHIVE, BANK as usize)?;
+    let bank = text_bank(bridge);
+    let strings = catalog::text_bank(bridge, BANK_ARCHIVE, bank as usize)?;
     Ok(rows
         .into_iter()
         .map(|(at, kind)| {
@@ -142,7 +147,7 @@ pub fn trainer_lines(bridge: &Bridge, trainer: u16) -> Result<Vec<TrainerLine>, 
                 kind,
                 label: kind_label(kind),
                 bank_arc: BANK_ARCHIVE,
-                bank: BANK,
+                bank,
                 id,
                 text: strings.get(id as usize).cloned().unwrap_or_default(),
             }
@@ -197,9 +202,10 @@ pub fn add_trainer_line(
         index[n * 2..n * 2 + 2].copy_from_slice(&(moved as u16).to_le_bytes());
     }
 
+    let bank_id = text_bank(bridge);
     let bank_member = Member {
         arc: BANK_ARCHIVE,
-        index: BANK as usize,
+        index: bank_id as usize,
     };
     let mut bank =
         msg::Bank::parse(&bridge.member(bank_member)?).map_err(|e| Error::Format(e.to_string()))?;
@@ -238,7 +244,7 @@ pub fn add_trainer_line(
         kind,
         label: kind_label(kind),
         bank_arc: BANK_ARCHIVE,
-        bank: BANK,
+        bank: bank_id,
         id: id as u16,
         text: text.to_string(),
     })
@@ -289,9 +295,10 @@ pub fn remove_lines(bridge: &Bridge, trainer: u16) -> Result<(), Error> {
         };
         index[n * 2..n * 2 + 2].copy_from_slice(&(moved as u16).to_le_bytes());
     }
+    let bank_id = text_bank(bridge);
     let bank_member = Member {
         arc: BANK_ARCHIVE,
-        index: BANK as usize,
+        index: bank_id as usize,
     };
     let mut bank =
         msg::Bank::parse(&bridge.member(bank_member)?).map_err(|e| Error::Format(e.to_string()))?;

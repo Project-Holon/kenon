@@ -93,7 +93,7 @@
         author: author.trim(),
         version: version.trim(),
         games,
-        template: target === "bw2" ? undefined : template || undefined,
+        template: template || undefined,
       });
       dialog?.close();
     } catch (e) {
@@ -163,7 +163,7 @@
       {/if}
     </p>
   </div>
-  {#if templates.length && target !== "bw2"}
+  {#if templates.length}
     <div class="field">
       <span>Start with</span>
       <div class="targets wrap" role="radiogroup" aria-label="Start with">
