@@ -3,6 +3,7 @@
   // same text as the text view (rule.ts), one line at a time.
   import { modGetSettings, modListTables, modReadOptions, modReadTable, type OptionDecl, type RuleNames } from "../modApi";
   import { loadApi, type Api } from "../moddocs";
+  import MessageText from "./MessageText.svelte";
   import PickRef, { type World } from "./PickRef.svelte";
   import { first } from "./lists.svelte";
   import { CHOICES, eventTitle, fieldKind, fieldTitle, isHidden, isList, stateKind, type Kind } from "./names";
@@ -95,6 +96,15 @@
     const target = writable ?? { k: "game", name: "money" };
     return { do: verb, target, value: num(first(kindOf(target))) };
   }
+  /// Where eidos can leave the game's own line out.
+  const QUIET = new Set(["mon.cure", "item.use", "catch.attempt"]);
+  const own = $derived(does.some((r) => r.action?.do === "message"));
+  function refusal(line: number, choice: string): string {
+    const next = R.setAction(text, line, choice === "game" ? { do: "refuse" } : { do: "refuse", quiet: true });
+    const said = R.read(next).find((r) => r.kind === "do" && r.action?.do === "message");
+    if (choice === "own") return said ? next : R.addAction(next, { do: "message", text: "..." });
+    return said && choice === "none" ? R.removeAction(next, said.line) : next;
+  }
   const has = (v: R.Value, op: string | undefined): R.Value => (op ? { a: v.a, op: op as R.MathOp, b: v.b ?? { k: "num", v: 1 } } : { a: v.a });
 </script>
 
@@ -178,9 +188,16 @@
               {#each VERBS as [verb, name] (verb)}<option value={verb}>{name}</option>{/each}
             </select>
             {#if a.do === "refuse"}
-              {#if refused}<span class="muted small">{refused}</span>{/if}
+              {#if QUIET.has(event.name) || a.quiet}
+                <select value={!a.quiet ? "game" : own ? "own" : "none"} disabled={readOnly} aria-label="Message" onchange={(e) => (text = refusal(row.line, e.currentTarget.value))}>
+                  <option value="game">The game's message</option>
+                  <option value="own">My own message</option>
+                  <option value="none">No message</option>
+                </select>
+              {/if}
+              {#if refused && !a.quiet}<span class="muted small">{refused}</span>{/if}
             {:else if a.do === "message"}
-              <input class="message" value={a.text} disabled={readOnly} aria-label="Message" onchange={(e) => put({ do: "message", text: e.currentTarget.value })} />
+              <MessageText text={a.text} {world} {readOnly} onput={(t) => put({ do: "message", text: t })} />
             {:else if a.do === "give"}
               {@render value(a.item, "item", "Item", (item) => put({ ...a, item }))}
               <span class="muted">×</span>
@@ -267,10 +284,6 @@
     padding-inline: 0;
     text-align: center;
     text-align-last: center;
-  }
-  .message {
-    flex: 1;
-    min-width: 14rem;
   }
   .code {
     overflow-wrap: anywhere;

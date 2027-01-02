@@ -81,3 +81,12 @@ for (const e of Object.keys(listed.events)) assert.ok(api.events.some((x) => x.n
 const kinds2 = new Set([...LISTS, ...Object.keys(CHOICES), "number", "mon"]);
 for (const [, k, of] of [...Object.values(listed.fields), ...Object.values(listed.states)]) for (const x of [k, of]) assert.ok(x === undefined || kinds2.has(x), `kind ${x}`);
 console.log("names all right");
+
+// Messages with names in them.
+const said = "{mon:event.mon} can't be cured by {item:event.item}!";
+const bits = R.readMessage(said);
+assert.deepEqual(bits.map((p) => p.t), ["text", "name", "text", "name", "text"]);
+for (const t of [said, "plain", "", "a {{b} {odd:x} {move:", "{number:level[event.mon] + 1}{type:3}"]) assert.equal(R.printMessage(R.readMessage(t)), t);
+const quiet = "language 1\nrule a on mon.cure\n    do refuse quiet\n";
+assert.deepEqual(R.read(quiet)[0].action, { do: "refuse", quiet: true });
+assert.equal(R.setAction(quiet, 2, { do: "refuse" }), quiet.replace(" quiet", ""));

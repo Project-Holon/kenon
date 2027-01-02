@@ -189,58 +189,16 @@ fn icon(bridge: &Bridge, slot: usize, png: &[u8]) -> Result<(), Error> {
     species_add::set_icon_palette(bridge, slot, row as u8, row as u8)
 }
 
-/// The footprints: species n's at n + 5.
-const FOOTPRINTS: u16 = 167;
-
 /// Takes the footprint of the Pokemon it was made from away: the games
 /// after the fifth generation have none, as some Pokemon here.
 pub fn no_footprint(bridge: &Bridge, slot: usize) -> Result<(), Error> {
-    let at = |n: usize| Member {
-        arc: FOOTPRINTS,
-        index: n + 5,
-    };
-    // Past its two headers: the picture.
-    const PICTURE: usize = 48;
-    let empty = (1..=species_add::LAST_GAME).find_map(|n| {
-        bridge.game_member(at(n)).ok().filter(|b| {
-            b.get(PICTURE..)
-                .is_some_and(|p| p.iter().take(256).all(|&v| v == 0))
-        })
-    });
-    match empty {
-        Some(bytes) => catalog::write_member(bridge, at(slot), &bytes),
-        None => Ok(()),
-    }
+    crate::footprints::set_print(bridge, slot, &[0; 256])
 }
 
 /// Gives a Pokemon a footprint from a 16x16 picture: what is opaque is the
 /// print, one colour.
 pub fn footprint(bridge: &Bridge, slot: usize, png: &[u8]) -> Result<(), Error> {
-    let img = crate::import::decode_png(png)?;
-    if (img.width, img.height) != (16, 16) {
-        return Err(Error::Format("a footprint is 16x16".into()));
-    }
-    let at = |n: usize| Member {
-        arc: FOOTPRINTS,
-        index: n + 5,
-    };
-    let mut file = bridge.game_member(at(1))?;
-    // Past the headers, four tiles of 8x8 with four bits a dot.
-    const PICTURE: usize = 48;
-    const INK: u8 = 4;
-    let dots = file
-        .get_mut(PICTURE..PICTURE + 128)
-        .ok_or_else(|| Error::Format("the game's footprints are not as expected".into()))?;
-    dots.fill(0);
-    for y in 0..16 {
-        for x in 0..16 {
-            if img.pixels[(y * 16 + x) * 4 + 3] > 127 {
-                let tile = y / 8 * 2 + x / 8;
-                dots[tile * 32 + y % 8 * 4 + x % 8 / 2] |= INK << (x % 2 * 4);
-            }
-        }
-    }
-    catalog::write_member(bridge, at(slot), &file)
+    crate::footprints::set_print(bridge, slot, &crate::footprints::dots(png)?)
 }
 
 /// Lays the pictures into `slot`, which `species` and `form` are. Returns

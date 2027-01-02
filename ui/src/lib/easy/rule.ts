@@ -25,7 +25,8 @@ export interface Cond {
   right: Value;
 }
 export type Action =
-  | { do: "refuse" }
+  /// quiet: without the game's own line about it.
+  | { do: "refuse"; quiet?: true }
   | { do: "set" | "add" | "sub"; target: Ref; value: Value }
   | { do: "message"; text: string }
   | { do: "give"; item: Value; count: Value }
@@ -177,7 +178,7 @@ function readAction(text: string): Action | null {
   const m = /^\s*(\w+)(.*)$/.exec(text);
   if (!m) return null;
   const [, verb, rest] = m;
-  if (verb === "refuse") return rest.trim() ? null : { do: "refuse" };
+  if (verb === "refuse") return !rest.trim() ? { do: "refuse" } : rest.trim() === "quiet" ? { do: "refuse", quiet: true } : null;
   if (verb === "message") {
     const t = /^\s*"([^"]*)"\s*$/.exec(rest);
     return t ? { do: "message", text: t[1] } : null;
@@ -203,6 +204,31 @@ function readAction(text: string): Action | null {
   }
   return null;
 }
+
+/// A message in parts: text, and names the game fills in, `{move:event.move}`.
+/// `{{` is a brace of the text.
+export type NameKind = "mon" | "species" | "move" | "item" | "ability" | "type" | "trainer" | "number";
+export type NamePart = { t: "name"; kind: NameKind; value: Value };
+export type MessagePart = { t: "text"; s: string } | NamePart;
+const NAME_KINDS = ["mon", "species", "move", "item", "ability", "type", "trainer", "number"];
+
+/// Always text, name, text, ...: a place to type around each name. A name
+/// this does not know stays in the text as it is written (`raw`).
+export function readMessage(text: string): MessagePart[] {
+  const out: MessagePart[] = [];
+  let s = "";
+  for (const m of text.matchAll(/\{\{|\{(\w+):([^{}]*)\}|[^{]+|\{/g)) {
+    const list = m[1] && NAME_KINDS.includes(m[1]) ? tokens(m[2]) : null;
+    const r = list && new Reader(list);
+    const value = r?.value();
+    if (r?.done && value) {
+      out.push({ t: "text", s }, { t: "name", kind: m[1] as NameKind, value });
+      s = "";
+    } else s += m[0];
+  }
+  return [...out, { t: "text", s }];
+}
+export const printMessage = (parts: MessagePart[]) => parts.map((p) => (p.t === "text" ? p.s : `{${p.kind}:${printValue(p.value)}}`)).join("");
 
 /// A line without its comment: what stands before it, the code, the rest.
 /// The port cuts at the first `#`, even inside a text.
@@ -260,7 +286,7 @@ export const printCond = (c: Cond) => `${printValue(c.left)} ${c.cmp} ${printVal
 export function printAction(a: Action): string {
   switch (a.do) {
     case "refuse":
-      return "refuse";
+      return a.quiet ? "refuse quiet" : "refuse";
     case "message":
       // (a quote would end the text, a # the line)
       return `message "${a.text.replace(/["#\r\n]/g, "")}"`;

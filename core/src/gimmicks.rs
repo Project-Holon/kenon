@@ -26,7 +26,7 @@
 //! Items that change a Pokemon's gimmick values when used on it:
 //!
 //! ```text
-//! eidos/tables/gimmick_items.txt   <item> = [tera=<type>] [dynamax=<1..10>] [gigantamax=on|off|switch]
+//! eidos/tables/gimmick_items.txt   <item> = [tera=<type>] [dynamax=<1..10>] [gigantamax=on|off|switch] [ability=switch|hidden]
 //! ```
 //!
 //! `dynamax` raises the Dynamax level by that much (10 at most).
@@ -390,6 +390,14 @@ pub fn tera_on(project: &Project) -> Result<(), String> {
     write(project, "tera", &table)
 }
 
+/// The ability an item gives: the other of the two, or the hidden one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Other {
+    Switch,
+    Hidden,
+}
+
 /// Gigantamax on an item: on, off or switched.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -407,6 +415,9 @@ pub struct ItemEffect {
     /// Raises the Dynamax level by this much (1 to 10).
     pub dynamax: Option<u8>,
     pub gigantamax: Option<Gmax>,
+    /// Gives it its other ability, or its hidden one (eidos 0.3.2).
+    #[serde(default)]
+    pub ability: Option<Other>,
 }
 
 impl ItemEffect {
@@ -416,7 +427,8 @@ impl ItemEffect {
 }
 
 const ITEM_TABLE: &str = "gimmick_items";
-const ITEM_HEADER: &str = "<item> = [tera=<type>] [dynamax=<1..10>] [gigantamax=on|off|switch]";
+const ITEM_HEADER: &str =
+    "<item> = [tera=<type>] [dynamax=<1..10>] [gigantamax=on|off|switch] [ability=switch|hidden]";
 
 pub(crate) fn parse_item(rest: &str) -> ItemEffect {
     let mut e = ItemEffect::default();
@@ -432,6 +444,13 @@ pub(crate) fn parse_item(rest: &str) -> ItemEffect {
                     "on" => Some(Gmax::On),
                     "off" => Some(Gmax::Off),
                     "switch" => Some(Gmax::Switch),
+                    _ => None,
+                }
+            }
+            "ability" => {
+                e.ability = match v {
+                    "switch" => Some(Other::Switch),
+                    "hidden" => Some(Other::Hidden),
                     _ => None,
                 }
             }
@@ -458,6 +477,13 @@ fn format_item(e: &ItemEffect) -> String {
             }
             .into(),
         );
+    }
+    if let Some(a) = e.ability {
+        let word = match a {
+            Other::Switch => "ability=switch",
+            Other::Hidden => "ability=hidden",
+        };
+        out.push(word.into());
     }
     out.join(" ")
 }

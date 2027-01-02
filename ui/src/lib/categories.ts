@@ -27,6 +27,7 @@ export type Category =
   | { id: string; label: string; kind: "history" }
   | { id: string; label: string; kind: "starters" }
   | { id: string; label: string; kind: "gimmicks" }
+  | { id: string; label: string; kind: "terrains" }
   | { id: string; label: string; kind: "models" }
   | { id: string; label: string; kind: "mod"; view: "settings" | "hooks" | "rules" | "tables" | "code" | "translations" | "conflicts" }
   | { id: string; label: string; kind: "textures"; archive: number };
@@ -127,6 +128,7 @@ export const GROUPS: Group[] = [
       },
       { label: "Abilities", find: "hidden ability effect", tabs: [["Abilities", { id: "abilities", label: "Abilities", kind: "abilities" }]] },
       { label: "Types", find: "type chart weakness resistance fairy", tabs: [["Types", { id: "types", label: "Types", kind: "types" }]] },
+      { label: "Battle terrains", find: "field electric grassy misty psychic weather", tabs: [["Battle terrains", { id: "terrains", label: "Battle terrains", kind: "terrains" }]] },
       { label: "Battle gimmicks", find: "mega evolution z-move dynamax gigantamax tera", tabs: [["Battle gimmicks", { id: "gimmicks", label: "Battle gimmicks", kind: "gimmicks" }]] },
     ],
   },

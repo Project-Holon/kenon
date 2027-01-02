@@ -14,6 +14,8 @@
     tera: number | null;
     dynamax: number | null;
     gigantamax: Gmax | null;
+    /// The other of its two abilities, or the hidden one.
+    ability: "switch" | "hidden" | null;
   }
   let fx = $state<Effect | null>(null);
   let orig = $state("");
@@ -22,7 +24,7 @@
     const at = id;
     const e = await invoke<Effect>("item_gimmick", { item: at });
     if (id !== at) return;
-    fx = { tera: e.tera ?? null, dynamax: e.dynamax ?? null, gigantamax: e.gigantamax ?? null };
+    fx = { tera: e.tera ?? null, dynamax: e.dynamax ?? null, gigantamax: e.gigantamax ?? null, ability: e.ability ?? null };
     orig = JSON.stringify(fx);
   }
   $effect(() => {
@@ -43,7 +45,7 @@
     });
   });
   $effect(() => {
-    if (fx && JSON.stringify(fx) !== orig && (fx.tera !== null || fx.dynamax !== null || fx.gigantamax !== null)) onEffect?.();
+    if (fx && JSON.stringify(fx) !== orig && (fx.tera !== null || fx.dynamax !== null || fx.gigantamax !== null || fx.ability !== null)) onEffect?.();
   });
   const GMAX: [Gmax | null, string][] = [
     [null, "No change"],
@@ -76,6 +78,14 @@
           {/each}
         </div>
       </div>
+      <label class="field">
+        <span class="name">Ability (eidos 0.3.2)</span>
+        <select value={fx.ability ?? ""} disabled={readOnly} onchange={(e) => fx && (fx.ability = (e.currentTarget.value || null) as Effect["ability"])}>
+          <option value="">No change</option>
+          <option value="switch">Changes to its other ability</option>
+          <option value="hidden">Changes to its hidden ability</option>
+        </select>
+      </label>
     </div>
   </div>
 {/if}

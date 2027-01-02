@@ -41,6 +41,7 @@
   import TemplatesView from "../views/TemplatesView.svelte";
   import FindsView from "../views/FindsView.svelte";
   import StartersView from "../views/StartersView.svelte";
+  import TerrainsView from "../views/TerrainsView.svelte";
   import GimmicksView from "../views/GimmicksView.svelte";
   import RomExport from "../lib/RomExport.svelte";
   import ModelsView from "../views/ModelsView.svelte";
@@ -427,6 +428,8 @@
         <HistoryView {readOnly} onBack={saved} flush={record} />
       {:else if current.kind === "starters"}
         <StartersView {version} {readOnly} onSaved={saved} />
+      {:else if current.kind === "terrains"}
+        <TerrainsView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "gimmicks"}
         <GimmicksView {version} {readOnly} onSaved={saved} />
       {:else if current.kind === "models"}

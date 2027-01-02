@@ -8,6 +8,7 @@
   import { debounced } from "morphe/cache.svelte";
   import { openMenu, toast } from "morphe/menu.svelte";
   import { asset } from "../lib/backend";
+  import Footprints from "../lib/Footprints.svelte";
   import { guarded, savePng } from "../lib/exporter";
   import { loadIcons, speciesIcon } from "../lib/icons.svelte";
   import { play } from "../lib/sfx";
@@ -345,6 +346,26 @@
                 Choose PNG
               </button>
             </div>
+          {/if}
+
+          {#if sprite?.frames}
+            {@const s = sprite}
+            {#key `${f.species}/${label(s)}`}
+              <Footprints
+                species={f.species}
+                form={s.form}
+                forms={f.sprites.some((x) => x.form !== s.form)}
+                spriteKey={key(f.species, s)}
+                air={s.air}
+                {names}
+                picture={(n) => pic(f.species, s, n)}
+                frames={s.frames}
+                size={s.width}
+                version={pics}
+                {readOnly}
+                {onSaved}
+              />
+            {/key}
           {/if}
 
           <details class="muted small">

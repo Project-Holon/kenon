@@ -881,6 +881,59 @@ async fn followers(state: State<'_, AppState>) -> Result<kenon_core::followers::
     kenon_core::followers::list(&bridge).map_err(|e| e.to_string())
 }
 
+/// What one walking sprite leaves on the ground.
+#[tauri::command]
+async fn footprints(
+    state: State<'_, AppState>,
+    key: kenon_core::followers::Key,
+    air: kenon_core::followers::Air,
+) -> Result<kenon_core::footprints::Footprints, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::footprints::of(&bridge, key, air).map_err(|e| e.to_string())
+}
+
+/// A `print` setting as 16 x 16 dots.
+#[tauri::command]
+async fn footprint_dots(
+    state: State<'_, AppState>,
+    print: String,
+) -> Result<Option<Vec<u8>>, String> {
+    let bridge = state.need_bridge()?;
+    Ok(kenon_core::footprints::dots_of(&bridge, &print))
+}
+
+#[tauri::command]
+async fn add_footprint_picture(
+    state: State<'_, AppState>,
+    species: u16,
+    path: PathBuf,
+) -> Result<String, String> {
+    let bridge = state.need_bridge()?;
+    let png = std::fs::read(&path).map_err(|e| e.to_string())?;
+    kenon_core::footprints::add_picture(&bridge, species, &png).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_footprints(
+    state: State<'_, AppState>,
+    species: u16,
+    form: Option<u16>,
+    settings: String,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::footprints::set(&bridge, species, form, &settings).map_err(|e| e.to_string())?;
+    refresh_min_eidos(bridge.project().ok_or("no project is open")?)?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_footprints_on(state: State<'_, AppState>, on: bool) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::footprints::set_on(&bridge, on).map_err(|e| e.to_string())?;
+    refresh_min_eidos(bridge.project().ok_or("no project is open")?)?;
+    Ok(())
+}
+
 #[tauri::command]
 async fn set_following(state: State<'_, AppState>, on: bool) -> Result<(), String> {
     let bridge = state.need_bridge()?;
@@ -2528,6 +2581,28 @@ fn gimmicks(
         out.insert(kind.to_string(), t);
     }
     Ok(out)
+}
+
+/// The battle terrains the mod adds.
+#[tauri::command]
+fn battle_terrains(
+    state: State<AppState>,
+) -> Result<Vec<kenon_core::battle_terrains::Terrain>, String> {
+    let bridge = state.need_bridge()?;
+    let project = bridge.project();
+    Ok(project.map_or_else(Vec::new, |p| kenon_core::battle_terrains::all(p)))
+}
+
+#[tauri::command]
+fn set_battle_terrains(
+    state: State<AppState>,
+    terrains: Vec<kenon_core::battle_terrains::Terrain>,
+) -> Result<(), String> {
+    let bridge = state.need_bridge()?;
+    let project = bridge.project().ok_or("no project is open")?;
+    kenon_core::battle_terrains::write(project, &terrains)?;
+    refresh_min_eidos(project)?;
+    Ok(())
 }
 
 /// Writes one battle gimmick table.
@@ -4539,6 +4614,11 @@ pub fn run() {
             restore_character,
             followers,
             set_following,
+            footprints,
+            footprint_dots,
+            add_footprint_picture,
+            set_footprints,
+            set_footprints_on,
             set_follower_sprite,
             set_follower_air,
             remove_follower_sprite,
@@ -4700,6 +4780,8 @@ pub fn run() {
             set_trainer_music,
             gimmicks,
             set_gimmicks,
+            battle_terrains,
+            set_battle_terrains,
             item_gimmick,
             set_item_gimmick,
             texture_data,

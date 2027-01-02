@@ -31,6 +31,7 @@
 - **Rules Guide**: Added `docs/rules.md` and the pages `Your first rule` and `When a rule does nothing` in `Rules > Docs`. Removed limits from `Not possible yet` that no longer apply.
 
 ### World
+- **Footprints of Following Pokémon**: Added a footprints editor to `Walking sprites`, with a still and a moving preview on sand, snow and mud. Requires eidos 0.3.2.
 - **New Trainers**: Added `New` on the Trainers page to create a trainer with its own party, speech and sprite, up to 364 of them.
 - **Flags**: Added a page with every flag, its name, the scripts and people that use it, and the free ones. Flags 1 to 99 are marked as cleared each time a map is entered.
 - **People on Other Maps**: Added pasting people, signs and triggers on any map, with their own script and its text. Pasting on another map used to copy a different person.
@@ -47,6 +48,8 @@
 - **Archives and Overlays**: Fixed hacks with wrong archive sizes or padded overlays failing to import.
 
 ### Pokémon and Moves
+- **Battle Terrains**: Added a page for terrains of your own: turns, power by type, healing or damage each turn, what they block, background and messages. Requires eidos 0.3.2.
+- **Ability Items**: Items can change a Pokémon to its other ability or its hidden one. Requires eidos 0.3.2.
 - **In Battle Values**: The value an effect has without a change names the move, ability or item it comes from, and general effects such as `Stat multiplier` no longer show one.
 - **More Ways to Evolve**: Added level, item and trade evolutions with conditions: friendship, held item, known move, time, rain, place, party, gender, nature and chance. Forms have their own on their `Forms` tab. Requires eidos 0.3.2.
 - **Longer Level-Up Lists**: Raised the level-up learnset limit from 25 to 63 moves per Pokémon. More than 25 require eidos 0.3.2, and an exported `.nds` ROM keeps the last 25.
@@ -64,6 +67,7 @@
 - **Test Options**: Added `Options` beside `Test in game` to set up the test save: the party with forms, moves and items, a wild or trainer battle to start in, the Bag, money, badges, the National Pokédex, flags, and the date and time.
 
 ### Mods
+- **Messages in Rules**: Messages can hold names, such as the Pokémon, move or item, and replace the game's own line when a rule refuses. Requires eidos 0.3.2.
 - **Rules and Tables by Name**: Added a picker view where you choose events, conditions, actions, Pokémon, moves, items, areas and settings from lists. `Pick` and `Text` switch between both views of the same file at any time.
 - **Choice Settings**: Each value shows the number a rule reads, from 0.
 

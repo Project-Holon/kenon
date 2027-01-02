@@ -307,17 +307,19 @@ fn footprints_of_new_pokemon() {
         "{:?}",
         r.notes
     );
-    let print = b
-        .member(Member {
-            arc: 167,
-            index: 765 + 5,
-        })
-        .unwrap();
-    let dots: Vec<(usize, u8)> = print[48..176]
-        .iter()
-        .enumerate()
-        .filter(|(_, v)| **v != 0)
-        .map(|(i, v)| (i, *v))
-        .collect();
-    assert_eq!(dots, [(32 + 2 * 4, 0x40)]);
+    // Read back as the game reads it, and the filler beside it is the game's.
+    let print = kenon_core::footprints::print(&b, 765).unwrap();
+    let pressed: Vec<usize> = (0..256).filter(|&i| print[i] != 0).collect();
+    assert_eq!(pressed, [2 * 16 + 9]);
+    let file = |index| b.member(Member { arc: 167, index }).unwrap();
+    assert_eq!(
+        file(765 + 5)[0x30 + 64..][..64],
+        file(1 + 5)[0x30 + 64..][..64]
+    );
+    assert_eq!(file(765 + 5)[0x30 + 5 * 32 + 2 * 4], 0x40);
+    // Pikachu has one, Onix and one that is taken away have none.
+    assert!(kenon_core::footprints::print(&b, 25).is_some());
+    assert!(kenon_core::footprints::print(&b, 95).is_none());
+    kenon_core::template_pictures::no_footprint(&b, 765).unwrap();
+    assert!(kenon_core::footprints::print(&b, 765).is_none());
 }

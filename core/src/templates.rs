@@ -75,6 +75,9 @@ pub struct Entry {
     /// The rules of its battle code (an `effect` with a `code` part): the
     /// lines after the rule's name, `{key}` as in `effect`.
     pub rules: Vec<String>,
+    /// Lines of eidos's own tables its battle code needs ("weathers",
+    /// "battle_text"). One that is there already, for another entry, stays.
+    pub tables: Vec<Line>,
     /// A move's own animation, as text (crate::effscript). None: the one of
     /// the move it starts as.
     pub animation: Option<String>,
@@ -246,6 +249,11 @@ impl Template {
                 && texts(&e.text)
                 && e.effect.as_deref().is_none_or(line)
                 && e.rules.len() <= RULES
+                && e.tables.iter().all(|l| {
+                    ["weathers", "battle_text"].contains(&l.table.as_str())
+                        && line(&l.line)
+                        && l.line.contains('=')
+                })
                 && e.pictures.iter().all(|p| {
                     [
                         crate::template_pictures::CRY,
@@ -471,8 +479,13 @@ pub fn removed(project: &Project, table: &str, id: usize) -> Result<(), Error> {
         for key in list.iter().filter(|(_, v)| **v == id).map(|(k, _)| k) {
             for i in 0..RULES {
                 let path = format!("rules/{}.rule", rule_word(key, i));
-                let ours = std::fs::read_to_string(project.root.join(&path))
-                    .is_ok_and(|t| t.lines().any(|l| l.trim_end() == head));
+                let ours = std::fs::read_to_string(project.root.join(&path)).is_ok_and(|t| {
+                    // (of an effect it leaves on a Pokemon or a side: its number)
+                    let left = format!("event.id == {id} ");
+                    t.lines().any(|l| {
+                        l.trim_end() == head || l.contains("event.kind ==") && l.contains(&left)
+                    })
+                });
                 if ours {
                     eidos_mod::modcode::delete_rule(&project.root, &path)
                         .map_err(|e| Error::Missing(e.to_string()))?;
@@ -1395,6 +1408,9 @@ impl Writer<'_> {
         let Some(line) = &e.effect else {
             return Ok(());
         };
+        for l in &e.tables {
+            self.table_line(l)?;
+        }
         let line = self.numbered(line);
         for (i, body) in e.rules.iter().enumerate() {
             let body = self.numbered(body);
@@ -1701,6 +1717,30 @@ impl Writer<'_> {
         line
     }
 
+    /// Puts a line in one of eidos's tables unless its name has one.
+    fn table_line(&self, l: &Line) -> Result<(), Error> {
+        let io = |e: std::io::Error| Error::Missing(e.to_string());
+        let path = self.project.table_path(&l.table);
+        let old = std::fs::read_to_string(&path).unwrap_or_default();
+        let name = |line: &str| {
+            let (name, _) = line.split('#').next()?.split_once('=')?;
+            Some(name.trim().to_string())
+        };
+        if old.lines().any(|o| name(o) == name(&l.line)) {
+            return Ok(());
+        }
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(io)?;
+        }
+        let sep = if old.is_empty() || old.ends_with('\n') {
+            ""
+        } else {
+            "\n"
+        };
+        let text = format!("{old}{sep}{}\n", l.line.trim());
+        eidos_mod::manifest::write_atomic(&path, text.as_bytes()).map_err(io)
+    }
+
     /// Writes one rule of an entry's battle code, as the editor's own.
     fn rule(
         &mut self,
@@ -1713,14 +1753,24 @@ impl Writer<'_> {
     ) -> Result<(), Error> {
         use eidos_mod::modcode;
         let io = |e: std::io::Error| Error::Missing(e.to_string());
-        let word = rule_word(key, i);
+        // A rule of a weather has the weather's name: two moves may bring it.
+        let shared = body.trim_start().strip_prefix("# rule ");
+        let word = match shared.and_then(|s| s.lines().next()) {
+            Some(word) => word.trim().to_string(),
+            None => rule_word(key, i),
+        };
         let path = format!("rules/{word}.rule");
         if !self.project.root.join(&path).is_file() {
             modcode::new_rule(&self.project.root, &word, "battle.code").map_err(io)?;
         }
+        // (one for an effect it leaves on a Pokemon or a side says which itself)
+        let head = match body.contains("event.kind ==") {
+            true => String::new(),
+            false => rule_head(kind, id) + "\n",
+        };
         let text = format!(
-            "language 1\nrule {word} on battle.code\n{}\n{}\n",
-            rule_head(kind, id),
+            "language 1\nrule {word} on battle.code\n{}{}\n",
+            head,
             body.trim_end()
         );
         for d in modcode::write_rule(&self.project.root, &path, &text).map_err(io)? {

@@ -255,7 +255,12 @@
     trick_room: "Trick Room",
     gravity: "Gravity",
   };
-  const conditions = $derived((params?.keys.while ?? []).map(String));
+  /// The mod's own terrains, by name.
+  let terrains = $state.raw<string[]>([]);
+  invoke<{ name: string }[]>("battle_terrains")
+    .then((l) => (terrains = l.map((t) => t.name)))
+    .catch(() => {});
+  const conditions = $derived([...(params?.keys.while ?? []).map(String), ...terrains]);
   // The newest eidos version the chosen effects need, when the installed one is older.
   const needed = $derived(
     parts
@@ -277,6 +282,7 @@
     if (name === "stat") return allowed.map((s) => [String(s), STAT_LABEL[String(s)] ?? String(s)]);
     if (name === "weather") return allowed.map((s) => [String(s), WEATHER_LABEL[String(s)] ?? cap(String(s))]);
     if (name === "kind") return allowed.map((s) => [String(s), KIND_LABEL[String(s)] ?? cap(String(s))]);
+    if (name === "terrain") return [...allowed.map(String), ...terrains].map((s) => [s, s.split("_").map(cap).join(" ")]);
     if (name !== "hp" && allowed.every((s) => typeof s === "string")) return allowed.map((s) => [String(s), cap(String(s))]);
     if (name === "stages") {
       const out: [string, string][] = [];

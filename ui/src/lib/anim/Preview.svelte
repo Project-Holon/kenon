@@ -76,7 +76,7 @@
   })();
   let mons = $state<Mon[]>(kept.mons ?? [{ species: 25, form: 0, shiny: false }, { species: 504, form: 0, shiny: false }]);
   let scene = $state<{ zone: number | null; season: number; hour: number; weather: number; terrain: string; view: string }>(
-    kept.scene ?? { zone: null, season: 0, hour: 12, weather: 0, terrain: "", view: "map" },
+    kept.scene ?? { zone: null, season: 0, hour: 12, weather: 0, terrain: "none", view: "map" },
   );
   /// Whose side the move comes from.
   export const from = () => side;
@@ -124,7 +124,15 @@
   const turns = $derived(live.can("camera"));
   const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
   const WEATHER = ["Clear", "Sun", "Rain", "Hail", "Sandstorm"];
-  const TERRAINS = [["", "None"], ["grassy", "Grassy"], ["electric", "Electric"], ["misty", "Misty"], ["psychic", "Psychic"]];
+  const TERRAINS: [string, string][] = [["none", "No terrain"], ["grassy", "Grassy Terrain"], ["electric", "Electric Terrain"], ["misty", "Misty Terrain"], ["psychic", "Psychic Terrain"]];
+  // (of the mod's own, those with a picture: nothing else of one shows here)
+  let own = $state.raw<[string, string][]>([]);
+  invoke<{ name: string; words: [string, string][] }[]>("battle_terrains")
+    .then((l) => {
+      own = l.filter((t) => t.words.some(([k]) => k === "background")).map((t) => [t.name, t.name.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")]);
+      if (![...TERRAINS, ...own].some(([v]) => v === scene.terrain)) scene.terrain = "none";
+    })
+    .catch(() => {});
 </script>
 
 <div class="preview">
@@ -225,8 +233,8 @@
       <select aria-label="Weather" value={String(scene.weather)} onchange={(e) => sendScene({ weather: Number(e.currentTarget.value) })}>
         {#each WEATHER as s, i}<option value={String(i)}>{s}</option>{/each}
       </select>
-      <select aria-label="Terrain" value={scene.terrain} onchange={(e) => sendScene({ terrain: e.currentTarget.value })}>
-        {#each TERRAINS as [v, t]}<option value={v}>{v ? `${t} Terrain` : "No terrain"}</option>{/each}
+      <select aria-label="Terrain" title="Shows the terrain's background picture, if it has one" value={scene.terrain} onchange={(e) => sendScene({ terrain: e.currentTarget.value })}>
+        {#each [...TERRAINS, ...own] as [v, t] (v)}<option value={v}>{t}</option>{/each}
       </select>
     </div>
   </div>
