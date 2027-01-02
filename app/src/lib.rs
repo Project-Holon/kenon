@@ -1194,6 +1194,16 @@ async fn named_sheets(
 }
 
 #[tauri::command]
+async fn add_trainer_sprite(
+    state: State<'_, AppState>,
+    arc: u16,
+    copy_from: Option<usize>,
+) -> Result<usize, String> {
+    let bridge = state.need_bridge()?;
+    kenon_core::trainer_picture::add_sprite(&bridge, arc, copy_from).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn table_entries(
     state: State<'_, AppState>,
     table: String,
@@ -4642,6 +4652,7 @@ pub fn run() {
             read_png,
             revert,
             named_sheets,
+            add_trainer_sprite,
             table_entries,
             content_added,
             battle_coded,

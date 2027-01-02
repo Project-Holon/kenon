@@ -238,6 +238,29 @@
     });
   }
 
+  async function addTrainerSprite() {
+    if (arc !== 72 && arc !== 73) return;
+    const copyFrom = selected ? Math.floor(selected.chr / 8) : 0;
+    try {
+      const slot = await invoke<number>("add_trainer_sprite", { arc, copyFrom });
+      forget(`named/${arc}`);
+      forget(`members/${arc}`);
+      play("save");
+      onSaved();
+      await load(arc);
+      const targetChr = arc === 73 ? slot * 8 + 1 : slot * 8;
+      const added = items.find((i) => i.chr === targetChr);
+      if (added) {
+        choose(added, false);
+        setTimeout(() => listEl?.reveal(items.indexOf(added)));
+      }
+      const kind = arc === 73 ? "back" : "front";
+      toast(`Added trainer ${kind} sprite #${slot}`);
+    } catch (e) {
+      toast(String(e));
+    }
+  }
+
   function keep() {
     pending = null;
     play("cancel");
@@ -319,6 +342,11 @@
       bind:value={filter}
       onkeydown={(e) => e.key === "Escape" && (filter = "")}
     />
+    {#if (arc === 72 || arc === 73) && !readOnly}
+      <button class="add-sprite" onclick={addTrainerSprite}>
+        + Add {arc === 73 ? "back" : "front"} sprite
+      </button>
+    {/if}
     <VirtualList bind:this={listEl} items={shown} height={54} key={(i) => i.key} label="Pictures">
       {#snippet row(item)}
         <button class="row-item sheet" role="option" aria-selected={item === selected} onclick={() => choose(item)} oncontextmenu={(e) => menuFor(e, item)}>

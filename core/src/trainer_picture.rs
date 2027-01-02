@@ -10,8 +10,9 @@ use crate::ncer::Ncer;
 use crate::ncgr::Ncgr;
 use crate::{catalog, lz};
 
-/// The front sprites' archive, and its members per graphic.
+/// The front and back sprites' archives, and their members per graphic.
 pub const ARC: u16 = 72;
+pub const BACK_ARC: u16 = 73;
 pub const PER: usize = 8;
 
 /// A still front sprite is 80x80.
@@ -33,20 +34,65 @@ fn still_sheet(bridge: &Bridge, m: Member) -> Option<Member> {
     if m.arc != ARC || !m.index.is_multiple_of(PER) {
         return None;
     }
-    // The mod's own animation (crate::flipbook) has cells of its own.
-    let mine = |p: &std::sync::Arc<crate::project::Project>| p.member(ARC, m.index + 2).is_some();
-    if bridge.project().is_some_and(mine) {
-        return None;
-    }
     let bank = bridge.base_archive(ARC).ok()?;
-    let raw = bank.raw(m.index + 2).ok()?;
+    let is_added = m.index + 2 >= bank.len();
+    // For vanilla graphics, a mod's own animation (crate::flipbook) has cells of its own.
+    if !is_added {
+        let mine =
+            |p: &std::sync::Arc<crate::project::Project>| p.member(ARC, m.index + 2).is_some();
+        if bridge.project().is_some_and(mine) {
+            return None;
+        }
+    }
+    let raw = if is_added {
+        bridge.member(Member { arc: ARC, index: m.index + 2 }).ok()?
+    } else {
+        bank.raw(m.index + 2).ok()?.to_vec()
+    };
     // Only an animated graphic has a 2D bank of its own (catalog.rs).
     let animated =
-        Ncer::parse(&lz::decompress_if_compressed(raw)).is_ok_and(|bank| bank.mapping == 4);
+        Ncer::parse(&lz::decompress_if_compressed(&raw)).is_ok_and(|bank| bank.mapping == 4);
     (!animated).then_some(Member {
         arc: ARC,
         index: m.index + 1,
     })
+}
+
+/// Appends a new 8-member trainer front (arc 72) or back (arc 73) sprite set,
+/// cloned from `copy_from` (defaults to graphic 0). Returns the new graphic index.
+pub fn add_sprite(bridge: &Bridge, arc: u16, copy_from: Option<usize>) -> Result<usize, Error> {
+    if arc != ARC && arc != BACK_ARC {
+        return Err(Error::Format(format!(
+            "archive {arc} is not trainer front (72) or back (73) sprites"
+        )));
+    }
+    let mut total_members = bridge.base_archive(arc)?.len();
+    if let Some(p) = bridge.project() {
+        if let Some(&last) = p.members(arc).iter().max() {
+            total_members = total_members.max(last + 1);
+        }
+    }
+    let count = total_members / PER;
+    if count == 0 {
+        return Err(Error::Format("trainer sprite archive is empty".into()));
+    }
+    let src = copy_from.filter(|&g| g < count).unwrap_or(0);
+    let dst = count;
+    for k in 0..PER {
+        let bytes = bridge.member(Member {
+            arc,
+            index: src * PER + k,
+        })?;
+        catalog::write_member(
+            bridge,
+            Member {
+                arc,
+                index: dst * PER + k,
+            },
+            &bytes,
+        )?;
+    }
+    Ok(dst)
 }
 
 /// Lays a small sheet that was just written or reverted on the battle

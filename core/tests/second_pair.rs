@@ -234,3 +234,38 @@ fn what_a_player_finds() {
     finds::write(&b, &game).unwrap();
     assert!(!b.project().unwrap().table_path("pickup").exists());
 }
+
+#[test]
+fn trainer_front_and_back_sprites_can_be_added_in_bw2() {
+    let Some((b, _dir)) = bridge(&["bw2"]) else {
+        return;
+    };
+
+    let before_front = kenon_core::catalog::named_sheets(&b, 72)
+        .expect("front sheets")
+        .as_deref()
+        .expect("some")
+        .len();
+    let new_front = kenon_core::trainer_picture::add_sprite(&b, 72, Some(0)).expect("add front");
+    assert_eq!(new_front, before_front);
+    let after_front = kenon_core::catalog::named_sheets(&b, 72)
+        .expect("front sheets after")
+        .as_deref()
+        .expect("some")
+        .len();
+    assert_eq!(after_front, before_front + 1);
+
+    let before_back = kenon_core::catalog::named_sheets(&b, 73)
+        .expect("back sheets")
+        .as_deref()
+        .expect("some")
+        .len();
+    let new_back = kenon_core::trainer_picture::add_sprite(&b, 73, Some(0)).expect("add back");
+    assert_eq!(new_back, before_back);
+    let after_back = kenon_core::catalog::named_sheets(&b, 73)
+        .expect("back sheets after")
+        .as_deref()
+        .expect("some")
+        .len();
+    assert_eq!(after_back, before_back + 1);
+}

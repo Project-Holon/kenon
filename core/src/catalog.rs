@@ -960,7 +960,7 @@ fn make_named_sheets(bridge: &Bridge, arc: u16) -> Result<Option<Vec<NamedSheet>
         // ARM9 image).
         72 => {
             let classes = bank(191);
-            let mut names: Vec<Vec<String>> = vec![Vec::new(); archive.len() / 8];
+            let mut names: Vec<Vec<String>> = vec![Vec::new(); count / 8];
             if let Some(code) = code {
                 for (class, label) in classes.iter().enumerate().take(106) {
                     if let Some(g) = code
@@ -998,11 +998,15 @@ fn make_named_sheets(bridge: &Bridge, arc: u16) -> Result<Option<Vec<NamedSheet>
                     // their own (2D, laid on the picture's frames); the rest
                     // carry the shared one-cell bank, which does not fit the
                     // picture.
-                    rig: archive
-                        .raw(8 * g + 2)
+                    rig: bridge
+                        .member(Member {
+                            arc,
+                            index: 8 * g + 2,
+                        })
                         .ok()
                         .and_then(|raw| {
-                            crate::ncer::Ncer::parse(&crate::lz::decompress_if_compressed(raw)).ok()
+                            crate::ncer::Ncer::parse(&crate::lz::decompress_if_compressed(&raw))
+                                .ok()
                         })
                         .filter(|bank| bank.mapping == 4)
                         .map(|_| vec![8 * g + 1, 8 * g + 2, 8 * g + 3, 8 * g + 4, 8 * g + 5]),
@@ -1013,7 +1017,7 @@ fn make_named_sheets(bridge: &Bridge, arc: u16) -> Result<Option<Vec<NamedSheet>
         // layout as trainer sprites, but every one is animated, so the sheet
         // shown is the battle picture (a plain bitmap of the frames) with
         // its rig.
-        73 => (0..archive.len() / 8)
+        73 => (0..count / 8)
             .map(|g| NamedSheet {
                 label: format!("Back sprite {}", g + 1),
                 chr: 8 * g + 1,
